@@ -273,7 +273,6 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
         userSelect: "none",
       }}
     >
-      <div className="session-card-rail" aria-hidden="true" />
 
       {!editing && (
         <button

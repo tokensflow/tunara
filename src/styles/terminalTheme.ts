@@ -1,34 +1,33 @@
 import type { ThemeType } from "@/ui/types";
 
 /**
- * 默认「纸面 / 暖墨」终端调色板。背景与前景直接取 tokens.css 的主纸面
- * （--c-workspace-canvas）与主墨色（--c-text-primary）的 sRGB 等效值，终端画布与
- * 界面外壳同源，WebGL 渲染时与侧栏、标题栏之间没有冷暖或明度接缝。
- * ANSI 色相在保持辨认度的前提下向暖纸/暖墨调和：常规色与白底对比度
- * ≥ 4.4:1（接近 AA），亮色组保持可区分的同时不荧光。
+ * 默认 Clear 终端调色板。背景与前景直接取 tokens.css 的内容面
+ * （--c-workspace-canvas）与主文字色（--c-text-primary）的 sRGB 等效值，终端画布与
+ * 冷中性外壳同源，WebGL 渲染时与侧栏、标题栏之间没有冷暖或明度接缝。
+ * 常规 ANSI 色与画布对比度 ≥ 4.4:1（接近 AA），亮色组保持可区分的同时不荧光。
  */
 export const LIGHT_THEME = {
-  background: "#fdfcfb",
-  foreground: "#241e1a",
-  cursor: "#241e1a",
-  cursorAccent: "#fdfcfb",
-  selectionBackground: "#c2683c44",
-  black: "#3a332a", red: "#b3261e", green: "#2e7d32", yellow: "#8f6200",
-  blue: "#1a5fb4", magenta: "#8e3fa8", cyan: "#006b75", white: "#efe9e0",
-  brightBlack: "#6f675b", brightRed: "#c5221f", brightGreen: "#188038", brightYellow: "#b06000",
+  background: "#fbfcfd",
+  foreground: "#1b2026",
+  cursor: "#1b2026",
+  cursorAccent: "#fbfcfd",
+  selectionBackground: "#5b7fa644",
+  black: "#2f353d", red: "#b3261e", green: "#2e7d32", yellow: "#8f6200",
+  blue: "#1a5fb4", magenta: "#8e3fa8", cyan: "#006b75", white: "#e6eaee",
+  brightBlack: "#69717c", brightRed: "#c5221f", brightGreen: "#188038", brightYellow: "#b06000",
   brightBlue: "#1967d2", brightMagenta: "#a142f4", brightCyan: "#0f9aa6", brightWhite: "#ffffff",
 };
 
 export const DARK_THEME = {
-  background: "#181411",
-  foreground: "#e6e0dc",
-  cursor: "#e6e0dc",
-  cursorAccent: "#181411",
-  selectionBackground: "#e0907066",
-  black: "#4a4238", red: "#f47067", green: "#8edb8c", yellow: "#e3b341",
-  blue: "#6ea8fe", magenta: "#d2a8ff", cyan: "#56d4dd", white: "#e8e2d8",
-  brightBlack: "#8a8175", brightRed: "#ff938a", brightGreen: "#a9f0a4", brightYellow: "#ffcf5c",
-  brightBlue: "#96c0ff", brightMagenta: "#e2c5ff", brightCyan: "#7ee7ef", brightWhite: "#fdfbf7",
+  background: "#191e25",
+  foreground: "#dfe3e8",
+  cursor: "#dfe3e8",
+  cursorAccent: "#191e25",
+  selectionBackground: "#8fa9cc66",
+  black: "#3d4550", red: "#f47067", green: "#8edb8c", yellow: "#e3b341",
+  blue: "#6ea8fe", magenta: "#d2a8ff", cyan: "#56d4dd", white: "#dde2e8",
+  brightBlack: "#8992a0", brightRed: "#ff938a", brightGreen: "#a9f0a4", brightYellow: "#ffcf5c",
+  brightBlue: "#96c0ff", brightMagenta: "#e2c5ff", brightCyan: "#7ee7ef", brightWhite: "#f8fafc",
 };
 
 /** Named terminal palettes that used to tint the shell. Cleared on every

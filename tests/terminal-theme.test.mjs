@@ -60,7 +60,7 @@ test("search decorations follow the resolved app theme", () => {
   assert.equal(getSearchDecorations("light").matchOverviewRuler, "#d9822b");
 });
 
-// The default palettes share the shell's warm paper/ink tokens; keep their
+// The default palettes share the shell's Clear surface/text tokens; keep their
 // foreground and chromatic ANSI colors comfortably readable on their canvas.
 test("default light/dark terminal palettes keep foreground AAA and ANSI hues near-AA", async () => {
   const { contrastRatio } = await import("../src/styles/shell-tint-contrast.ts");

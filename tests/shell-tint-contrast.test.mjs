@@ -127,11 +127,11 @@ function mixHex(foreground, background, amount) {
   return `#${front.map((channel, index) => Math.round(channel * amount + back[index] * (1 - amount)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-test("theme-aware primary controls stay AA for the default terracotta accent", () => {
-  const accent = "#c2683c";
+test("theme-aware primary controls stay AA for the default slate accent", () => {
+  const accent = "#5b7fa6";
   for (const [name, dark] of [["light", false], ["dark", true]]) {
-    const base = dark ? "#e4e4e7" : "#27272a";
-    const text = dark ? "#18181b" : "#ffffff";
+    const base = dark ? "#dfe6ed" : "#303a45";
+    const text = dark ? "#252e38" : "#ffffff";
     for (const amount of [0.55, 0.60]) {
       const background = mixHex(accent, base, amount);
       assert.ok(contrastRatio(background, text) >= 4.5, `${name} ${accent} primary text is below 4.5:1`);
@@ -139,11 +139,11 @@ test("theme-aware primary controls stay AA for the default terracotta accent", (
   }
 });
 
-test("accent text and on-accent text stay AA for the default terracotta accent", () => {
+test("accent text and on-accent text stay AA for the default slate accent", () => {
   const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
   const lightBlock = css.slice(css.indexOf(":root {"), css.indexOf(".dark {"));
   const darkBlock = css.slice(css.indexOf(".dark {"), css.indexOf(".hover-bg"));
-  const accent = "#c2683c";
+  const accent = "#5b7fa6";
   const surfaceKeys = ["--c-bg-white", "--c-bg-1", "--c-bg-2", "--c-bg-3", "--c-bg-hover"];
 
   for (const [theme, block, base, amount] of [["light", lightBlock, "#ffffff", 0.12], ["dark", darkBlock, "#18181b", 0.18]]) {
@@ -179,15 +179,15 @@ test("boot appearance helpers round-trip through localStorage", () => {
   try {
     persistBootAppearance({
       theme: "dark",
-      accent: "#c2683c",
+      accent: "#5b7fa6",
     });
     assert.equal(storage.get(BOOT_APPEARANCE_STORAGE_KEY), JSON.stringify({
       theme: "dark",
-      accent: "#c2683c",
+      accent: "#5b7fa6",
     }));
     assert.deepEqual(readBootAppearance(), {
       theme: "dark",
-      accent: "#c2683c",
+      accent: "#5b7fa6",
     });
   } finally {
     globalThis.localStorage = original;
@@ -215,7 +215,7 @@ test("removed named themes in a boot cache fall back to System", () => {
     }));
     assert.deepEqual(readBootAppearance(), {
       theme: "system",
-      accent: "#c2683c",
+      accent: "#5b7fa6",
     });
   } finally {
     globalThis.localStorage = original;
@@ -241,10 +241,10 @@ test("applyBootShellTint writes accent variables and strips leftover named-theme
     },
   };
 
-  applyBootShellTint(root, "light", "#c2683c", false);
+  applyBootShellTint(root, "light", "#5b7fa6", false);
 
   assert.equal(root.classList.dark, false);
   assert.equal(props.get("--c-bg-1"), undefined);
-  assert.equal(props.get("--c-accent"), "#c2683c");
+  assert.equal(props.get("--c-accent"), "#5b7fa6");
   assert.ok(SHELL_TINT_KEYS.includes("--c-bg-1"));
 });

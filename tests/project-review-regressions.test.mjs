@@ -1374,7 +1374,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(iconUsers, /<CloseIcon/);
   assert.match(terminalSearch, /<SearchIcon size=\{13\} color=\{hasResults \? "var\(--c-accent\)" : noMatch \? "var\(--c-error\)" : "var\(--c-text-5\)"\} \/>/);
   assert.match(palette, /<SearchIcon size=\{14\} \/>/);
-  assert.match(globals, /\.session-card-rail/);
+  assert.doesNotMatch(sessionCard, /session-card-rail/);
   assert.match(globals, /\.session-card \{\s*padding: 6px 10px 6px var\(--sp-3\)/);
   assert.match(sessionCard, /data-session-card-id=\{session\.id\}/);
   assert.match(sessionCard, /tabIndex=\{tabIndex \?\? 0\}/);

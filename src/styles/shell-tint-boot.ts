@@ -15,7 +15,7 @@ export const REMOVED_TERMINAL_THEMES: readonly string[] = Object.freeze([
   "rose-pine-dawn",
 ]);
 
-export const DEFAULT_ACCENT = "#c2683c";
+export const DEFAULT_ACCENT = "#5b7fa6";
 
 export interface BootAppearance {
   theme: ThemeType;

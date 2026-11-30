@@ -31,6 +31,19 @@ html.dark { color-scheme: dark; }
 .tunara-panel[data-overlay="true"] {
   animation: panelDrawerIn var(--dur-base) var(--ease-out);
 }
+/* Clear separates the chrome, rails and canvas with one quiet hairline instead
+   of tonal steps or shadows; docked rails draw it on their inner edge. */
+.tunara-titlebar::after,
+.tunara-sidebar:not([data-overlay])::after,
+.tunara-panel:not([data-overlay])::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: var(--c-border-1);
+}
+.tunara-titlebar::after { left: 0; right: 0; bottom: 0; height: 1px; }
+.tunara-sidebar:not([data-overlay])::after { top: 0; right: 0; bottom: 0; width: 1px; }
+.tunara-panel:not([data-overlay])::after { top: 0; left: 0; bottom: 0; width: 1px; }
 
 /* Custom window chrome (Linux/Windows) */
 html[data-chrome="borderless"],
@@ -517,7 +530,7 @@ select.ui-control {
 .settings-preset[aria-pressed="true"] { border-color: var(--c-accent-border); background: var(--c-accent-bg-light); }
 .settings-preset strong, .settings-advanced-summary strong, .settings-preview figcaption { font-size: var(--fs-body); }
 .settings-preset-icon { display: grid; place-items: center; width: 38px; height: 30px; border: 1px solid var(--c-border-2); border-radius: var(--r-btn); background: var(--c-bg-white); color: var(--c-text-3); font-weight: 700; flex-shrink: 0; }
-.settings-preset-icon[data-preset="night"] { color: #e6e0dc; background: #181411; }
+.settings-preset-icon[data-preset="night"] { color: #dfe3e8; background: #191e25; }
 .settings-preset-check { margin-inline-start: auto; color: var(--c-accent-text); visibility: hidden; }
 .settings-preset[aria-pressed="true"] .settings-preset-check { visibility: visible; }
 .settings-appearance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
@@ -582,14 +595,15 @@ select.ui-control {
 .sidebar-new-terminal > div { display: flex; }
 .sidebar-new-terminal button {
   height: var(--h-control);
-  border: 0;
-  background: var(--c-workspace-selection);
-  color: var(--c-accent-text);
+  border: 1px solid var(--c-border-2);
+  background: var(--c-workspace-field);
+  color: var(--c-text-primary);
   cursor: pointer;
-  transition: background-color var(--dur-workspace) var(--ease-out);
+  transition: background-color var(--dur-workspace) var(--ease-out), border-color var(--dur-workspace) var(--ease-out);
 }
 .sidebar-new-terminal button:hover {
-  background: color-mix(in oklch, var(--c-workspace-selection), var(--c-accent) 7%);
+  border-color: var(--c-control-border);
+  background: var(--c-workspace-selection);
 }
 .sidebar-new-terminal button:not([aria-haspopup]) {
   flex: 1;
@@ -599,13 +613,14 @@ select.ui-control {
   gap: 7px;
   padding-inline: var(--sp-3);
   border-radius: var(--r-btn) 0 0 var(--r-btn);
-  font: 600 var(--fs-secondary) var(--font-ui);
+  font: 500 var(--fs-secondary) var(--font-ui);
 }
 .sidebar-new-terminal button[aria-haspopup] {
   width: var(--h-control);
   border-radius: 0 var(--r-btn) var(--r-btn) 0;
+  border-left: 0;
   padding: 0;
-  box-shadow: inset 1px 0 color-mix(in oklch, var(--c-accent-text) 14%, transparent);
+  box-shadow: inset 1px 0 var(--c-border-1);
 }
 .sidebar-new-terminal-label {
   min-width: 0;
@@ -617,7 +632,8 @@ select.ui-control {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
+  padding: 5px 10px;
+  border: 1px solid var(--c-border-1);
   border-radius: var(--r-input);
   background: var(--c-workspace-field);
 }
@@ -996,12 +1012,27 @@ select.ui-control {
   cursor: pointer;
   transition: background-color var(--dur-workspace) var(--ease-out), color var(--dur-workspace) var(--ease-out);
 }
-.inspector-toolbar .inspector-tab:hover { background: var(--c-bg-hover); }
+.inspector-toolbar .inspector-tab:hover { color: var(--c-text-2); }
 .inspector-toolbar .inspector-tab[data-active="true"] {
-  background: var(--c-workspace-selection);
-  color: var(--c-accent-text);
-  font-weight: 650;
+  color: var(--c-text-primary);
+  font-weight: 600;
 }
+/* Clear marks the selected tab with a quiet hairline instead of a filled pill. */
+.inspector-toolbar .inspector-tab { position: relative; }
+.inspector-toolbar .inspector-tab::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  border-radius: var(--r-pill);
+  background: var(--c-text-primary);
+  opacity: 0;
+  transform: scaleX(0.6);
+  transition: opacity var(--dur-workspace) var(--ease-out), transform var(--dur-workspace) var(--ease-out);
+}
+.inspector-toolbar .inspector-tab[data-active="true"]::after { opacity: 0.65; transform: none; }
 .inspector-toolbar .inspector-tab > span { margin-left: 4px; }
 #inspector-context-bar {
   min-height: 28px;
@@ -2437,22 +2468,6 @@ select:focus-visible {
   padding: 6px 10px 6px var(--sp-3);
 }
 .session-card:has(.session-card-close) { padding-inline-end: 34px; }
-.session-card-rail {
-  position: absolute;
-  left: var(--sp-1);
-  top: 50%;
-  width: 2px;
-  height: 18px;
-  background: var(--c-accent);
-  border-radius: var(--r-pill);
-  transform: translateY(-50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-workspace) var(--ease-out);
-}
-.session-card:has(.session-card-select[aria-current="page"]) .session-card-rail {
-  opacity: 1;
-}
 .session-state-dot {
   width: var(--dot-sm);
   height: var(--dot-sm);
