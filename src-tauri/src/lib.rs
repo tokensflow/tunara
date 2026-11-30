@@ -64,8 +64,6 @@ pub fn run() {
         // window.confirm/alert are silent no-ops inside wry's WKWebView (no JS
         // dialog UI delegate) — native confirms must go through this plugin.
         .plugin(tauri_plugin_dialog::init());
-    #[cfg(feature = "m2-safe-write-benchmark")]
-    let builder = builder.plugin(modules::ssh::m2_safe_write_benchmark::init());
     builder
         .manage(pty::PtyState::default())
         .manage(modules::ssh::forwarding::ForwardingState::default())

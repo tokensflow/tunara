@@ -207,20 +207,6 @@ test("不可信 Preview capability 没有任何 app command、core 或 plugin �
   assert.equal(capability.local, false);
 });
 
-test("SSH Preview tunnel benchmark 通过 fixture 回传验证真实 WebView ACL", () => {
-  const fixture = readFileSync(new URL("../scripts/fixtures/phase3-preview-tunnel-server.py", import.meta.url), "utf8");
-  const benchmark = readFileSync(new URL("../src/app/usePhase3TunnelBenchmark.ts", import.meta.url), "utf8");
-
-  assert.match(fixture, /fetch\('\/acl-complete\?rejected='/);
-  assert.match(fixture, /TUNARA_TUNNEL_\{args\.label\}_ACL_COMPLETE/);
-  assert.match(benchmark, /readTerminalBenchmarkSnapshot\(sessionId\)/);
-  assert.match(fixture, /rejected == "file,store,pty,ssh,tunnel,app" and unexpected == "none"/);
-  assert.match(benchmark, /ACL_FAILED/);
-  assert.match(benchmark, /ACL_OK/);
-  assert.match(benchmark, /aclCompleted: aclA && aclB/);
-  assert.doesNotMatch(benchmark, /telemetryComplete|\.telemetry/);
-});
-
 test("可信 main ACL 明确覆盖全部已注册 app command", () => {
   const lib = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   const handler = lib.match(/generate_handler!\[([\s\S]*?)\]\)/)?.[1] ?? "";

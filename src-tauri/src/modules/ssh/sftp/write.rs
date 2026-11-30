@@ -202,7 +202,6 @@ pub async fn ssh_fs_write_text_file(
         ssh,
         state.inner(),
         &binding,
-        binding.physical_pty_id,
     );
     let mut outcome = None;
     for attempt in 0..16 {
@@ -259,8 +258,6 @@ struct SftpWriteAdapter<'a> {
     ssh: &'a super::super::connection::SshSession,
     binding_guard: Option<(&'a PtyState, &'a SessionBindingV1)>,
     commit_lease: std::sync::Mutex<Option<crate::modules::pty::CommitLease>>,
-    #[cfg(feature = "m2-safe-write-benchmark")]
-    session_id: u32,
     #[cfg(test)]
     replace_request_hook: Option<Arc<dyn Fn() + Send + Sync>>,
     #[cfg(test)]
@@ -272,16 +269,12 @@ impl<'a> SftpWriteAdapter<'a> {
     fn new(
         sftp: &'a russh_sftp::client::SftpSession,
         ssh: &'a super::super::connection::SshSession,
-        #[cfg_attr(not(feature = "m2-safe-write-benchmark"), allow(unused_variables))]
-        session_id: u32,
     ) -> Self {
         Self {
             sftp,
             ssh,
             binding_guard: None,
             commit_lease: std::sync::Mutex::new(None),
-            #[cfg(feature = "m2-safe-write-benchmark")]
-            session_id,
             #[cfg(test)]
             replace_request_hook: None,
             #[cfg(test)]
@@ -294,16 +287,12 @@ impl<'a> SftpWriteAdapter<'a> {
         ssh: &'a super::super::connection::SshSession,
         state: &'a PtyState,
         binding: &'a SessionBindingV1,
-        #[cfg_attr(not(feature = "m2-safe-write-benchmark"), allow(unused_variables))]
-        session_id: u32,
     ) -> Self {
         Self {
             sftp,
             ssh,
             binding_guard: Some((state, binding)),
             commit_lease: std::sync::Mutex::new(None),
-            #[cfg(feature = "m2-safe-write-benchmark")]
-            session_id,
             #[cfg(test)]
             replace_request_hook: None,
             #[cfg(test)]
@@ -503,12 +492,6 @@ impl RemoteWriteIo for SftpWriteAdapter<'_> {
     }
     async fn release_replace_lock(&self, target: &str, owner: &str) -> Result<(), IoError> {
         validate_fingerprint(owner).map_err(IoError)?;
-        #[cfg(feature = "m2-safe-write-benchmark")]
-        if super::super::m2_safe_write_benchmark::take_release_failure(self.session_id, target) {
-            return Err(IoError(
-                "isolated M2 benchmark injected a one-shot release failure".into(),
-            ));
-        }
         let result = async {
             let lock = remote_replace_lock_path(target).map_err(IoError)?;
             let owner_path = remote_replace_lock_owner_path(target).map_err(IoError)?;
@@ -883,7 +866,7 @@ mod tests {
             .expect("create isolated remote fixture");
 
         let sftp = session.sftp().await.expect("open SFTP");
-        let adapter = SftpWriteAdapter::new(&sftp, &session, 0);
+        let adapter = SftpWriteAdapter::new(&sftp, &session);
         let initial = adapter.read_regular(&target).await.expect("read initial");
         assert_eq!(initial.bytes, b"before\n");
         assert_eq!(initial.mode, 0o640);
@@ -1003,7 +986,7 @@ mod tests {
             hold.store(true, Ordering::Release);
             request_signal.store(true, Ordering::Release);
         });
-        let adapter = SftpWriteAdapter::new(&proxied_sftp, &proxied, 0)
+        let adapter = SftpWriteAdapter::new(&proxied_sftp, &proxied)
             .with_replace_test_probe(hook, std::time::Duration::from_secs(3));
         let temporary = format!("{directory}/.配置 file.md.tunara-status-loss.tmp");
         let expected = super::content_fingerprint(b"before\n");
@@ -1133,8 +1116,8 @@ mod tests {
         );
         let sftp_a = session_a.sftp().await.expect("open first SFTP");
         let sftp_b = session_b.sftp().await.expect("open second SFTP");
-        let adapter_a = SftpWriteAdapter::new(&sftp_a, &session_a, 0);
-        let adapter_b = SftpWriteAdapter::new(&sftp_b, &session_b, 0);
+        let adapter_a = SftpWriteAdapter::new(&sftp_a, &session_a);
+        let adapter_b = SftpWriteAdapter::new(&sftp_b, &session_b);
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("clock")

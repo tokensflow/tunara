@@ -4,9 +4,9 @@ const configuredBenchmark = typeof import.meta.env !== "undefined"
   ? import.meta.env.VITE_TUNARA_BENCHMARK
   : undefined;
 
-export type TerminalBenchmarkVariant = "m0" | "m1-output" | "m2-safe-write" | "m2-local-safe-write" | "m2-native-close" | "phase3-restart" | "phase3-tunnel" | "renderer";
+export type TerminalBenchmarkVariant = "m0" | "m1-output" | "renderer";
 export const TERMINAL_BENCHMARK_VARIANT: TerminalBenchmarkVariant | null =
-  configuredBenchmark === "m0" || configuredBenchmark === "m1-output" || configuredBenchmark === "m2-safe-write" || configuredBenchmark === "m2-local-safe-write" || configuredBenchmark === "m2-native-close" || configuredBenchmark === "phase3-restart" || configuredBenchmark === "phase3-tunnel" || configuredBenchmark === "renderer"
+  configuredBenchmark === "m0" || configuredBenchmark === "m1-output" || configuredBenchmark === "renderer"
     ? configuredBenchmark
     : null;
 export const TERMINAL_BENCHMARK_MODE = TERMINAL_BENCHMARK_VARIANT !== null;
@@ -32,8 +32,7 @@ export const TERMINAL_BENCHMARK_RENDERER_OVERRIDE: TerminalRendererPreference | 
 export const TERMINAL_BENCHMARK_RENDERER: BenchmarkRendererMode = TERMINAL_BENCHMARK_RENDERER_OVERRIDE === "compat" ? "dom" : "webgl";
 export type TerminalBenchmarkTransport = "local" | "ssh";
 export const TERMINAL_BENCHMARK_TRANSPORT: TerminalBenchmarkTransport =
-  (configuredBenchmark === "m1-output" || configuredBenchmark === "m2-safe-write")
-    && import.meta.env.VITE_TUNARA_BENCHMARK_TRANSPORT === "ssh"
+  configuredBenchmark === "m1-output" && import.meta.env.VITE_TUNARA_BENCHMARK_TRANSPORT === "ssh"
     ? "ssh"
     : "local";
 

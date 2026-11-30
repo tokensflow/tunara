@@ -967,7 +967,6 @@ impl SshSession {
                     timeout.as_secs()
                 ));
             };
-            crate::modules::perf_counters::sftp_readdir();
             let page = match tokio::time::timeout(remaining, raw.readdir(handle.clone())).await {
                 Ok(Ok(page)) => page,
                 Ok(Err(SftpError::Status(status))) if status.status_code == StatusCode::Eof => {

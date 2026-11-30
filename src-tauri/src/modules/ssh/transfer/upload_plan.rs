@@ -493,7 +493,6 @@ async fn observe_path(
     path: &str,
 ) -> Result<PathObservation, String> {
     validate_remote_path(path)?;
-    let _in_flight = crate::modules::perf_counters::sftp_lstat_begin();
     match tokio::time::timeout(CONTROL_TIMEOUT, sftp.symlink_metadata(path)).await {
         Ok(Ok(attributes)) => Ok(PathObservation::Present(identity(attributes))),
         Ok(Err(SftpError::Status(status))) if status.status_code == StatusCode::NoSuchFile => {

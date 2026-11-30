@@ -75,7 +75,6 @@ impl PtyState {
                 .elapsed()
                 .as_micros()
                 .min(u128::from(u64::MAX)) as u64;
-            crate::modules::perf_counters::binding_lease_drain(drain_micros);
             if drain_micros > 500_000 {
                 log::warn!("SSH binding commit leases took {drain_micros}us to drain");
             }
@@ -187,7 +186,6 @@ impl PtyState {
         &self,
         binding: &crate::modules::ssh::diagnostics::SessionBindingV1,
     ) -> Option<Arc<Session>> {
-        crate::modules::perf_counters::binding_lock_acquisition();
         let sessions = self.sessions.read();
         let logical = self.logical_sessions.read();
         let bindings = self.ssh_bindings.read();
@@ -204,7 +202,6 @@ impl PtyState {
         &self,
         binding: &crate::modules::ssh::diagnostics::SessionBindingV1,
     ) -> Result<CommitLease, String> {
-        crate::modules::perf_counters::binding_lock_acquisition();
         let logical = self.logical_sessions.read();
         let bindings = self.ssh_bindings.read();
         let entry = bindings
@@ -230,7 +227,6 @@ impl PtyState {
         &self,
         binding: &crate::modules::ssh::diagnostics::SessionBindingV1,
     ) -> Result<watch::Receiver<bool>, String> {
-        crate::modules::perf_counters::binding_lock_acquisition();
         let logical = self.logical_sessions.read();
         let bindings = self.ssh_bindings.read();
         let entry = bindings

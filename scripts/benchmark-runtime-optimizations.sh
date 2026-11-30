@@ -28,10 +28,3 @@ cargo test --manifest-path src-tauri/Cargo.toml \
 cargo test --manifest-path src-tauri/Cargo.toml \
   binding_retirement_subscription -- --nocapture
 
-if [[ -n ${TUNARA_SSH_SMOKE_HOST:-} && -n ${TUNARA_SSH_SMOKE_CWD:-} ]]; then
-  cargo test --manifest-path src-tauri/Cargo.toml \
-    real_ssh_rtt_operations_benchmark -- --ignored --nocapture
-else
-  echo 'RUNTIME_REAL_SSH_BENCHMARK_BLOCKED: TUNARA_SSH_SMOKE_HOST and TUNARA_SSH_SMOKE_CWD are not configured; delayed-proxy data was not presented as a real-network result.'
-  echo 'RUNTIME_REMOTE_UPLOAD_BENCHMARK_BLOCKED: no isolated real SFTP fixture is configured; local preflight and pure backend materialization projections were measured instead.'
-fi
