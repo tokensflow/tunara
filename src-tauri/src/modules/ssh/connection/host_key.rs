@@ -9,7 +9,7 @@ use russh::keys::PublicKeyOrCertificate;
 use tauri::ipc::Channel as IpcChannel;
 use tokio::sync::oneshot;
 
-use crate::modules::pty::{HostKeyPersistenceStatus, PtyEvent};
+use crate::modules::pty::{HostKeyPersistenceStatus, PtyEvent, PtyMessage};
 use crate::modules::ssh::known_hosts::{self, Verdict};
 use crate::modules::ssh::reverse_forward::ReverseForwardHub;
 /// How to handle a host key the store can't confirm (Unknown / Unverifiable).
@@ -105,7 +105,7 @@ pub struct ClientHandler {
     pub(crate) port: u16,
     pub(crate) policy: HostKeyPolicy,
     /// Used to emit a HostKeyPrompt to the frontend when policy is Prompt.
-    pub(crate) on_event: IpcChannel<PtyEvent>,
+    pub(crate) on_event: IpcChannel<PtyMessage>,
     pub(crate) verified_host_key: Arc<std::sync::Mutex<Option<String>>>,
     /// Attempt-scoped cancellation also reaches russh's detached handshake
     /// task, so a parked host-key prompt cannot retain a route after cancel.
@@ -148,14 +148,17 @@ impl ClientHandler {
         }
         let _guard = PromptGuard(&prompt_id);
 
-        let sent = self.on_event.send(PtyEvent::HostKeyPrompt {
-            prompt_id: prompt_id.clone(),
-            host: self.host.clone(),
-            port: self.port,
-            fingerprint,
-            key_type,
-            reason: reason.to_string(),
-        });
+        let sent = self.on_event.send(
+            PtyEvent::HostKeyPrompt {
+                prompt_id: prompt_id.clone(),
+                host: self.host.clone(),
+                port: self.port,
+                fingerprint,
+                key_type,
+                reason: reason.to_string(),
+            }
+            .into(),
+        );
         if sent.is_err() {
             return HostKeyDecision {
                 accept: false,
@@ -218,11 +221,14 @@ impl client::Handler for ClientHandler {
                             return Ok(false);
                         }
                     };
-                    let _ = self.on_event.send(PtyEvent::HostKeyPersistence {
-                        host: self.host.clone(),
-                        port: self.port,
-                        status,
-                    });
+                    let _ = self.on_event.send(
+                        PtyEvent::HostKeyPersistence {
+                            host: self.host.clone(),
+                            port: self.port,
+                            status,
+                        }
+                        .into(),
+                    );
                     Ok(true)
                 }
                 HostKeyPolicy::Prompt => {
@@ -257,11 +263,14 @@ impl client::Handler for ClientHandler {
                         }
                         HostKeyPersistenceStatus::SessionOnly
                     };
-                    let _ = self.on_event.send(PtyEvent::HostKeyPersistence {
-                        host: self.host.clone(),
-                        port: self.port,
-                        status: persistence,
-                    });
+                    let _ = self.on_event.send(
+                        PtyEvent::HostKeyPersistence {
+                            host: self.host.clone(),
+                            port: self.port,
+                            status: persistence,
+                        }
+                        .into(),
+                    );
                     Ok(true)
                 }
             },

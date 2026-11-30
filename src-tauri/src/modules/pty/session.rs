@@ -5,10 +5,9 @@ use std::thread;
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use portable_pty::{native_pty_system, ChildKiller, MasterPty, PtySize};
 use serde::Serialize;
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeResponseBody, IpcResponse};
 
 use super::output_flow::OutputFlow;
 use super::shell_init;
@@ -41,19 +40,17 @@ pub enum HostKeyPersistenceStatus {
 }
 
 const FLUSH_INTERVAL: Duration = Duration::from_millis(16);
-const READ_BUF: usize = 8 * 1024;
+const READ_BUF: usize = 64 * 1024;
 // Reader-to-flusher memory is bounded to about 1 MiB. When it fills, the
 // reader blocks and the kernel PTY applies backpressure to the child instead
-// of Tunara deleting an arbitrary span of terminal protocol bytes.
-const OUTPUT_QUEUE_MESSAGES: usize = 128;
+// of Tunara deleting an arbitrary span of terminal protocol bytes. Drained
+// read buffers go back to the reader, so steady output allocates none.
+const OUTPUT_QUEUE_MESSAGES: usize = 16;
 pub(super) const OUTPUT_BATCH_MAX: usize = 128 * 1024;
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PtyEvent {
-    Data {
-        data: String,
-    },
     /// The SSH transport disappeared without a remote exit or a local close.
     /// `reason` is a stable machine-readable value, never a raw network error.
     TransportLost {
@@ -102,8 +99,31 @@ pub enum PtyEvent {
     },
 }
 
+/// One message on a terminal's event channel. Output bytes travel as a raw
+/// IPC body, which the frontend receives as an `ArrayBuffer` with no Base64 or
+/// JSON step; every other event is JSON.
+pub enum PtyMessage {
+    Output(Vec<u8>),
+    Event(PtyEvent),
+}
+
+impl From<PtyEvent> for PtyMessage {
+    fn from(event: PtyEvent) -> Self {
+        PtyMessage::Event(event)
+    }
+}
+
+impl IpcResponse for PtyMessage {
+    fn body(self) -> tauri::Result<InvokeResponseBody> {
+        match self {
+            PtyMessage::Output(bytes) => Ok(InvokeResponseBody::Raw(bytes)),
+            PtyMessage::Event(event) => event.body(),
+        }
+    }
+}
+
 /// A terminal session backend. Both variants feed xterm.js through the same
-/// `PtyEvent` channel, so the `pty_write` / `pty_resize` / `pty_close`
+/// `PtyMessage` channel, so the `pty_write` / `pty_resize` / `pty_close`
 /// commands dispatch on this enum without the frontend caring which it is.
 pub enum Session {
     /// Local login shell over a real PTY (portable-pty).
@@ -188,7 +208,7 @@ pub fn spawn(
     cols: u16,
     rows: u16,
     cwd: Option<String>,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
     session_id: Option<&str>,
     sock_path: Option<&str>,
 ) -> Result<(Arc<Session>, PtySize), String> {
@@ -218,27 +238,27 @@ pub fn spawn(
         output_flow: output_flow.clone(),
     }));
 
-    let (output_tx, output_rx) = mpsc::sync_channel::<Vec<u8>>(OUTPUT_QUEUE_MESSAGES);
+    // Each message is a READ_BUF-sized buffer and the number of bytes read into it.
+    let (output_tx, output_rx) = mpsc::sync_channel::<(Vec<u8>, usize)>(OUTPUT_QUEUE_MESSAGES);
+    let (recycle_tx, recycle_rx) = mpsc::sync_channel::<Vec<u8>>(OUTPUT_QUEUE_MESSAGES);
 
     let reader_thread = thread::Builder::new()
         .name("tunara-pty-reader".into())
-        .spawn(move || {
-            let mut buf = [0u8; READ_BUF];
-            loop {
-                match reader.read(&mut buf) {
-                    Ok(0) => break,
-                    Ok(n) => {
-                        if output_tx.send(buf[..n].to_vec()).is_err() {
-                            break;
-                        }
-                    }
-                    Err(e) => {
-                        // Normal on child exit: the slave fd is closed and
-                        // read(2) returns EIO on some platforms. Kept at debug
-                        // to avoid noise in the common case.
-                        log::debug!("pty reader ended: {e}");
+        .spawn(move || loop {
+            let mut buf = recycle_rx.try_recv().unwrap_or_else(|_| vec![0; READ_BUF]);
+            match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if output_tx.send((buf, n)).is_err() {
                         break;
                     }
+                }
+                Err(e) => {
+                    // Normal on child exit: the slave fd is closed and
+                    // read(2) returns EIO on some platforms. Kept at debug
+                    // to avoid noise in the common case.
+                    log::debug!("pty reader ended: {e}");
+                    break;
                 }
             }
         })
@@ -250,17 +270,21 @@ pub fn spawn(
     let flusher_thread = thread::Builder::new()
         .name("tunara-pty-flusher".into())
         .spawn(move || {
+            let append = |chunk: &mut Vec<u8>, (buf, n): (Vec<u8>, usize)| {
+                chunk.extend_from_slice(&buf[..n]);
+                let _ = recycle_tx.try_send(buf);
+            };
             let mut carry = None;
             loop {
                 let first = match carry.take() {
-                    Some(bytes) => bytes,
+                    Some(read) => read,
                     None => match output_rx.recv() {
-                        Ok(bytes) => bytes,
+                        Ok(read) => read,
                         Err(_) => break,
                     },
                 };
                 let mut chunk = Vec::with_capacity(OUTPUT_BATCH_MAX);
-                chunk.extend_from_slice(&first);
+                append(&mut chunk, first);
                 let deadline = Instant::now() + FLUSH_INTERVAL;
                 let mut disconnected = false;
                 while chunk.len() < OUTPUT_BATCH_MAX {
@@ -268,11 +292,11 @@ pub fn spawn(
                         break;
                     };
                     match output_rx.recv_timeout(remaining) {
-                        Ok(bytes) if chunk.len() + bytes.len() <= OUTPUT_BATCH_MAX => {
-                            chunk.extend_from_slice(&bytes);
+                        Ok(read) if chunk.len() + read.1 <= OUTPUT_BATCH_MAX => {
+                            append(&mut chunk, read);
                         }
-                        Ok(bytes) => {
-                            carry = Some(bytes);
+                        Ok(read) => {
+                            carry = Some(read);
                             break;
                         }
                         Err(mpsc::RecvTimeoutError::Timeout) => break,
@@ -282,16 +306,12 @@ pub fn spawn(
                         }
                     }
                 }
-                // NOTE on base64: Tauri v2 `Channel<T>` serializes via JSON;
-                // `Vec<u8>` would become a JSON int array (~3× worse than base64).
-                let event = PtyEvent::Data {
-                    data: B64.encode(&chunk),
-                };
-                if !output_flow_f.reserve_blocking(chunk.len()) {
+                let len = chunk.len();
+                if !output_flow_f.reserve_blocking(len) {
                     break;
                 }
-                if let Err(e) = on_event_flush.send(event) {
-                    output_flow_f.acknowledge(chunk.len());
+                if let Err(e) = on_event_flush.send(PtyMessage::Output(chunk)) {
+                    output_flow_f.acknowledge(len);
                     output_flow_f.close();
                     log::debug!("pty flusher exiting, channel closed: {e}");
                     let _ = killer_f.lock().kill();
@@ -324,7 +344,7 @@ pub fn spawn(
             if let Err(e) = flusher_thread.join() {
                 log::error!("pty flusher thread panicked: {e:?}");
             }
-            if let Err(e) = on_event_exit.send(PtyEvent::Exit { code }) {
+            if let Err(e) = on_event_exit.send(PtyEvent::Exit { code }.into()) {
                 log::debug!("pty exit send failed (channel closed): {e}");
             }
         });

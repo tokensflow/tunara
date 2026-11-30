@@ -700,7 +700,7 @@ async fn reconcile_text_write_with_sftp(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::pty::PtyEvent;
+    use crate::modules::pty::PtyMessage;
     use crate::modules::ssh::auth::AuthOptions;
     use crate::modules::ssh::connection::{ConnectParams, HostKeyPolicy, SshSession};
     use std::sync::Arc;
@@ -763,7 +763,7 @@ mod tests {
                     hop_role: "direct".into(),
                     jump_endpoint: None,
                 },
-                Channel::<PtyEvent>::new(|_| Ok(())),
+                Channel::<PtyMessage>::new(|_| Ok(())),
             ),
         )
         .await

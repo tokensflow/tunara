@@ -6,10 +6,11 @@ import { expect, test, vi } from "vitest";
 import {
   openSshPty,
   openPty,
+  OUTPUT_ACK_BATCH_BYTES,
   recordPtyExit,
   SSH_DISCONNECTED_EXIT_CODE,
   type ForwardReconnectIntent,
-  type PtyEvent,
+  type PtyMessage,
   type PtyHandlers,
 } from "@/modules/terminal/lib/pty-bridge";
 import { createTerminalPtyGenerationGate } from "@/modules/terminal/lib/terminal-pty-generation";
@@ -35,15 +36,20 @@ import type { Session } from "@/ui/types";
 import type { Terminal } from "@xterm/xterm";
 
 test("local PTY events wait for generation publication before reaching the renderer", async () => {
-  let channel: Channel<PtyEvent> | undefined;
+  let channel: Channel<PtyMessage> | undefined;
+  const acknowledgements: Array<{ id: number; bytes: number }> = [];
   mockIPC((command, payload) => {
     if (command === "pty_open") {
-      channel = (payload as { onEvent: Channel<PtyEvent> }).onEvent;
-      channel.onmessage({ type: "data", data: "YQ==" });
+      channel = (payload as { onEvent: Channel<PtyMessage> }).onEvent;
+      channel.onmessage(new TextEncoder().encode("a").buffer);
       channel.onmessage({ type: "exit", code: 0 });
       return 77;
     }
-    if (command === "pty_output_ack" || command === "pty_close") return undefined;
+    if (command === "pty_output_ack") {
+      acknowledgements.push(payload as { id: number; bytes: number });
+      return undefined;
+    }
+    if (command === "pty_close") return undefined;
     throw new Error(`unexpected command: ${command}`);
   });
   const onData = vi.fn((_bytes: Uint8Array, acknowledge: () => void) => acknowledge());
@@ -56,6 +62,36 @@ test("local PTY events wait for generation publication before reaching the rende
   expect(onData).toHaveBeenCalledOnce();
   expect(onExit).toHaveBeenCalledWith(0, pty.generation);
   expect(pty.activate()).toBe(false);
+  await vi.waitFor(() => expect(acknowledgements).toEqual([{ id: 77, bytes: 1 }]));
+});
+
+test("local PTY output acknowledgements are batched instead of sent per chunk", async () => {
+  const chunk = 64 * 1024;
+  let channel: Channel<PtyMessage> | undefined;
+  const acknowledgements: Array<{ id: number; bytes: number }> = [];
+  mockIPC((command, payload) => {
+    if (command === "pty_open") {
+      channel = (payload as { onEvent: Channel<PtyMessage> }).onEvent;
+      return 78;
+    }
+    if (command === "pty_output_ack") {
+      acknowledgements.push(payload as { id: number; bytes: number });
+      return undefined;
+    }
+    throw new Error(`unexpected command: ${command}`);
+  });
+  const onData = vi.fn((_bytes: Uint8Array, acknowledge: () => void) => acknowledge());
+  const pty = await openPty("local-ack-batch", 80, 24, { onData });
+  expect(pty.activate()).toBe(true);
+
+  for (let i = 0; i < 10; i++) channel!.onmessage(new ArrayBuffer(chunk));
+  expect(onData).toHaveBeenCalledTimes(10);
+  expect(onData.mock.calls[0][0]).toHaveLength(chunk);
+  expect(acknowledgements).toEqual([{ id: 78, bytes: OUTPUT_ACK_BATCH_BYTES }]);
+  await vi.waitFor(() => expect(acknowledgements).toEqual([
+    { id: 78, bytes: OUTPUT_ACK_BATCH_BYTES },
+    { id: 78, bytes: 10 * chunk - OUTPUT_ACK_BATCH_BYTES },
+  ]));
 });
 
 test("ProxyJump v2 keeps hop credentials independent and accepts only backend binding generation", async () => {
@@ -114,7 +150,7 @@ test("ProxyJump v2 keeps hop credentials independent and accepts only backend bi
 });
 
 test("ProxyJump prompts are labeled from the ordered jump and target handshake phases", async () => {
-  let channel: Channel<PtyEvent> | undefined;
+  let channel: Channel<PtyMessage> | undefined;
   let openAttemptId = "";
   let resolveOpen!: (result: {
     physicalPtyId: number;
@@ -124,7 +160,7 @@ test("ProxyJump prompts are labeled from the ordered jump and target handshake p
   }) => void;
   mockIPC((command, payload) => {
     if (command === "ssh_open_v2") {
-      channel = (payload as { onEvent: Channel<PtyEvent> }).onEvent;
+      channel = (payload as { onEvent: Channel<PtyMessage> }).onEvent;
       openAttemptId = (payload as { request: { openAttemptId: string } }).request.openAttemptId;
       return new Promise((resolve) => { resolveOpen = resolve; });
     }
@@ -164,7 +200,7 @@ test("ProxyJump prompts are labeled from the ordered jump and target handshake p
 });
 
 test("superseded SSH channels cannot mutate the new connection generation", async () => {
-  const channels: Array<Channel<PtyEvent>> = [];
+  const channels: Array<Channel<PtyMessage>> = [];
   const openAttemptIds: string[] = [];
   const keyboardResponses: unknown[] = [];
   const resolveOpen: Array<(result: {
@@ -176,7 +212,7 @@ test("superseded SSH channels cannot mutate the new connection generation", asyn
   const closed: number[] = [];
   mockIPC((command, payload) => {
     if (command === "ssh_open_v2") {
-      channels.push((payload as { onEvent: Channel<PtyEvent> }).onEvent);
+      channels.push((payload as { onEvent: Channel<PtyMessage> }).onEvent);
       openAttemptIds.push((payload as { request: { openAttemptId: string } }).request.openAttemptId);
       return new Promise((resolve) => resolveOpen.push(resolve));
     }
@@ -291,7 +327,7 @@ test("store-level generation checks reject old exit events during a reconnect re
 });
 
 test("a failed replacement keeps the published SSH channel live and acknowledged", async () => {
-  const channels: Array<Channel<PtyEvent>> = [];
+  const channels: Array<Channel<PtyMessage>> = [];
   const opens: Array<{
     resolve: (result: {
       physicalPtyId: number;
@@ -304,7 +340,7 @@ test("a failed replacement keeps the published SSH channel live and acknowledged
   const acknowledgements: Array<{ id: number; bytes: number }> = [];
   mockIPC((command, payload) => {
     if (command === "ssh_open_v2") {
-      channels.push((payload as { onEvent: Channel<PtyEvent> }).onEvent);
+      channels.push((payload as { onEvent: Channel<PtyMessage> }).onEvent);
       return new Promise((resolve, reject) => opens.push({ resolve, reject }));
     }
     if (command === "pty_output_ack") {
@@ -334,10 +370,9 @@ test("a failed replacement keeps the published SSH channel live and acknowledged
   const failedReplacement = openSshPty("failed-replacement-session", 80, 24, {
     onData: vi.fn(),
   }, { host: "new.example", user: "deploy", authMethod: "agent" });
-  channels[0].onmessage({ type: "data", data: "YQ==" });
-  await Promise.resolve();
+  channels[0].onmessage(new TextEncoder().encode("a").buffer);
   expect(publishedData).toHaveBeenCalledOnce();
-  expect(acknowledgements).toEqual([{ id: 301, bytes: 1 }]);
+  await vi.waitFor(() => expect(acknowledgements).toEqual([{ id: 301, bytes: 1 }]));
 
   opens[1].reject({
     diagnostic: {
@@ -351,13 +386,12 @@ test("a failed replacement keeps the published SSH channel live and acknowledged
     },
   });
   await expect(failedReplacement).rejects.toThrow("SSH jump hop authentication failed");
-  channels[0].onmessage({ type: "data", data: "Yg==" });
-  await Promise.resolve();
+  channels[0].onmessage(new TextEncoder().encode("b").buffer);
   expect(publishedData).toHaveBeenCalledTimes(2);
-  expect(acknowledgements).toEqual([
+  await vi.waitFor(() => expect(acknowledgements).toEqual([
     { id: 301, bytes: 1 },
     { id: 301, bytes: 1 },
-  ]);
+  ]));
 });
 
 test("generation gate prioritizes transport loss and acknowledges every stale data event", () => {
