@@ -374,6 +374,9 @@ pub fn cancel_operation_v1(
 }
 
 #[cfg(test)]
+mod proptests;
+
+#[cfg(test)]
 mod tests {
     use super::{build_globset, fs_grep_blocking, validate_request_id, FsSearchCancellationState};
     use std::sync::atomic::{AtomicBool, Ordering};

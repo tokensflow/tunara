@@ -332,6 +332,9 @@ pub fn ensure_parent(_path: &Path) -> Result<(), Error> {
 }
 
 #[cfg(all(test, unix))]
+mod proptests;
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::ffi::CString;

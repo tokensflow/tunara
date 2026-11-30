@@ -453,6 +453,9 @@ fn delta_mark(delta: &git2::DiffDelta) -> char {
 }
 
 #[cfg(test)]
+mod proptests;
+
+#[cfg(test)]
 mod tests {
     use super::{
         collect_diff, git_diff, include_untracked_text, status_cache_key, DiffScope, FileDiff,
