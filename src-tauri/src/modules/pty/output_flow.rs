@@ -9,11 +9,37 @@ use std::sync::Arc;
 use parking_lot::{Condvar, Mutex};
 use tokio::sync::Notify;
 
+use super::super::wait_for::wait_for;
+
 pub(super) const OUTPUT_WINDOW_BYTES: usize = 2 * 1024 * 1024;
 
 struct OutputFlowState {
     available: usize,
     closed: bool,
+}
+
+impl OutputFlowState {
+    fn try_reserve(&mut self, bytes: usize) -> Option<bool> {
+        if self.closed {
+            Some(false)
+        } else if self.available >= bytes {
+            self.available -= bytes;
+            Some(true)
+        } else {
+            None
+        }
+    }
+
+    fn acknowledge(&mut self, bytes: usize) -> bool {
+        if self.closed || bytes == 0 {
+            return false;
+        }
+        self.available = self
+            .available
+            .saturating_add(bytes)
+            .min(OUTPUT_WINDOW_BYTES);
+        true
+    }
 }
 
 pub(crate) struct OutputFlow {
@@ -39,49 +65,31 @@ impl OutputFlow {
             return false;
         }
         let mut state = self.state.lock();
-        while !state.closed && state.available < bytes {
+        loop {
+            if let Some(result) = state.try_reserve(bytes) {
+                return result;
+            }
             self.blocking_ready.wait(&mut state);
         }
-        if state.closed {
-            return false;
-        }
-        state.available -= bytes;
-        true
     }
 
     pub(crate) async fn reserve(&self, bytes: usize) -> bool {
         if bytes > OUTPUT_WINDOW_BYTES {
             return false;
         }
-        loop {
-            let notified = self.async_ready.notified();
-            {
-                let mut state = self.state.lock();
-                if state.closed {
-                    return false;
-                }
-                if state.available >= bytes {
-                    state.available -= bytes;
-                    return true;
-                }
-            }
-            notified.await;
-        }
+        wait_for(
+            || self.async_ready.notified(),
+            || self.state.lock().try_reserve(bytes),
+        )
+        .await
     }
 
     pub(crate) fn acknowledge(&self, bytes: usize) {
         if bytes == 0 {
             return;
         }
-        {
-            let mut state = self.state.lock();
-            if state.closed {
-                return;
-            }
-            state.available = state
-                .available
-                .saturating_add(bytes)
-                .min(OUTPUT_WINDOW_BYTES);
+        if !self.state.lock().acknowledge(bytes) {
+            return;
         }
         self.blocking_ready.notify_all();
         self.async_ready.notify_waiters();
@@ -145,5 +153,48 @@ mod tests {
         assert!(rx.recv_timeout(Duration::from_millis(30)).is_err());
         flow.close();
         thread.join().expect("producer thread");
+    }
+
+    #[test]
+    fn loom_window_stays_bounded_and_acknowledge_or_close_wakes_producer() {
+        use crate::modules::wait_for::model::Broadcast;
+        use loom::sync::{Arc, Mutex};
+
+        for close in [false, true] {
+            loom::model(move || {
+                let mut state = OutputFlowState {
+                    available: OUTPUT_WINDOW_BYTES,
+                    closed: false,
+                };
+                assert_eq!(state.try_reserve(OUTPUT_WINDOW_BYTES), Some(true));
+                assert_eq!(state.available, 0);
+                let flow = Arc::new((Mutex::new(state), Broadcast::new()));
+                let waiting = flow.clone();
+                let waiter = loom::thread::spawn(move || {
+                    loom::future::block_on(wait_for(
+                        || waiting.1.notified(),
+                        || waiting.0.lock().unwrap().try_reserve(1),
+                    ))
+                });
+
+                {
+                    let mut state = flow.0.lock().unwrap();
+                    if close {
+                        state.closed = true;
+                    } else {
+                        assert!(state.acknowledge(usize::MAX));
+                    }
+                    assert!(state.available <= OUTPUT_WINDOW_BYTES);
+                }
+                flow.1.notify_waiters();
+
+                assert_eq!(waiter.join().unwrap(), !close);
+                let state = flow.0.lock().unwrap();
+                assert_eq!(
+                    state.available,
+                    if close { 0 } else { OUTPUT_WINDOW_BYTES - 1 }
+                );
+            });
+        }
     }
 }
