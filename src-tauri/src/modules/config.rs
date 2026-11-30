@@ -467,7 +467,7 @@ fn write_config(path: &Path, config: &TunaraConfig) -> Result<(), String> {
     let mut config = config.clone();
     config.clamp();
     let body = if path.exists() {
-        let raw = fs::read_to_string(path).map_err(|e| format!("read config failed: {e}"))?;
+        let (raw, _) = read_config_text(path)?;
         match merge_known_config(&raw, &config) {
             Ok(body) => body,
             Err(_) => serialize_new_config(&config)?,
@@ -485,6 +485,19 @@ fn write_config(path: &Path, config: &TunaraConfig) -> Result<(), String> {
         return Err(format!("replace config failed: {error}"));
     }
     Ok(())
+}
+
+/// Reads config.toml, replacing invalid UTF-8 so a damaged byte cannot block
+/// startup or saving; the second value reports that bytes were replaced.
+fn read_config_text(path: &Path) -> Result<(String, Option<String>), String> {
+    let bytes = fs::read(path).map_err(|e| format!("read config failed: {e}"))?;
+    Ok(match String::from_utf8(bytes) {
+        Ok(raw) => (raw, None),
+        Err(e) => (
+            String::from_utf8_lossy(e.as_bytes()).into_owned(),
+            Some("config is not valid UTF-8; invalid bytes were replaced".into()),
+        ),
+    })
 }
 
 fn recover_config_values(raw: &str) -> Result<(TunaraConfig, Vec<String>), String> {
@@ -532,8 +545,8 @@ fn load_config_from_path(path: &Path) -> Result<LoadedTunaraConfig, String> {
         });
     }
 
-    let raw = fs::read_to_string(path).map_err(|e| format!("read config failed: {e}"))?;
-    let (mut config, error) = match toml::from_str::<TunaraConfig>(&raw) {
+    let (raw, encoding_error) = read_config_text(path)?;
+    let (mut config, value_error) = match toml::from_str::<TunaraConfig>(&raw) {
         Ok(config) => (config, None),
         Err(_) => match recover_config_values(&raw) {
             Ok((config, ignored)) => (
@@ -552,6 +565,10 @@ fn load_config_from_path(path: &Path) -> Result<LoadedTunaraConfig, String> {
         config.keybindings = default_keybindings();
     }
     config.clamp();
+    let error = match (encoding_error, value_error) {
+        (Some(encoding), Some(value)) => Some(format!("{encoding}; {value}")),
+        (encoding, value) => encoding.or(value),
+    };
     Ok(LoadedTunaraConfig {
         path: path_string,
         config,
@@ -689,6 +706,26 @@ secondary_click = "smart"
             AppearanceConfig::default().theme
         );
         assert!(loaded.error.unwrap().contains("parse config failed"));
+        let _ = fs::remove_dir_all(path.parent().and_then(Path::parent).unwrap());
+    }
+
+    #[test]
+    fn non_utf8_config_keeps_valid_preferences_and_reports_the_damage() {
+        let path = temp_config_path("non-utf8");
+        ensure_parent(&path).unwrap();
+        fs::write(
+            &path,
+            b"[appearance]\n# caf\xe9\ntheme = \"dark\"\nfont_family = \"Monospace\"\n",
+        )
+        .unwrap();
+        let loaded = load_config_from_path(&path).unwrap();
+        assert_eq!(loaded.config.appearance.theme, "dark");
+        assert_eq!(loaded.config.appearance.font_family, "Monospace");
+        assert!(loaded.error.unwrap().contains("not valid UTF-8"));
+        write_config(&path, &loaded.config).unwrap();
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("theme = \"dark\""));
+        assert!(load_config_from_path(&path).unwrap().error.is_none());
         let _ = fs::remove_dir_all(path.parent().and_then(Path::parent).unwrap());
     }
 
