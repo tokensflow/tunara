@@ -47,6 +47,7 @@ tokio = { version = "1", features = ["process", "io-util", "macros", "rt-multi-t
 which = "8"
 git2 = { version = "0.19", features = ["vendored-openssl"] } # keep macOS release bundles independent of Homebrew OpenSSL dylibs
 ignore = "0.4"
+memchr = "2"
 grep-regex = "0.1"
 grep-searcher = "0.1"
 globset = "0.4"
