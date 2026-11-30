@@ -50,6 +50,9 @@ pub struct AppearanceConfig {
     pub global_shortcut: String,
 }
 
+/// Fixed Clear accent; mirrors `DEFAULT_ACCENT` in src/styles/shell-tint-boot.ts.
+pub const DEFAULT_ACCENT: &str = "#5b7fa6";
+
 impl Default for AppearanceConfig {
     fn default() -> Self {
         Self {
@@ -57,7 +60,7 @@ impl Default for AppearanceConfig {
             download_max_file_bytes: 100 * 1024 * 1024,
             download_max_total_bytes: 1024_u64.pow(3),
             theme: "light".into(),
-            accent: "#c2683c".into(),
+            accent: DEFAULT_ACCENT.into(),
             cursor_style: "bar".into(),
             cursor_blink: true,
             font_size: 14,
@@ -143,7 +146,7 @@ impl AppearanceConfig {
         } else if self.terminal_theme != "default" {
             self.terminal_theme = "default".into();
         }
-        self.accent = "#c2683c".into();
+        self.accent = DEFAULT_ACCENT.into();
         self.terminal_inline_images = true;
     }
 }
@@ -667,7 +670,7 @@ secondary_click = "smart"
         let loaded = load_config_from_path(&path).unwrap();
         assert_eq!(loaded.config.appearance.theme, "dark");
         assert_eq!(loaded.config.appearance.font_family, "Monospace");
-        assert_eq!(loaded.config.appearance.accent, "#c2683c");
+        assert_eq!(loaded.config.appearance.accent, DEFAULT_ACCENT);
         assert_eq!(
             loaded.config.appearance.font_size,
             AppearanceConfig::default().font_size
@@ -832,7 +835,7 @@ future_action = "Mod+F"
         );
 
         let mut config = TunaraConfig::default();
-        config.appearance.accent = "#c2683c".into();
+        config.appearance.accent = "#123456".into();
         config.appearance.scrollback = 99999999;
         config.appearance.font_size = 999;
         config.appearance.sidebar_width = 1;
@@ -998,7 +1001,7 @@ accent = "#abcdef"
         write_config(&path, &config).expect("save with language");
         let saved = fs::read_to_string(&path).expect("read saved config");
         assert!(saved.contains("language = \"en\""));
-        assert!(saved.contains("accent = \"#c2683c\""));
+        assert!(saved.contains(&format!("accent = \"{DEFAULT_ACCENT}\"")));
 
         let _ = fs::remove_dir_all(path.parent().and_then(Path::parent).unwrap_or(&path));
     }
@@ -1069,7 +1072,7 @@ terminal_inline_images = false
         let loaded = load_config_from_path(&path).expect("load legacy theme");
         assert_eq!(loaded.config.appearance.theme, "system");
         assert_eq!(loaded.config.appearance.terminal_theme, "default");
-        assert_eq!(loaded.config.appearance.accent, "#c2683c");
+        assert_eq!(loaded.config.appearance.accent, DEFAULT_ACCENT);
         assert_eq!(loaded.config.appearance.scrollback, DEFAULT_SCROLLBACK);
         assert!(loaded.config.appearance.terminal_inline_images);
 
@@ -1077,7 +1080,7 @@ terminal_inline_images = false
         let saved = fs::read_to_string(&path).expect("read rewritten config");
         assert!(saved.contains("theme = \"system\""));
         assert!(saved.contains("terminal_theme = \"default\""));
-        assert!(saved.contains("accent = \"#c2683c\""));
+        assert!(saved.contains(&format!("accent = \"{DEFAULT_ACCENT}\"")));
         assert!(saved.contains("scrollback = 10000"));
         assert!(saved.contains("terminal_inline_images = true"));
 
