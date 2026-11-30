@@ -95,6 +95,28 @@ fn wrong_typed_key() -> impl Strategy<Value = (&'static str, toml_edit::Item)> {
     })
 }
 
+/// A damaged file must never brick startup: the defaults or the recoverable
+/// values load, invalid UTF-8 is reported, and saving replaces the damage.
+fn assert_damaged_config_still_loads(
+    path: &std::path::Path,
+    bytes: &[u8],
+) -> Result<(), TestCaseError> {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, bytes).unwrap();
+    let loaded = load_config_from_path(path);
+    prop_assert!(loaded.is_ok(), "{:?}", loaded.err());
+    let loaded = loaded.unwrap();
+    if std::str::from_utf8(bytes).is_err() {
+        prop_assert!(loaded.error.is_some());
+    }
+    write_config(path, &loaded.config).unwrap();
+    let reloaded = load_config_from_path(path).unwrap();
+    prop_assert_eq!(reloaded.error, None);
+    prop_assert_eq!(json(&reloaded.config), json(&loaded.config));
+    let _ = fs::remove_dir_all(path.parent().unwrap());
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(96))]
 
@@ -141,23 +163,18 @@ proptest! {
     fn truncated_or_garbled_config_still_loads(
         config in config(),
         cut in any::<prop::sample::Index>(),
-        garbage in "\\PC{0,8}",
+        garbage in prop::collection::vec(any::<u8>(), 0..8),
     ) {
         let path = temp_config();
         write_config(&path, &config).unwrap();
         let mut bytes = fs::read(&path).unwrap();
         bytes.truncate(cut.index(bytes.len() + 1));
-        bytes.extend(garbage.as_bytes());
-        fs::write(&path, &bytes).unwrap();
-        // A damaged file must never brick startup; the defaults or the
-        // recoverable values load, and saving replaces the damage. Invalid
-        // UTF-8 is a known counterexample (tests/bug-property-matrix.md).
-        let loaded = load_config_from_path(&path);
-        prop_assert!(loaded.is_ok(), "{:?}", loaded.err());
-        let loaded = loaded.unwrap();
-        write_config(&path, &loaded.config).unwrap();
-        let reloaded = load_config_from_path(&path).unwrap();
-        prop_assert_eq!(json(&reloaded.config), json(&loaded.config));
-        let _ = fs::remove_dir_all(path.parent().unwrap());
+        bytes.extend(garbage);
+        assert_damaged_config_still_loads(&path, &bytes)?;
+    }
+
+    #[test]
+    fn arbitrary_bytes_never_block_startup(bytes in prop::collection::vec(any::<u8>(), 0..512)) {
+        assert_damaged_config_still_loads(&temp_config(), &bytes)?;
     }
 }
