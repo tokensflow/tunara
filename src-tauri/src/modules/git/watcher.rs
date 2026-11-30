@@ -17,6 +17,7 @@ use notify_debouncer_mini::{new_debouncer, DebounceEventResult, Debouncer};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::workspace::WorkspaceCache;
 use crate::modules::util::expand_tilde;
 
 type DebouncerHandle = Debouncer<notify::RecommendedWatcher>;
@@ -33,11 +34,6 @@ pub struct CachedStatus {
     pub expiry: Instant,
 }
 
-pub struct CachedWorkspace {
-    pub workspace: super::workspace::WorkspaceContext,
-    pub expiry: Instant,
-}
-
 #[derive(Default)]
 pub struct GitWatcherState {
     inner: Mutex<HashMap<PathBuf, WatcherEntry>>,
@@ -46,7 +42,7 @@ pub struct GitWatcherState {
     /// Workspace/worktree discovery cache. It is invalidated alongside status
     /// because branch, dirty state and linked-worktree metadata share Git's
     /// watcher surface.
-    pub workspace_cache: Mutex<HashMap<String, CachedWorkspace>>,
+    pub(super) workspace_cache: WorkspaceCache,
 }
 
 #[derive(Serialize, Clone)]
@@ -148,9 +144,7 @@ pub fn git_watch(
                 if let Ok(mut cache) = state.status_cache.lock() {
                     cache.remove(&cache_path);
                 }
-                if let Ok(mut cache) = state.workspace_cache.lock() {
-                    cache.clear();
-                }
+                state.workspace_cache.invalidate();
             }
             let _ = app_handle.emit(
                 "git-changed",
