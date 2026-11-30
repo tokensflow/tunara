@@ -49,6 +49,7 @@ import { announceSnapshotRestored, createInputQueueFullWarner, emitTerminalNotif
 import { waitForTerminalLayoutFrame } from "@/modules/terminal/lib/terminal-layout-frame"; import { recordTerminalBenchmarkOutput, recordTerminalBenchmarkOverflow, registerTerminalBenchmarkSnapshotReader, registerTerminalBenchmarkWriter, TERMINAL_BENCHMARK_MODE } from "@/modules/terminal/lib/terminal-benchmark"; import { TerminalExitBanner, PtyErrorBanner, ConnectingOverlay } from "./TerminalExitBanner"; import { createPreviewOutputScanner } from "@/modules/preview/preview-source";
 import { allocateTerminalInstanceEpoch, createDeferredTerminalFocus, issueFocusReturnToken, isTypingOutsidePane, registerTerminalBinding, returnTerminalFocus, setLogicalActiveTerminalPane } from "@/modules/terminal/lib/binding-aware-async-action";
 import { RestoredHistoryNotice } from "./TerminalExitBanner";
+import { effectiveWindowOpacity } from "@/ui/lib/window-opacity";
 interface TerminalViewProps {
   sessionId: string;
   dir: string;
@@ -101,7 +102,7 @@ function TerminalViewImpl({
   const cursorStyle = useUIStore((s) => s.cursorStyle);
   const cursorBlink = useUIStore((s) => s.cursorBlink);
   const screenReaderMode = useUIStore((s) => s.terminalScreenReaderMode); const optionAsMeta = useUIStore((s) => s.terminalOptionAsMeta); const accent = useUIStore((s) => s.accent);
-  const backgroundOpacity = useUIStore((s) => terminalThemeOpacity(s.backgroundOpacity));
+  const backgroundOpacity = useUIStore((s) => terminalThemeOpacity(effectiveWindowOpacity(s)));
   useTerminalRuntimeSync({
     sessionId, active, termReady: ptyReady, termRef, fitRef, ptyRef, fontSize, fontFamily, nerdFontFallback, scrollback, cursorStyle, cursorBlink, screenReaderMode, optionAsMeta, theme, accent, backgroundOpacity,
   });
@@ -136,7 +137,7 @@ function TerminalViewImpl({
         cursorStyle,
         screenReaderMode,
         optionAsMeta,
-        backgroundOpacity: terminalThemeOpacity(useUIStore.getState().backgroundOpacity),
+        backgroundOpacity: terminalThemeOpacity(effectiveWindowOpacity(useUIStore.getState())),
         atlasIsolationKey: sessionId,
         linkHandler: createTerminalHyperlinkHandler(openUrl, linkInputRef.current.shouldActivate),
       });

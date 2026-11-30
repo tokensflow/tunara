@@ -15,7 +15,7 @@ vi.hoisted(() => {
 vi.mock("@/ui/lib/platform", () => ({ isMac: true }));
 
 beforeEach(() => {
-  useUIStore.setState({ theme: "light", backgroundOpacity: 1, backgroundBlur: true });
+  useUIStore.setState({ theme: "light", backgroundOpacity: 1, backgroundBlur: true, reduceTransparency: false });
 });
 
 afterEach(() => {
@@ -52,15 +52,44 @@ test("provides separate terminal RGB and alpha values for WebKit without color-m
   renderHook(() => useTheme());
   const style = document.documentElement.style;
   act(() => useUIStore.getState().setBackgroundOpacity(0.3));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("253, 252, 251");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("249, 251, 252");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setTheme("dark"));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("24, 20, 17");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("14, 24, 30");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setBackgroundOpacity(1));
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("");
+});
+
+test("reading glass keeps a denser contrast floor than the shell", () => {
+  mockIPC(() => undefined);
+  renderHook(() => useTheme());
+  const style = document.documentElement.style;
+  act(() => useUIStore.getState().setBackgroundOpacity(0.85));
+  expect(style.getPropertyValue("--window-reading-alpha")).toBe("0.95");
+  act(() => useUIStore.getState().setBackgroundOpacity(0.3));
+  expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
+  expect(style.getPropertyValue("--window-reading-alpha")).toBe("0.82");
+  expect(style.getPropertyValue("--window-reading-opacity")).toBe("82%");
+});
+
+test("reduced transparency makes the whole window opaque and turns native blur off", () => {
+  const blur = vi.fn();
+  mockIPC((command, args) => {
+    if (command === "set_window_background_blur") blur(args);
+  });
+  renderHook(() => useTheme());
+  const root = document.documentElement;
+  act(() => useUIStore.getState().setBackgroundOpacity(0.6));
+  expect(root.hasAttribute("data-window-translucent")).toBe(true);
+
+  act(() => useUIStore.setState({ reduceTransparency: true }));
+  expect(root.hasAttribute("data-window-translucent")).toBe(false);
+  expect(root.style.getPropertyValue("--window-reading-alpha")).toBe("");
+  expect(blur.mock.calls[blur.mock.calls.length - 1]).toEqual([{ enabled: false }]);
+  expect(useUIStore.getState().backgroundOpacity).toBe(0.6);
 });
 
 test("dragging within the translucent range does not change the glyph palette or rebuild the atlas", () => {

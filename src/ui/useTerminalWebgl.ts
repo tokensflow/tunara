@@ -16,6 +16,7 @@ import {
 } from "@/modules/terminal/lib/terminal-renderer-policy";
 import type { GlyphSelfCheckReport } from "@/modules/terminal/lib/terminal-glyph-self-check";
 import type { PtySession } from "@/modules/terminal/lib/pty-bridge";
+import { effectiveWindowOpacity } from "@/ui/lib/window-opacity";
 
 export type TerminalWebglRenderer = WebglAddon;
 
@@ -186,7 +187,7 @@ export function useTerminalWebgl(
   const storeFontFamily = useUIStore((s) => s.fontFamily);
   const storeFontSize = useUIStore((s) => s.fontSize);
   const nerdFontFallback = useUIStore((s) => s.nerdFontFallback);
-  const translucent = useUIStore((s) => s.backgroundOpacity < 1);
+  const translucent = useUIStore((s) => effectiveWindowOpacity(s) < 1);
   const allowTransparency = transparency ?? translucent;
   const preference = policy?.preference ?? TERMINAL_BENCHMARK_RENDERER_OVERRIDE ?? storePreference;
   const fontFamily = policy?.fontFamily ?? buildTerminalFontFamily(storeFontFamily, nerdFontFallback);

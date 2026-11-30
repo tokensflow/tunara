@@ -218,9 +218,9 @@
   --press-scale-icon: 0.96;   /* ≤24px icon buttons */
 
   /* ── Session state (low chroma; chrome otherwise stays neutral) ── */
-  --c-state-ok: #3f7a63;
+  --c-state-ok: oklch(53.2% 0.073 166);
   --c-state-warn: #a07436;
-  --c-state-err: #a5544a;
+  --c-state-err: oklch(54.2% 0.109 28);
 
   /* ── 层级（backdrop 与 dialog 同层，靠 DOM 顺序压制） ── */
   --z-raised: 10;   /* pane ring, split/resize handles */
@@ -250,9 +250,9 @@
   /* ── 阴影 ── */
   --shadow-card: 0 1px 2px rgba(20, 43, 55, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
   --shadow-card-hover: 0 3px 9px -5px rgba(20, 43, 55, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  --shadow-overlay: 0 30px 80px -24px rgba(4, 21, 35, 0.42), 0 8px 22px -10px rgba(6, 26, 40, 0.2);
-  --shadow-notif: 0 18px 40px -18px rgba(4, 21, 35, 0.38), 0 4px 12px -6px rgba(6, 26, 40, 0.16);
-  --shadow-menu: 0 16px 36px -14px rgba(4, 21, 35, 0.34), 0 3px 9px -4px rgba(6, 26, 40, 0.14);
+  --shadow-overlay: 0 30px 80px -24px rgba(4, 21, 35, 0.42), 0 8px 22px -10px rgba(6, 26, 40, 0.2), var(--glass-edge-light);
+  --shadow-notif: 0 18px 40px -18px rgba(4, 21, 35, 0.38), 0 4px 12px -6px rgba(6, 26, 40, 0.16), var(--glass-edge-light);
+  --shadow-menu: 0 16px 36px -14px rgba(4, 21, 35, 0.34), 0 3px 9px -4px rgba(6, 26, 40, 0.14), var(--glass-edge-light);
   --shadow-btn-hover: 0 3px 9px -5px rgba(20, 43, 55, 0.22);
 
   /* ── 尺寸 ── */
@@ -441,15 +441,15 @@ html[data-reduce-motion] {
   --c-diff-add-bg: color-mix(in srgb, var(--c-success) 16%, transparent);
   --c-diff-add-text: #a0d1b9;
 
-  --c-state-ok: #8fc2a9;
+  --c-state-ok: oklch(77.1% 0.064 163);
   --c-state-warn: #d8b47c;
-  --c-state-err: #e0a096;
+  --c-state-err: oklch(76.4% 0.078 29);
 
   --shadow-card: 0 1px 3px rgba(0, 8, 16, 0.3), inset 0 1px 0 rgba(235, 248, 255, 0.05);
   --shadow-card-hover: 0 4px 12px -5px rgba(0, 8, 16, 0.45), inset 0 1px 0 rgba(235, 248, 255, 0.08);
-  --shadow-overlay: 0 36px 90px -24px rgba(0, 7, 16, 0.7), 0 10px 26px -12px rgba(0, 7, 16, 0.55);
-  --shadow-notif: 0 20px 44px -18px rgba(0, 7, 16, 0.65), 0 4px 12px -6px rgba(0, 7, 16, 0.4);
-  --shadow-menu: 0 18px 40px -14px rgba(0, 7, 16, 0.62), 0 3px 9px -4px rgba(0, 7, 16, 0.4);
+  --shadow-overlay: 0 36px 90px -24px rgba(0, 7, 16, 0.7), 0 10px 26px -12px rgba(0, 7, 16, 0.55), var(--glass-edge-light);
+  --shadow-notif: 0 20px 44px -18px rgba(0, 7, 16, 0.65), 0 4px 12px -6px rgba(0, 7, 16, 0.4), var(--glass-edge-light);
+  --shadow-menu: 0 18px 40px -14px rgba(0, 7, 16, 0.62), 0 3px 9px -4px rgba(0, 7, 16, 0.4), var(--glass-edge-light);
   --shadow-btn-hover: 0 3px 9px -5px rgba(0, 8, 16, 0.5);
   --glass-shell-top: #14232b;
   --glass-shell-bottom: #0d171d;

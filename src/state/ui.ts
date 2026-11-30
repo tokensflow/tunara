@@ -91,7 +91,7 @@ const MAX_PANEL_WIDTH_RATIO = 0.45;
 export const MIN_BACKGROUND_OPACITY = 0.3;
 
 export function sanitizeBackgroundOpacity(raw: unknown): number {
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return 1;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return DEFAULT_SETTINGS.backgroundOpacity;
   return Math.round(Math.min(1, Math.max(MIN_BACKGROUND_OPACITY, raw)) * 100) / 100;
 }
 
@@ -120,8 +120,8 @@ export const DEFAULT_SETTINGS: Readonly<AppearanceSettings> = {
   terminalHostModifier: typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "meta" : "shift",
   terminalOptionAsMeta: false,
   terminalRenderer: DEFAULT_TERMINAL_RENDERER,
-  backgroundOpacity: 1,
-  backgroundBlur: false,
+  backgroundOpacity: 0.85,
+  backgroundBlur: true,
   keybindings: { ...DEFAULT_KEYBINDINGS },
   language: "system",
   globalShortcut: "CmdOrCtrl+Shift+T",
@@ -310,6 +310,8 @@ export type { ReaderFileRef, SessionReaderState };
 
 interface UIState extends AppearanceSettings {
   ready: boolean;
+  /** System reduced-transparency / increased-contrast request; never persisted. */
+  reduceTransparency: boolean;
   configLoaded: boolean;
   configPath: string;
   configError: string | null;
@@ -426,6 +428,7 @@ export function consumePendingSettingsSection(): string | null {
 export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
   return {
     ready: false,
+    reduceTransparency: false,
     configLoaded: false,
     configPath: "",
     configError: null,

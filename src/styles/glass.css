@@ -153,7 +153,7 @@ html[data-window-translucent] {
     color-mix(in srgb, var(--glass-shell-top) var(--window-bg-opacity), transparent),
     color-mix(in srgb, var(--glass-shell-bottom) var(--window-bg-opacity), transparent)
   );
-  --glass-inspector: color-mix(in srgb, var(--c-workspace-tools-solid) calc(var(--window-bg-opacity) * 0.5), transparent);
+  --glass-inspector: color-mix(in srgb, var(--c-workspace-tools-solid) var(--window-reading-opacity), transparent);
   --glass-decision: var(--glass-decision-solid);
 }
 html[data-window-translucent] .tunara-shell {
@@ -163,6 +163,7 @@ html[data-window-translucent] .tunara-shell {
 /* ── Reduced transparency, increased contrast, forced colours ── */
 @media (prefers-reduced-transparency: reduce) {
   :root {
+    --glass-inspector: var(--c-workspace-tools-solid);
     --glass-decision: var(--glass-decision-solid);
     --glass-decision-blur: none;
     --backdrop-blur: none;

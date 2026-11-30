@@ -73,7 +73,7 @@ function ScreenReaderRuntimeHarness({ enabled, terminal, theme = "light" }: { en
     cursorBlink: true,
     screenReaderMode: enabled,
     theme,
-    accent: "#c2683c",
+    accent: "#3a756f",
   });
   return null;
 }
@@ -125,7 +125,7 @@ test.each([
   expect(useUIStore.getState()).toMatchObject({
     configLoaded: true,
     theme: expectedTheme,
-    accent: "#c2683c",
+    accent: "#3a756f",
     scrollback: 10_000,
     keybindings: DEFAULT_SETTINGS.keybindings,
   });
@@ -203,7 +203,7 @@ test("screen reader mode persists and applies to open and new terminals", async 
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#c2683c",
+    accent: "#3a756f",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,
@@ -218,7 +218,7 @@ test("screen reader mode persists and applies to open and new terminals", async 
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#c2683c",
+    accent: "#3a756f",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: useUIStore.getState().terminalScreenReaderMode,
@@ -237,7 +237,7 @@ test("runtime theme swaps repaint the current terminal frame", async () => {
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#c2683c",
+    accent: "#3a756f",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,
@@ -281,7 +281,7 @@ test("live terminals follow system color-scheme changes without a settings updat
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "system",
-    accent: "#c2683c",
+    accent: "#3a756f",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,

@@ -82,8 +82,8 @@ impl Default for AppearanceConfig {
             .into(),
             terminal_option_as_meta: false,
             terminal_renderer: "auto".into(),
-            background_opacity: 1.0,
-            background_blur: false,
+            background_opacity: 0.85,
+            background_blur: true,
             language: "system".into(),
             global_shortcut: "CmdOrCtrl+Shift+T".into(),
         }
@@ -932,8 +932,8 @@ font_size = 15
         assert!(saved.contains("terminal_screen_reader_mode = false"));
         assert!(saved.contains("terminal_option_as_meta = false"));
         assert!(saved.contains("terminal_renderer = \"auto\""));
-        assert!(saved.contains("background_opacity = 1.0"));
-        assert!(saved.contains("background_blur = false"));
+        assert!(saved.contains("background_opacity = 0.85"));
+        assert!(saved.contains("background_blur = true"));
         assert!(saved.contains("[terminal_interactions]"));
         assert!(saved.contains("secondary_click = \"smart\""));
 

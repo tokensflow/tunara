@@ -674,7 +674,10 @@ select.ui-control {
   width: 544px;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
-  background: var(--c-bg-white);
+  border: 1px solid var(--glass-hairline-strong);
+  background: var(--glass-decision);
+  -webkit-backdrop-filter: var(--glass-decision-blur);
+  backdrop-filter: var(--glass-decision-blur);
   border-radius: var(--r-overlay);
   box-shadow: var(--shadow-overlay);
   z-index: var(--z-overlay);
@@ -1570,9 +1573,10 @@ button.explorer-listing-action {
 .transfer-card {
   position: relative;
   padding: 9px 10px;
-  border: 1px solid var(--c-border-1);
+  border: 1px solid var(--glass-hairline);
   border-radius: var(--r-card);
-  background: var(--c-bg-white);
+  background: var(--glass-btn);
+  box-shadow: var(--glass-edge-light);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2811,7 +2815,7 @@ html[data-window-translucent] {
 }
 
 html[data-window-translucent] [data-terminal-canvas="true"] {
-  background: rgba(var(--terminal-canvas-rgb), var(--window-bg-alpha));
+  background: rgba(var(--terminal-canvas-rgb), var(--window-reading-alpha));
 }
 
 /* Overlays never show the desktop through: sheets, menus and toasts restore the solid tokens. */
@@ -2845,7 +2849,7 @@ html[data-window-translucent] .xterm .xterm-scrollable-element {
 html[data-window-translucent] .file-editor-header,
 html[data-window-translucent] .file-editor-lines,
 html[data-window-translucent] .file-editor-footer {
-  background: var(--c-bg-1) !important;
+  background: color-mix(in srgb, var(--c-bg-1-solid) var(--window-reading-opacity), transparent) !important;
 }
 /* Scroll-edge covers paint the panel colour at full alpha; fade to transparent so they don't read as solid strips. */
 html[data-window-translucent] .scroll-fade-y {
