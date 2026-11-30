@@ -4,14 +4,17 @@
 //! conflict path), download into the sandboxed home, and `ssh_fs_grep` with a
 //! wall-clock budget.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use tauri::ipc::Channel;
 
 use super::super::remote_git::{ssh_fs_grep, RemoteGrepRequest};
 use super::super::sftp::{
-    ssh_fs_read_dir, ssh_fs_read_file, ssh_fs_write_text_file, EntryKind, RemoteReadResult,
-    UploadProgress,
+    ssh_fs_read_dir, ssh_fs_read_file, ssh_fs_write_text_file, upload_file, EntryKind,
+    RemoteReadResult, UploadProgress,
 };
 use super::super::transfer::legacy::{ssh_fs_download, ssh_fs_upload};
 use super::harness::{open, unique, CommandApp, Fixture, BIG_DIR, BIG_DIR_FILES, SCRATCH_DIR};
@@ -270,6 +273,171 @@ async fn sftp_list_read_write_upload_download_on_big_directory() {
         .await
         .expect("cleanup");
     ssh.close().expect("close");
+}
+
+#[tokio::test]
+async fn sftp_upload_cancels_at_a_confirmed_checkpoint_and_resumes() {
+    let fixture = Fixture::load();
+    let app = CommandApp::new();
+    let logical = unique("sftp-resume");
+    let (session, _log) = open(fixture.target(fixture.ed25519_auth(), &logical)).await;
+    let binding = app.register(session, &logical, &format!("{logical}-gen-1"));
+    let id = binding.physical_pty_id;
+
+    let mut payload = vec![0_u8; 5 * 1024 * 1024 + 13];
+    getrandom::fill(&mut payload).expect("generate transfer data");
+    let source = fixture.home.join(format!("{logical}-upload.bin"));
+    let local_path = source.display().to_string();
+    std::fs::write(&source, &payload).expect("write source");
+    let remote_path = format!("{SCRATCH_DIR}/{logical}.bin");
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let mut checkpoint = None;
+    let first = upload_file(
+        app.pty(),
+        id,
+        unique("cancel-upload"),
+        local_path.clone(),
+        Some(std::fs::File::open(&source).expect("open source")),
+        remote_path.clone(),
+        false,
+        |progress| {
+            if progress.transferred > 0 {
+                cancelled.store(true, Ordering::Release);
+            }
+        },
+        Some(Arc::clone(&cancelled)),
+        |_, _| Ok(()),
+        |path, bytes, hash| {
+            assert!(
+                checkpoint.is_none(),
+                "cancelled before a second window could start"
+            );
+            assert_eq!(
+                hash,
+                format!("{:x}", Sha256::digest(&payload[..bytes as usize]))
+            );
+            checkpoint = Some((path.to_owned(), bytes));
+            Ok(())
+        },
+        |_| panic!("cancelled upload must not commit"),
+        None,
+    )
+    .await;
+    assert!(first.unwrap_err().contains("\"kind\":\"cancelled\""));
+    let (partial, offset) = checkpoint.expect("one window was durably checkpointed");
+    assert!(offset > 0 && offset < payload.len() as u64);
+
+    let downloaded = fixture.home.join(format!("{logical}-download.bin"));
+    let local_target = downloaded.display().to_string();
+    assert_eq!(
+        ssh_fs_download(app.pty(), id, partial.clone(), local_target.clone())
+            .await
+            .unwrap(),
+        offset,
+    );
+    assert!(std::fs::read(&downloaded).unwrap() == payload[..offset as usize]);
+    std::fs::remove_file(&downloaded).unwrap();
+
+    let mut progress = Vec::new();
+    let resumed = upload_file(
+        app.pty(),
+        id,
+        unique("resume-upload"),
+        local_path,
+        Some(std::fs::File::open(&source).expect("reopen source")),
+        remote_path.clone(),
+        false,
+        |event| progress.push(event.transferred),
+        Some(Arc::new(AtomicBool::new(false))),
+        |_, _| Ok(()),
+        |_, _, _| Ok(()),
+        |hash| {
+            assert_eq!(hash, format!("{:x}", Sha256::digest(&payload)));
+            Ok(None)
+        },
+        Some((partial, offset)),
+    )
+    .await
+    .expect("resume upload");
+    assert_eq!(resumed, payload.len() as u64);
+    assert_eq!(progress.first(), Some(&offset));
+    assert_eq!(progress.last(), Some(&resumed));
+    assert!(progress.windows(2).all(|pair| pair[0] < pair[1]));
+
+    assert_eq!(
+        ssh_fs_download(app.pty(), id, remote_path.clone(), local_target)
+            .await
+            .unwrap(),
+        resumed
+    );
+    assert!(std::fs::read(downloaded).unwrap() == payload);
+    let session = app.session(&binding).expect("binding live");
+    let crate::modules::pty::Session::Ssh(ssh) = session.as_ref() else {
+        panic!("ssh session");
+    };
+    ssh.exec(&format!("rm -f {remote_path}"), 4096)
+        .await
+        .expect("cleanup");
+    ssh.close().expect("close");
+}
+
+#[tokio::test]
+#[ignore = "real OpenSSH throughput benchmark; run tests/ssh-matrix/bench-sftp.sh"]
+async fn sftp_transfer_throughput() {
+    let fixture = Fixture::load();
+    let app = CommandApp::new();
+    let logical = unique("sftp-throughput");
+    let (session, _log) = open(fixture.target(fixture.ed25519_auth(), &logical)).await;
+    let binding = app.register(session, &logical, &format!("{logical}-gen-1"));
+    let id = binding.physical_pty_id;
+
+    let size = 64 * 1024 * 1024;
+    let mut payload = vec![0_u8; size];
+    getrandom::fill(&mut payload).expect("generate benchmark data");
+    let source = fixture.home.join("upload.bin");
+    let target = fixture.home.join("download.bin");
+    std::fs::write(&source, &payload).expect("write source");
+    let remote_path = format!("{SCRATCH_DIR}/{logical}.bin");
+    let started = Instant::now();
+    let upload = ssh_fs_upload(
+        app.pty(),
+        id,
+        unique("upload-throughput"),
+        source.display().to_string(),
+        remote_path.clone(),
+        false,
+        Channel::<UploadProgress>::new(|_| Ok(())),
+    )
+    .await;
+    let upload_elapsed = started.elapsed();
+    let started = Instant::now();
+    let download = ssh_fs_download(
+        app.pty(),
+        id,
+        remote_path.clone(),
+        target.display().to_string(),
+    )
+    .await;
+    let download_elapsed = started.elapsed();
+    let session = app.session(&binding).expect("binding live");
+    let crate::modules::pty::Session::Ssh(ssh) = session.as_ref() else {
+        panic!("ssh session");
+    };
+    ssh.exec(&format!("rm -f {remote_path}"), 4096)
+        .await
+        .expect("cleanup");
+    ssh.close().expect("close");
+
+    assert_eq!(upload.expect("benchmark upload"), size as u64);
+    assert_eq!(download.expect("benchmark download"), size as u64);
+    assert!(std::fs::read(target).expect("read download") == payload);
+    for (direction, elapsed) in [("upload", upload_elapsed), ("download", download_elapsed)] {
+        println!(
+            "{direction}: 64 MiB in {:.3} s ({:.3} MiB/s)",
+            elapsed.as_secs_f64(),
+            64.0 / elapsed.as_secs_f64()
+        );
+    }
 }
 
 #[tokio::test]

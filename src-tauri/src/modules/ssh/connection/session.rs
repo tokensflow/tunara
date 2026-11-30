@@ -790,6 +790,28 @@ impl SshSession {
         Ok(arc)
     }
 
+    pub(in super::super) async fn transfer_sftp(
+        &self,
+    ) -> Result<super::super::transfer::pipeline::TransferSftp, String> {
+        let channel = await_stage(
+            "open SFTP transfer channel",
+            SSH_CHANNEL_SETUP_TIMEOUT,
+            self.handle.channel_open_session(),
+        )
+        .await?;
+        if let Err(error) = await_stage(
+            "request SFTP transfer subsystem",
+            SSH_CHANNEL_SETUP_TIMEOUT,
+            channel.request_subsystem(true, "sftp"),
+        )
+        .await
+        {
+            let _ = channel.close().await;
+            return Err(error);
+        }
+        super::super::transfer::pipeline::TransferSftp::new(channel.into_stream()).await
+    }
+
     /// Atomically replace `new_path` with `old_path` through OpenSSH's
     /// posix-rename extension. A dedicated channel lets us inspect negotiated
     /// extensions and avoids remote login-shell and platform-specific `mv`
