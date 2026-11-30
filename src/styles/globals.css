@@ -989,8 +989,10 @@ select.ui-control {
 }
 .inspector-tab-list,
 .inspector-files-tab {
+  position: relative;
   display: flex;
   align-items: center;
+  align-self: stretch;
 }
 .inspector-tab-list {
   flex: 1;
@@ -1017,22 +1019,16 @@ select.ui-control {
   color: var(--c-text-primary);
   font-weight: 600;
 }
-/* Clear marks the selected tab with a quiet hairline instead of a filled pill. */
-.inspector-toolbar .inspector-tab { position: relative; }
-.inspector-toolbar .inspector-tab::after {
-  content: "";
+/* Clear marks the selected tab with one flat hairline that Motion slides between tabs. */
+.inspector-tab-indicator {
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 0;
   bottom: 0;
+  width: 0;
   height: 1px;
-  border-radius: var(--r-pill);
   background: var(--c-text-primary);
-  opacity: 0;
-  transform: scaleX(0.6);
-  transition: opacity var(--dur-workspace) var(--ease-out), transform var(--dur-workspace) var(--ease-out);
+  pointer-events: none;
 }
-.inspector-toolbar .inspector-tab[data-active="true"]::after { opacity: 0.65; transform: none; }
 .inspector-toolbar .inspector-tab > span { margin-left: 4px; }
 #inspector-context-bar {
   min-height: 28px;
