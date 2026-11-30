@@ -237,7 +237,7 @@
   --focus-ring-soft: 0 0 0 3px color-mix(in srgb, var(--c-accent) 14%, transparent);
 
   /* ── 遮罩 ── */
-  --backdrop-color: rgba(31, 25, 21, 0.34);
+  --backdrop-color: rgba(20, 30, 42, 0.26);
   --backdrop-blur: none;
 
   /* ── 按钮 ── */
