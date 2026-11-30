@@ -20,6 +20,8 @@ use crate::modules::pty::PtyState;
 
 mod browse;
 mod read;
+#[cfg(all(test, unix))]
+mod sandbox_proptests;
 mod transfer;
 mod write;
 

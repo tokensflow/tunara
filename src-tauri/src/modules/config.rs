@@ -583,6 +583,9 @@ pub fn save_config(config: TunaraConfig) -> Result<(), String> {
 }
 
 #[cfg(test)]
+mod proptests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};

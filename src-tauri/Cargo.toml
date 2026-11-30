@@ -107,3 +107,6 @@ lto = "fat"
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

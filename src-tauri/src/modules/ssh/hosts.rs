@@ -11,6 +11,8 @@ mod effective;
 mod import;
 mod patterns;
 mod profile;
+#[cfg(test)]
+mod proptests;
 mod resolver;
 #[cfg(test)]
 mod tests;

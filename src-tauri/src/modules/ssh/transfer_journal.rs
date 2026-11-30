@@ -973,6 +973,9 @@ pub fn ssh_transfer_recovery_dismiss(
 }
 
 #[cfg(test)]
+mod proptests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     fn rec(p: &Path) -> TransferJournalRecord {

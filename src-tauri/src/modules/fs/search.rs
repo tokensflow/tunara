@@ -153,6 +153,9 @@ pub async fn fs_search(
 }
 
 #[cfg(test)]
+mod proptests;
+
+#[cfg(test)]
 mod tests {
     use super::fs_search_blocking;
     use std::sync::atomic::AtomicBool;
