@@ -1306,27 +1306,6 @@ impl SshSession {
         .await
     }
 
-    /// Execute a probe where a non-zero status is part of the caller's state
-    /// machine rather than a transport failure (for example, Git with no
-    /// upstream). All other SSH commands should use `exec`.
-    #[cfg(all(test, feature = "benchmark"))]
-    pub async fn exec_allow_nonzero(
-        &self,
-        command: &str,
-        max_bytes: usize,
-    ) -> Result<String, String> {
-        exec_on(
-            self.handle.clone(),
-            command,
-            max_bytes,
-            Duration::from_secs(15),
-            true,
-            None,
-            None,
-        )
-        .await
-    }
-
     #[cfg(test)]
     pub(crate) async fn exec_with_test_request_hook(
         &self,
