@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{watch, Notify};
 
+use super::super::wait_for::wait_for;
+
 pub(super) const INPUT_BYTE_BUDGET: usize = 256 * 1024;
 pub(super) const INPUT_MESSAGE_CAP: usize = 1024;
 pub(super) const INPUT_WRITE_CHUNK_BYTES: usize = 32 * 1024;
@@ -24,6 +26,34 @@ struct InputQueueState {
     /// SSH flow control. `ReservedInput::drop` releases that final reservation.
     reserved_bytes: usize,
     closed: bool,
+}
+
+impl InputQueueState {
+    fn try_enqueue(&mut self, data: &[u8]) -> Result<(), String> {
+        if self.closed {
+            return Err("ssh session closed".into());
+        }
+        let Some(next_bytes) = self.reserved_bytes.checked_add(data.len()) else {
+            return Err("ssh input queue full".into());
+        };
+        if next_bytes > INPUT_BYTE_BUDGET || self.queue.len() >= INPUT_MESSAGE_CAP {
+            return Err("ssh input queue full".into());
+        }
+        self.queue.push_back(data.to_vec());
+        self.reserved_bytes = next_bytes;
+        Ok(())
+    }
+
+    fn release(&mut self, bytes: usize) {
+        self.reserved_bytes = self.reserved_bytes.saturating_sub(bytes);
+    }
+
+    fn close(&mut self) {
+        let queued_bytes = self.queue.iter().map(Vec::len).sum::<usize>();
+        self.queue.clear();
+        self.release(queued_bytes);
+        self.closed = true;
+    }
 }
 
 pub(super) struct SshControl {
@@ -70,17 +100,10 @@ impl SshControl {
             .input
             .lock()
             .map_err(|_| "ssh session closed".to_string())?;
-        if state.closed || self.close_requested.load(Ordering::Acquire) {
+        if self.close_requested.load(Ordering::Acquire) {
             return Err("ssh session closed".into());
         }
-        let Some(next_bytes) = state.reserved_bytes.checked_add(data.len()) else {
-            return Err("ssh input queue full".into());
-        };
-        if next_bytes > INPUT_BYTE_BUDGET || state.queue.len() >= INPUT_MESSAGE_CAP {
-            return Err("ssh input queue full".into());
-        }
-        state.queue.push_back(data.to_vec());
-        state.reserved_bytes = next_bytes;
+        state.try_enqueue(data)?;
         drop(state);
         self.input_ready.notify_one();
         Ok(())
@@ -107,7 +130,7 @@ impl SshControl {
 
     fn release_input(&self, bytes: usize) {
         if let Ok(mut state) = self.input.lock() {
-            state.reserved_bytes = state.reserved_bytes.saturating_sub(bytes);
+            state.release(bytes);
         }
     }
 
@@ -123,19 +146,18 @@ impl SshControl {
     pub(super) fn request_close(&self) {
         self.close_requested.store(true, Ordering::Release);
         if let Ok(mut state) = self.input.lock() {
-            let queued_bytes = state.queue.iter().map(Vec::len).sum::<usize>();
-            state.queue.clear();
-            state.reserved_bytes = state.reserved_bytes.saturating_sub(queued_bytes);
-            state.closed = true;
+            state.close();
         }
         self.input_ready.notify_waiters();
         self.close_ready.notify_waiters();
     }
 
     pub(super) async fn wait_for_close(&self) {
-        while !self.close_requested.load(Ordering::Acquire) {
-            self.close_ready.notified().await;
-        }
+        wait_for(
+            || self.close_ready.notified(),
+            || self.is_closed().then_some(()),
+        )
+        .await;
     }
 
     pub(super) fn is_closed(&self) -> bool {
@@ -534,6 +556,116 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn close_between_check_and_wait_wakes_the_waiter() {
+        let (control, _resize_rx) = SshControl::new();
+        tokio::time::timeout(
+            Duration::from_millis(50),
+            wait_for(
+                || control.close_ready.notified(),
+                || {
+                    let closed = control.is_closed();
+                    if !closed {
+                        control.request_close();
+                    }
+                    closed.then_some(())
+                },
+            ),
+        )
+        .await
+        .expect("close between the check and the first poll must wake the waiter");
+    }
+
+    #[test]
+    fn loom_close_wakes_all_waiters() {
+        use crate::modules::wait_for::model::Broadcast;
+        use loom::sync::{atomic::AtomicBool, Arc};
+
+        loom::model(|| {
+            let signal = Arc::new((AtomicBool::new(false), Broadcast::new()));
+            let spawn_waiter = || {
+                let waiting = signal.clone();
+                loom::thread::spawn(move || {
+                    loom::future::block_on(wait_for(
+                        || waiting.1.notified(),
+                        || waiting.0.load(Ordering::Acquire).then_some(()),
+                    ));
+                })
+            };
+            let first = spawn_waiter();
+            let second = spawn_waiter();
+
+            signal.0.store(true, Ordering::Release);
+            signal.1.notify_waiters();
+
+            first.join().unwrap();
+            second.join().unwrap();
+        });
+    }
+
+    #[test]
+    fn loom_input_reservations_conserve_queued_and_in_flight_bytes() {
+        use loom::sync::{Arc, Mutex};
+
+        fn assert_conserved(state: &InputQueueState, in_flight: usize) {
+            assert_eq!(
+                state.reserved_bytes,
+                state.queue.iter().map(Vec::len).sum::<usize>() + in_flight
+            );
+            assert!(state.reserved_bytes <= INPUT_BYTE_BUDGET);
+            assert!(!state.closed || state.queue.is_empty());
+        }
+
+        loom::model(|| {
+            let mut initial = InputQueueState {
+                queue: VecDeque::new(),
+                reserved_bytes: 0,
+                closed: false,
+            };
+            initial.try_enqueue(b"x").unwrap();
+            initial
+                .try_enqueue(&vec![0; INPUT_BYTE_BUDGET - 1])
+                .unwrap();
+            assert_conserved(&initial, 0);
+            let accounting = Arc::new(Mutex::new((initial, 0)));
+
+            let pumping = accounting.clone();
+            let pump = loom::thread::spawn(move || {
+                let bytes = {
+                    let (state, in_flight) = &mut *pumping.lock().unwrap();
+                    let bytes = state.queue.pop_front();
+                    *in_flight = bytes.as_ref().map_or(0, Vec::len);
+                    assert_conserved(state, *in_flight);
+                    bytes
+                };
+                if let Some(bytes) = bytes {
+                    let (state, in_flight) = &mut *pumping.lock().unwrap();
+                    state.release(bytes.len());
+                    *in_flight -= bytes.len();
+                    assert_conserved(state, *in_flight);
+                }
+            });
+            let writing = accounting.clone();
+            let writer = loom::thread::spawn(move || {
+                let (state, in_flight) = &mut *writing.lock().unwrap();
+                let can_enqueue = !state.closed && state.reserved_bytes < INPUT_BYTE_BUDGET;
+                assert_eq!(state.try_enqueue(b"y").is_ok(), can_enqueue);
+                assert_conserved(state, *in_flight);
+            });
+            {
+                let (state, in_flight) = &mut *accounting.lock().unwrap();
+                state.close();
+                assert_conserved(state, *in_flight);
+            }
+
+            pump.join().unwrap();
+            writer.join().unwrap();
+            let (state, in_flight) = &*accounting.lock().unwrap();
+            assert_conserved(state, *in_flight);
+            assert_eq!(state.reserved_bytes, 0);
+        });
+    }
+
+    #[tokio::test]
     async fn input_budget_counts_the_in_flight_batch_until_send_finishes() {
         let (control, _resize_rx) = SshControl::new();
         let full = vec![b'x'; INPUT_BYTE_BUDGET];
@@ -610,6 +742,34 @@ mod tests {
         assert_eq!(&ready[0][first.len()..], b"bc");
         assert_eq!(batch.flush().as_deref(), Some(b"de".as_slice()));
         assert!(batch.flush().is_none());
+    }
+
+    #[test]
+    fn output_batches_are_bounded_and_conserve_bytes_across_push_and_flush() {
+        let cap = 128 * 1024;
+        let lengths = [0, 1, cap - 1, cap, cap + 1, 2 * cap + 1];
+        for first in lengths {
+            for second in lengths {
+                let mut batch = SshOutputBatch::new();
+                let mut emitted = Vec::new();
+                for input in [vec![b'a'; first], vec![b'b'; second]] {
+                    let total = batch.pending.len() + input.len();
+                    for ready in batch.push(&input) {
+                        assert_eq!(ready.len(), cap);
+                        emitted.extend(ready);
+                    }
+                    assert_eq!(batch.pending.len(), total % cap);
+                }
+                if let Some(last) = batch.flush() {
+                    assert!(!last.is_empty() && last.len() <= cap);
+                    emitted.extend(last);
+                }
+                assert!(batch.flush().is_none());
+                assert_eq!(emitted.len(), first + second);
+                assert!(emitted[..first].iter().all(|&byte| byte == b'a'));
+                assert!(emitted[first..].iter().all(|&byte| byte == b'b'));
+            }
+        }
     }
 
     #[test]

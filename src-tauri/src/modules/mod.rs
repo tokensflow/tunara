@@ -22,3 +22,5 @@ pub mod multiplexer;
 pub mod ssh;
 pub mod window_effects;
 pub mod workspace_store;
+
+mod wait_for;

@@ -95,6 +95,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["NSD
 objc2-web-kit = "0.3"
 window-vibrancy = "0.6"
 
+[dev-dependencies]
+loom = { version = "0.7", features = ["futures"] }
+
 [profile.dev]
 incremental = true
 
