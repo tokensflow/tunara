@@ -12,7 +12,6 @@ import type { BackendConnectionPhase } from "./connection-state";
 import { recordTerminalBenchmarkExit, TERMINAL_BENCHMARK_MODE } from "./terminal-benchmark";
 
 export type PtyEvent =
-  | { type: "data"; data: string }
   | { type: "transportLost"; reason: string }
   | { type: "exit"; code: number }
   | { type: "connectionStatus"; phase: BackendConnectionPhase }
@@ -39,6 +38,9 @@ export type PtyEvent =
       instructions: string;
       prompts: Array<{ prompt: string; echo: boolean }>;
     };
+
+/** Terminal output arrives as a raw `ArrayBuffer`; everything else is a JSON `PtyEvent`. */
+export type PtyMessage = ArrayBuffer | PtyEvent;
 
 function notifyHostKeyPersistence(
   event: Extract<PtyEvent, { type: "hostKeyPersistence" }>,
@@ -262,19 +264,18 @@ export type PtySession = {
   close: () => Promise<void>;
 };
 
-function decodeBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return arr;
-}
+/** Unacknowledged bytes that trigger an immediate ACK: a quarter of the backend's 2 MiB output window. */
+export const OUTPUT_ACK_BATCH_BYTES = 512 * 1024;
+/** Smaller ACKs are coalesced for at most this long. */
+export const OUTPUT_ACK_FLUSH_MS = 16;
 
 function createOutputAcknowledger() {
   let id: number | null = null;
   let pendingBytes = 0;
-  let scheduled = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const flush = () => {
-    scheduled = false;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
     if (id === null || pendingBytes === 0) return;
     const bytes = pendingBytes;
     pendingBytes = 0;
@@ -283,9 +284,9 @@ function createOutputAcknowledger() {
     });
   };
   const schedule = () => {
-    if (scheduled || id === null || pendingBytes === 0) return;
-    scheduled = true;
-    void Promise.resolve().then(flush);
+    if (id === null || pendingBytes === 0) return;
+    if (pendingBytes >= OUTPUT_ACK_BATCH_BYTES) flush();
+    else timer ??= setTimeout(flush, OUTPUT_ACK_FLUSH_MS);
   };
   return {
     setId(value: number) {
@@ -308,22 +309,21 @@ export async function openPty(
 ): Promise<PtySession> {
   const generation = nextPtyGeneration("local");
   const acknowledger = createOutputAcknowledger();
-  const channel = new Channel<PtyEvent>();
+  const channel = new Channel<PtyMessage>();
   let activated = false;
   let closed = false;
-  let pendingEvents: PtyEvent[] = [];
-  const dispatch = (event: PtyEvent) => {
+  let pendingEvents: PtyMessage[] = [];
+  const dispatch = (event: PtyMessage) => {
+    if (event instanceof ArrayBuffer) {
+      let acknowledged = false;
+      handlers.onData(new Uint8Array(event), () => {
+        if (acknowledged) return;
+        acknowledged = true;
+        acknowledger.acknowledge(event.byteLength);
+      }, generation);
+      return;
+    }
     switch (event.type) {
-      case "data": {
-        const bytes = decodeBase64(event.data);
-        let acknowledged = false;
-        handlers.onData(bytes, () => {
-          if (acknowledged) return;
-          acknowledged = true;
-          acknowledger.acknowledge(bytes.byteLength);
-        }, generation);
-        break;
-      }
       case "transportLost":
         handlers.onTransportLost?.(event.reason, generation);
         break;
@@ -610,7 +610,7 @@ export type SshOpenRequestV2 = {
 /** Typed v2 IPC adapter. `transportGeneration` is always backend-authored. */
 export function sshOpenV2(
   request: SshOpenRequestV2,
-  onEvent: Channel<PtyEvent>,
+  onEvent: Channel<PtyMessage>,
 ): Promise<SshOpenResultV2> {
   return invoke<SshOpenResultV2>("ssh_open_v2", { request, onEvent });
 }
@@ -644,7 +644,7 @@ export async function openSshPty(
   let generation = `pending:${openAttemptId}`;
   const previousGeneration = sshConnectionGenerations.get(logicalSessionId);
   sshOpenAttempts.set(logicalSessionId, openAttemptId);
-  const channel = new Channel<PtyEvent>();
+  const channel = new Channel<PtyMessage>();
   const acknowledger = createOutputAcknowledger();
   const pendingPromptIds = new Set<string>();
   const pendingKeyboardPromptIds = new Set<string>();
@@ -652,12 +652,12 @@ export async function openSshPty(
   let publishable = false;
   let activated = false;
   let closed = false;
-  let pendingEvents: PtyEvent[] = [];
+  let pendingEvents: PtyMessage[] = [];
   let hostKeyHopRole: "direct" | "jump" | "target" = conn.jump ? "jump" : "direct";
   let handshakeCount = 0;
 
-  const observeHostKeyHop = (event: PtyEvent) => {
-    if (conn.jump && event.type === "connectionStatus" && event.phase === "handshaking") {
+  const observeHostKeyHop = (event: PtyMessage) => {
+    if (conn.jump && !(event instanceof ArrayBuffer) && event.type === "connectionStatus" && event.phase === "handshaking") {
       handshakeCount += 1;
       hostKeyHopRole = handshakeCount >= 2 ? "target" : "jump";
     }
@@ -674,18 +674,17 @@ export async function openSshPty(
       && origin.port === (endpoint.port ?? 22);
   };
 
-  const dispatch = (event: PtyEvent) => {
+  const dispatch = (event: PtyMessage) => {
+    if (event instanceof ArrayBuffer) {
+      let acknowledged = false;
+      handlers.onData(new Uint8Array(event), () => {
+        if (acknowledged) return;
+        acknowledged = true;
+        acknowledger.acknowledge(event.byteLength);
+      }, generation);
+      return;
+    }
     switch (event.type) {
-      case "data": {
-        const bytes = decodeBase64(event.data);
-        let acknowledged = false;
-        handlers.onData(bytes, () => {
-          if (acknowledged) return;
-          acknowledged = true;
-          acknowledger.acknowledge(bytes.byteLength);
-        }, generation);
-        break;
-      }
       case "transportLost":
         handlers.onTransportLost?.(event.reason, generation);
         break;
@@ -704,9 +703,9 @@ export async function openSshPty(
     }
   };
 
-  const acknowledgeDiscardedData = (event: PtyEvent) => {
-    if (event.type === "data" && physicalId !== null) {
-      acknowledger.acknowledge(decodeBase64(event.data).byteLength);
+  const acknowledgeDiscardedData = (event: PtyMessage) => {
+    if (event instanceof ArrayBuffer && physicalId !== null) {
+      acknowledger.acknowledge(event.byteLength);
     }
   };
 
@@ -720,7 +719,7 @@ export async function openSshPty(
     }
     const currentCandidate = !closed && (latestPending || publishable);
     if (!currentCandidate) {
-      if (event.type === "keyboardInteractivePrompt") {
+      if (!(event instanceof ArrayBuffer) && event.type === "keyboardInteractivePrompt") {
         void answerKeyboardInteractivePrompt(event.promptId, null);
         useUIStore.getState().dismissKeyboardInteractivePrompt(event.promptId);
         useUIStore.getState().addToast({
@@ -733,8 +732,11 @@ export async function openSshPty(
       acknowledgeDiscardedData(event);
       return;
     }
+    if (event instanceof ArrayBuffer) {
+      pendingEvents.push(event);
+      return;
+    }
     switch (event.type) {
-      case "data":
       case "transportLost":
       case "exit":
         pendingEvents.push(event);

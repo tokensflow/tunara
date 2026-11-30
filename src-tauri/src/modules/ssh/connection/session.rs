@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use russh::client::Handle;
 use russh::ChannelMsg;
 use tauri::ipc::Channel as IpcChannel;
@@ -23,7 +22,7 @@ use super::transport::{
 };
 use super::{await_stage, SSH_CHANNEL_SETUP_TIMEOUT};
 use crate::modules::pty::output_flow::OutputFlow;
-use crate::modules::pty::PtyEvent;
+use crate::modules::pty::{PtyEvent, PtyMessage};
 use crate::modules::ssh::auth::AuthOptions;
 use crate::modules::ssh::flow_control::{
     SshBootstrapOutputFilter, SshControl, SshOutputBatch, INPUT_WRITE_CHUNK_BYTES,
@@ -166,18 +165,14 @@ pub struct SharedSshTransport {
 
 async fn emit_output(
     output_flow: &OutputFlow,
-    on_event: &IpcChannel<PtyEvent>,
+    on_event: &IpcChannel<PtyMessage>,
     bytes: Vec<u8>,
 ) -> bool {
     let byte_len = bytes.len();
     if !output_flow.reserve(byte_len).await {
         return false;
     }
-    let sent = on_event
-        .send(PtyEvent::Data {
-            data: B64.encode(bytes),
-        })
-        .is_ok();
+    let sent = on_event.send(PtyMessage::Output(bytes)).is_ok();
     if !sent {
         output_flow.acknowledge(byte_len);
         output_flow.close();
@@ -220,7 +215,7 @@ impl SshSession {
     #[allow(dead_code)] // retained for real-sshd fixtures and direct connector consumers
     pub async fn open(
         params: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
     ) -> Result<SshSession, String> {
         let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
         Self::open_with_cancel(params, on_event, cancel).await
@@ -228,7 +223,7 @@ impl SshSession {
 
     pub async fn open_with_cancel(
         params: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
         cancel: tokio::sync::watch::Receiver<bool>,
     ) -> Result<SshSession, String> {
         let (handle, disconnected, verified_host_key, transport_abort, reverse_hub) =
@@ -253,7 +248,7 @@ impl SshSession {
     pub async fn open_via_jump(
         target: ConnectParams,
         jump: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
         cancel: tokio::sync::watch::Receiver<bool>,
     ) -> Result<SshSession, RoutedOpenError> {
         let (jump_handle, _jump_disconnected, _jump_verified_host_key, transport_abort, _jump_hub) =
@@ -286,7 +281,7 @@ impl SshSession {
     #[allow(clippy::too_many_arguments)]
     async fn open_authenticated(
         params: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
         handle: Handle<ClientHandler>,
         disconnected: watch::Receiver<bool>,
         jump_handle: Option<Arc<Handle<ClientHandler>>>,
@@ -326,7 +321,7 @@ impl SshSession {
 
     pub async fn open_from_shared(
         params: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
         shared: SharedSshTransport,
         cancel: watch::Receiver<bool>,
     ) -> Result<SshSession, String> {
@@ -339,7 +334,7 @@ impl SshSession {
 
     async fn start_interactive_shell(
         params: ConnectParams,
-        on_event: IpcChannel<PtyEvent>,
+        on_event: IpcChannel<PtyMessage>,
         shared: SharedSshTransport,
         mut cancel: watch::Receiver<bool>,
     ) -> Result<SshSession, String> {
@@ -632,9 +627,12 @@ impl SshSession {
             );
             if pump_end == PumpEnd::TransportLost {
                 pump_transport_lost.store(true, Ordering::Release);
-                let _ = on_event.send(PtyEvent::TransportLost {
-                    reason: SSH_TRANSPORT_LOST_REASON.to_string(),
-                });
+                let _ = on_event.send(
+                    PtyEvent::TransportLost {
+                        reason: SSH_TRANSPORT_LOST_REASON.to_string(),
+                    }
+                    .into(),
+                );
             }
 
             // Preserve any unmatched bootstrap-filter suffix, but never let
@@ -663,9 +661,12 @@ impl SshSession {
             }
             pump_output_flow.close();
             pump_control.request_close();
-            let _ = on_event.send(PtyEvent::Exit {
-                code: exit_code.unwrap_or(SSH_DISCONNECTED_EXIT_CODE),
-            });
+            let _ = on_event.send(
+                PtyEvent::Exit {
+                    code: exit_code.unwrap_or(SSH_DISCONNECTED_EXIT_CODE),
+                }
+                .into(),
+            );
         });
 
         Ok(SshSession {
@@ -1463,7 +1464,7 @@ mod tests {
             .and_then(|value| value.parse().ok())
             .unwrap_or(22);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let on_event = Channel::<PtyEvent>::new(move |body| {
+        let on_event = Channel::<PtyMessage>::new(move |body| {
             let _ = tx.send(body);
             Ok(())
         });
@@ -1529,17 +1530,9 @@ mod tests {
                 .await
                 .expect("SSH event timeout")
                 .expect("SSH event channel open");
-            let InvokeResponseBody::Json(json) = body else {
-                continue;
-            };
-            let event: serde_json::Value = serde_json::from_str(&json).expect("valid event JSON");
-            if event.get("type").and_then(serde_json::Value::as_str) == Some("data") {
+            if let InvokeResponseBody::Raw(bytes) = body {
                 data_events += 1;
-                let encoded = event
-                    .get("data")
-                    .and_then(serde_json::Value::as_str)
-                    .expect("data payload");
-                output.extend(B64.decode(encoded).expect("base64 output"));
+                output.extend(bytes);
             }
         }
         assert!(completed(&output), "large output must arrive before marker");

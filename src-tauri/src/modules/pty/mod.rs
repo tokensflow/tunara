@@ -7,9 +7,9 @@
 //! `pty_resize` / `pty_close` dispatch on the variant, so the SSH path
 //! (`ssh_open_v2` inserting a `Session::Ssh`) reuses the same commands.
 //!
-//! Output flows to xterm.js as [`PtyEvent`] over a Tauri `Channel`: a reader
-//! thread fills a pending buffer, a flusher thread base64-encodes and sends it
-//! every 16 ms, and a waiter thread emits `Exit` last. A bounded reader queue
+//! Output flows to xterm.js as [`PtyMessage`] over a Tauri `Channel`: a reader
+//! thread fills recycled 64 KiB buffers, a flusher thread batches them and
+//! sends raw bytes (an `ArrayBuffer` in JS) every 16 ms, and a waiter thread emits `Exit` last. A bounded reader queue
 //! applies kernel PTY backpressure instead of deleting terminal protocol bytes;
 //! each frontend event is capped at 128 KiB. Local sessions inject shell integration via
 //! [`shell_init`] (OSC 7/133 markers, agent-hook socket env).
@@ -31,6 +31,7 @@ use tokio::sync::watch;
 pub use session::Session;
 pub use session::{
     HostKeyPersistenceStatus, KeyboardInteractiveOrigin, KeyboardInteractivePrompt, PtyEvent,
+    PtyMessage,
 };
 
 use super::agent::hooks::HookListenerState;
@@ -339,7 +340,7 @@ impl PtyState {
         crate::modules::ssh::diagnostics::SessionBindingV1,
         Arc<Session>,
     ) {
-        let channel = Channel::<PtyEvent>::new(|_| Ok(()));
+        let channel = Channel::<PtyMessage>::new(|_| Ok(()));
         let session = session::spawn(80, 24, None, channel, Some(logical_id), None)
             .expect("spawn binding fixture")
             .0;
@@ -402,7 +403,7 @@ pub fn pty_open(
     cols: u16,
     rows: u16,
     cwd: Option<String>,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
 ) -> Result<u32, String> {
     if let Some(logical_id) = logical_session_id.as_deref() {
         crate::modules::ssh::cancel_pending_open_for_logical(logical_id);
@@ -519,13 +520,12 @@ pub fn pty_close(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base64::{engine::general_purpose::STANDARD as B64, Engine};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
     use tauri::ipc::{Channel, InvokeResponseBody};
 
     fn binding_test_session(logical_id: &str) -> Arc<Session> {
-        let channel = Channel::<PtyEvent>::new(|_| Ok(()));
+        let channel = Channel::<PtyMessage>::new(|_| Ok(()));
         session::spawn(80, 24, None, channel, Some(logical_id), None)
             .expect("spawn binding fixture")
             .0
@@ -745,7 +745,7 @@ mod tests {
             let logical_id = format!("m0-live-{index}");
             let marker = format!("__TUNARA_M0_{index}__");
             let (tx, rx) = mpsc::channel();
-            let channel = Channel::<PtyEvent>::new(move |body| {
+            let channel = Channel::<PtyMessage>::new(move |body| {
                 let _ = tx.send(body);
                 Ok(())
             });
@@ -773,21 +773,13 @@ mod tests {
                 let body = rx
                     .recv_timeout(remaining)
                     .expect("PTY event before deadline");
-                let InvokeResponseBody::Json(json) = body else {
-                    continue;
-                };
-                let event: serde_json::Value =
-                    serde_json::from_str(&json).expect("valid event JSON");
-                match event.get("type").and_then(serde_json::Value::as_str) {
-                    Some("data") => {
-                        let encoded = event
-                            .get("data")
-                            .and_then(serde_json::Value::as_str)
-                            .expect("data event payload");
-                        output.extend(B64.decode(encoded).expect("base64 PTY output"));
+                match body {
+                    InvokeResponseBody::Raw(bytes) => output.extend(bytes),
+                    InvokeResponseBody::Json(json) => {
+                        let event: serde_json::Value =
+                            serde_json::from_str(&json).expect("valid event JSON");
+                        exited = event["type"] == "exit";
                     }
-                    Some("exit") => exited = true,
-                    _ => {}
                 }
             }
             assert!(exited, "session did not emit Exit before deadline");
@@ -807,7 +799,7 @@ mod tests {
         const PAYLOAD_BYTES: usize = 2 * 1024 * 1024;
         const MARKER: &str = "__TUNARA_LOCAL_HIGH_OUTPUT_OK__";
         let (tx, rx) = mpsc::channel();
-        let channel = Channel::<PtyEvent>::new(move |body| {
+        let channel = Channel::<PtyMessage>::new(move |body| {
             let _ = tx.send(body);
             Ok(())
         });
@@ -831,24 +823,18 @@ mod tests {
             let body = rx
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
                 .expect("PTY event before high-output deadline");
-            let InvokeResponseBody::Json(json) = body else {
-                continue;
-            };
-            let event: serde_json::Value = serde_json::from_str(&json).expect("valid event JSON");
-            match event.get("type").and_then(serde_json::Value::as_str) {
-                Some("data") => {
-                    let encoded = event
-                        .get("data")
-                        .and_then(serde_json::Value::as_str)
-                        .expect("data event payload");
-                    let bytes = B64.decode(encoded).expect("base64 PTY output");
+            match body {
+                InvokeResponseBody::Raw(bytes) => {
                     session.acknowledge_output(bytes.len());
                     largest_event = largest_event.max(bytes.len());
                     data_events += 1;
                     output.extend(bytes);
                 }
-                Some("exit") => exited = true,
-                _ => {}
+                InvokeResponseBody::Json(json) => {
+                    let event: serde_json::Value =
+                        serde_json::from_str(&json).expect("valid event JSON");
+                    exited = event["type"] == "exit";
+                }
             }
         }
 

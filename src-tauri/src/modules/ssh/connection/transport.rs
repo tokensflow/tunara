@@ -12,7 +12,7 @@ use super::host_key::ClientHandler;
 use super::ops::wait_for_exec_cancel;
 use super::session::ConnectParams;
 use super::{await_stage, SSH_CHANNEL_SETUP_TIMEOUT};
-use crate::modules::pty::PtyEvent;
+use crate::modules::pty::{PtyEvent, PtyMessage};
 use crate::modules::ssh::auth;
 use crate::modules::ssh::reverse_forward::ReverseForwardHub;
 const SSH_TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -195,7 +195,7 @@ pub enum RoutedOpenError {
 
 pub(crate) async fn connect_authenticated_stream<S>(
     params: &ConnectParams,
-    on_event: IpcChannel<PtyEvent>,
+    on_event: IpcChannel<PtyMessage>,
     cancel: tokio::sync::watch::Receiver<bool>,
     stream: S,
 ) -> Result<
@@ -260,7 +260,7 @@ where
 
 pub(crate) async fn connect_direct_authenticated(
     params: &ConnectParams,
-    on_event: IpcChannel<PtyEvent>,
+    on_event: IpcChannel<PtyMessage>,
     cancel: tokio::sync::watch::Receiver<bool>,
 ) -> Result<
     (
@@ -346,10 +346,13 @@ where
     Ok(addrs)
 }
 
-pub(crate) fn send_connection_status(on_event: &IpcChannel<PtyEvent>, phase: &str) {
-    let _ = on_event.send(PtyEvent::ConnectionStatus {
-        phase: phase.to_string(),
-    });
+pub(crate) fn send_connection_status(on_event: &IpcChannel<PtyMessage>, phase: &str) {
+    let _ = on_event.send(
+        PtyEvent::ConnectionStatus {
+            phase: phase.to_string(),
+        }
+        .into(),
+    );
 }
 
 #[cfg(test)]

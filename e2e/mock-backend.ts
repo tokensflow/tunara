@@ -58,13 +58,6 @@ declare global {
 const PROMPT = "\x1b]133;A\x07e2e$ \x1b]133;B\x07";
 const HOME = "/home/e2e";
 
-function encodeBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let bin = "";
-  for (const byte of bytes) bin += String.fromCharCode(byte);
-  return btoa(bin);
-}
-
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -84,7 +77,7 @@ function sendChannel(pty: MockPty, message: unknown): void {
 
 function emitData(pty: MockPty, text: string): void {
   if (pty.closed) return;
-  sendChannel(pty, { type: "data", data: encodeBase64(text) });
+  sendChannel(pty, new TextEncoder().encode(text).buffer);
 }
 
 /** Echo like a cooked-mode shell: printable input is echoed, Enter ends the line and re-prompts. */

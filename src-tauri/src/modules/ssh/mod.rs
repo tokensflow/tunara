@@ -303,7 +303,7 @@ use auth::{AuthMethod, AuthOptions};
 use connection::{ConnectParams, HostKeyPolicy, RoutedOpenError, SshSession};
 
 use crate::modules::agent::{hooks::HookListenerState, wrapper};
-use crate::modules::pty::{PtyEvent, PtyState, Session};
+use crate::modules::pty::{PtyMessage, PtyState, Session};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -565,7 +565,7 @@ pub(crate) fn cancel_pending_open_for_logical(logical_session_id: &str) -> bool 
 async fn open_with_cancellation(
     params: ConnectParams,
     jump: Option<ConnectParams>,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
     open_attempt_id: &str,
     shared: Option<connection::SharedSshTransport>,
 ) -> Result<(SshSession, OpenAttemptGuard), String> {
@@ -674,7 +674,7 @@ async fn ssh_open_impl(
     rows: u16,
     share_with_logical_session_id: Option<String>,
     force_new_connection: bool,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
 ) -> Result<SshOpenResultV2, String> {
     let port = port.unwrap_or(22);
     validate_open_input(
@@ -878,7 +878,7 @@ pub async fn ssh_open_v2(
     preview_state: tauri::State<'_, crate::modules::preview::PreviewWindowState>,
     hooks_state: tauri::State<'_, HookListenerState>,
     request: SshOpenRequestV2,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
 ) -> Result<SshOpenResultV2, SshCommandErrorV1> {
     if !request
         .logical_session_id

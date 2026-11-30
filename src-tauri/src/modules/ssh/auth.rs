@@ -31,7 +31,9 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::connection::ClientHandler;
-use crate::modules::pty::{KeyboardInteractiveOrigin, KeyboardInteractivePrompt, PtyEvent};
+use crate::modules::pty::{
+    KeyboardInteractiveOrigin, KeyboardInteractivePrompt, PtyEvent, PtyMessage,
+};
 
 #[cfg(unix)]
 const AGENT_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -109,7 +111,7 @@ fn selected_auth(opts: &AuthOptions) -> Result<SelectedAuth<'_>, String> {
 pub async fn authenticate(
     handle: &mut Handle<ClientHandler>,
     opts: &AuthOptions,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
     origin: KeyboardInteractiveOrigin,
 ) -> Result<(), String> {
     // OpenSSH starts with the "none" method both to discover allowed methods
@@ -192,7 +194,7 @@ pub fn resolve_keyboard_interactive_prompt(prompt_id: &str, responses: KeyboardR
 }
 
 async fn request_keyboard_responses(
-    on_event: &Channel<PtyEvent>,
+    on_event: &Channel<PtyMessage>,
     name: String,
     instructions: String,
     prompts: Vec<russh::client::Prompt>,
@@ -218,19 +220,22 @@ async fn request_keyboard_responses(
     }
     let _guard = PromptGuard(prompt_id.clone());
     on_event
-        .send(PtyEvent::KeyboardInteractivePrompt {
-            prompt_id,
-            origin,
-            name,
-            instructions,
-            prompts: prompts
-                .into_iter()
-                .map(|p| KeyboardInteractivePrompt {
-                    prompt: p.prompt,
-                    echo: p.echo,
-                })
-                .collect(),
-        })
+        .send(
+            PtyEvent::KeyboardInteractivePrompt {
+                prompt_id,
+                origin,
+                name,
+                instructions,
+                prompts: prompts
+                    .into_iter()
+                    .map(|p| KeyboardInteractivePrompt {
+                        prompt: p.prompt,
+                        echo: p.echo,
+                    })
+                    .collect(),
+            }
+            .into(),
+        )
         .map_err(|_| "keyboard-interactive prompt delivery failed")?;
     let responses = tokio::time::timeout(KEYBOARD_INTERACTIVE_TIMEOUT, receiver)
         .await
@@ -249,7 +254,7 @@ async fn request_keyboard_responses(
 async fn authenticate_keyboard_interactive(
     handle: &mut Handle<ClientHandler>,
     user: &str,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
     origin: KeyboardInteractiveOrigin,
 ) -> Result<(), String> {
     let mut response = handle
@@ -344,7 +349,7 @@ async fn authenticate_auto(
     handle: &mut Handle<ClientHandler>,
     opts: &AuthOptions,
     mut remaining: MethodSet,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<PtyMessage>,
     origin: KeyboardInteractiveOrigin,
 ) -> Result<(), String> {
     let mut attempts = Vec::new();
@@ -465,7 +470,7 @@ fn looks_like_encrypted_key_error(error: &str) -> bool {
 }
 
 async fn prompt_password(
-    on_event: &Channel<PtyEvent>,
+    on_event: &Channel<PtyMessage>,
     origin: &KeyboardInteractiveOrigin,
     user: &str,
 ) -> Result<String, String> {
@@ -488,7 +493,7 @@ async fn prompt_password(
 }
 
 async fn prompt_key_passphrase(
-    on_event: &Channel<PtyEvent>,
+    on_event: &Channel<PtyMessage>,
     origin: &KeyboardInteractiveOrigin,
     path: &str,
 ) -> Result<String, String> {
@@ -642,7 +647,7 @@ async fn try_key_file(
     path: &str,
     certificate_path: Option<&str>,
     passphrase: Option<&str>,
-    prompt: Option<(&Channel<PtyEvent>, &KeyboardInteractiveOrigin)>,
+    prompt: Option<(&Channel<PtyMessage>, &KeyboardInteractiveOrigin)>,
 ) -> Result<bool, String> {
     let expanded = expand_tilde(path);
     let key = match load_identity_file(expanded.clone(), passphrase.map(str::to_owned)).await {

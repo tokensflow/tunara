@@ -21,7 +21,7 @@ use super::super::connection::{
 };
 use super::super::diagnostics::SessionBindingV1;
 use crate::modules::fs::grep::FsSearchCancellationState;
-use crate::modules::pty::{PtyEvent, PtyState, Session};
+use crate::modules::pty::{PtyEvent, PtyMessage, PtyState, Session};
 
 pub(super) const OPEN_TIMEOUT: Duration = Duration::from_secs(60);
 pub(super) const EVENT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -201,16 +201,18 @@ pub(super) struct EventLog {
 }
 
 impl EventLog {
-    pub fn channel() -> (Channel<PtyEvent>, EventLog) {
+    pub fn channel() -> (Channel<PtyMessage>, EventLog) {
         let log = EventLog::default();
         let sink = log.clone();
-        let channel = Channel::<PtyEvent>::new(move |body| {
+        let channel = Channel::<PtyMessage>::new(move |body| {
             let value: Value = match body {
                 tauri::ipc::InvokeResponseBody::Json(json) => {
                     serde_json::from_str(&json).expect("PtyEvent JSON")
                 }
+                // Raw bodies are terminal output; logged in the same shape
+                // as control events so tests can index them uniformly.
                 tauri::ipc::InvokeResponseBody::Raw(bytes) => {
-                    serde_json::from_slice(&bytes).expect("PtyEvent JSON")
+                    serde_json::json!({ "type": "data", "data": B64.encode(bytes) })
                 }
             };
             sink.events.lock().expect("event log").push(value);
