@@ -4,20 +4,98 @@
 //! keeps a repository stable across linked worktrees and symlinked paths while
 //! still giving every checkout its own worktree identity.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use git2::{BranchType, Repository, StatusOptions, WorktreeLockStatus};
 use serde::Serialize;
 use tauri::State;
+use tokio::sync::watch;
 
 use super::status_cache_key;
-use super::watcher::{CachedWorkspace, GitWatcherState};
+use super::watcher::GitWatcherState;
 use crate::modules::util::expand_tilde;
 
 const WORKSPACE_CACHE_TTL: Duration = Duration::from_secs(5);
+
+type WorkspaceResult = Result<WorkspaceContext, String>;
+
+struct CachedWorkspace {
+    workspace: WorkspaceContext,
+    expiry: Instant,
+}
+
+#[derive(Default)]
+struct WorkspaceCacheState {
+    generation: u64,
+    cached: HashMap<String, CachedWorkspace>,
+    in_flight: HashMap<String, watch::Receiver<Option<WorkspaceResult>>>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct WorkspaceCache(Arc<Mutex<WorkspaceCacheState>>);
+
+impl WorkspaceCache {
+    pub(super) fn invalidate(&self) {
+        if let Ok(mut state) = self.0.lock() {
+            state.generation = state.generation.wrapping_add(1);
+            state.cached.clear();
+            // Existing waiters can finish, but new callers must not join a stale scan.
+            state.in_flight.clear();
+        }
+    }
+
+    async fn get_or_discover<F, Fut>(&self, key: String, discover: F) -> WorkspaceResult
+    where
+        F: FnOnce() -> Fut + Send + 'static,
+        Fut: Future<Output = WorkspaceResult> + Send,
+    {
+        let mut receiver = {
+            let mut state = self.0.lock().map_err(|_| "workspace cache lock poisoned")?;
+            if let Some(cached) = state.cached.get(&key) {
+                if cached.expiry > Instant::now() {
+                    return Ok(cached.workspace.clone());
+                }
+            }
+            if let Some(receiver) = state.in_flight.get(&key) {
+                receiver.clone()
+            } else {
+                let (sender, receiver) = watch::channel(None);
+                state.in_flight.insert(key.clone(), receiver.clone());
+                let generation = state.generation;
+                let cache = self.clone();
+                tokio::spawn(async move {
+                    let result = discover().await;
+                    if let Ok(mut state) = cache.0.lock() {
+                        if state.generation == generation {
+                            if let Ok(workspace) = &result {
+                                state.cached.insert(
+                                    key.clone(),
+                                    CachedWorkspace {
+                                        workspace: workspace.clone(),
+                                        expiry: Instant::now() + WORKSPACE_CACHE_TTL,
+                                    },
+                                );
+                            }
+                            state.in_flight.remove(&key);
+                        }
+                    }
+                    sender.send_replace(Some(result));
+                });
+                receiver
+            }
+        };
+        let result = receiver
+            .wait_for(Option::is_some)
+            .await
+            .map_err(|e| format!("workspace discovery task failed: {e}"))?;
+        result.as_ref().unwrap().clone()
+    }
+}
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -269,44 +347,124 @@ pub async fn git_workspace_context(
     cache_state: State<'_, GitWatcherState>,
 ) -> Result<WorkspaceContext, String> {
     let cache_key = status_cache_key(&repo_path);
-    if let Ok(cache) = cache_state.workspace_cache.lock() {
-        if let Some(entry) = cache.get(&cache_key) {
-            if entry.expiry > Instant::now() {
-                return Ok(entry.workspace.clone());
-            }
-        }
-    }
-
-    // Repository discovery can touch many linked worktree indexes. Keep that
-    // blocking filesystem/libgit2 work off the async IPC executor so a large
-    // repository cannot stall PTY input/output dispatch.
-    let discovery_path = repo_path.clone();
-    let workspace =
-        tauri::async_runtime::spawn_blocking(move || discover_workspace(&discovery_path))
-            .await
-            .map_err(|e| format!("workspace discovery task failed: {e}"))??;
-    log::info!(
-        "git workspace discovered transport=local repository={} worktrees={} current={}",
-        workspace.repository.name,
-        workspace.worktrees.len(),
-        workspace.current_worktree_id.is_some()
-    );
-    if let Ok(mut cache) = cache_state.workspace_cache.lock() {
-        cache.insert(
-            cache_key,
-            CachedWorkspace {
-                workspace: workspace.clone(),
-                expiry: Instant::now() + WORKSPACE_CACHE_TTL,
-            },
-        );
-    }
-    Ok(workspace)
+    cache_state
+        .workspace_cache
+        .get_or_discover(cache_key, move || async move {
+            // Repository discovery can touch many linked worktree indexes. Keep that
+            // blocking filesystem/libgit2 work off the async IPC executor so a large
+            // repository cannot stall PTY input/output dispatch.
+            let workspace =
+                tauri::async_runtime::spawn_blocking(move || discover_workspace(&repo_path))
+                    .await
+                    .map_err(|e| format!("workspace discovery task failed: {e}"))??;
+            log::info!(
+                "git workspace discovered transport=local repository={} worktrees={} current={}",
+                workspace.repository.name,
+                workspace.worktrees.len(),
+                workspace.current_worktree_id.is_some()
+            );
+            Ok(workspace)
+        })
+        .await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use git2::Signature;
+    use tokio::sync::Notify;
+
+    fn workspace(name: &str) -> WorkspaceContext {
+        WorkspaceContext {
+            repository: RepositoryRef {
+                id: name.into(),
+                name: name.into(),
+                common_git_dir: format!("/{name}"),
+                transport: "local".into(),
+                host: None,
+                bare: true,
+            },
+            current_worktree_id: None,
+            worktrees: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_workspace_requests_share_one_discovery_and_cache_its_result() {
+        let cache = WorkspaceCache::default();
+        let ready = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let discover = {
+            let ready = Arc::clone(&ready);
+            let release = Arc::clone(&release);
+            move || async move {
+                ready.notify_one();
+                release.notified().await;
+                Ok(workspace("current"))
+            }
+        };
+        let first = cache.get_or_discover("repo".into(), discover);
+        let check_waiter = async {
+            ready.notified().await;
+            let second = cache.get_or_discover("repo".into(), || async {
+                panic!("the concurrent caller must use the in-flight result")
+            });
+            tokio::pin!(second);
+            assert!(futures_util::poll!(&mut second).is_pending());
+            release.notify_one();
+            second.await
+        };
+        let (first, second) = tokio::join!(first, check_waiter);
+        assert_eq!(first, Ok(workspace("current")));
+        assert_eq!(first, second);
+        let cached = cache
+            .get_or_discover("repo".into(), || async {
+                panic!("a fresh cache entry must not trigger discovery")
+            })
+            .await;
+        assert_eq!(cached, first);
+    }
+
+    #[tokio::test]
+    async fn workspace_invalidation_prevents_stale_in_flight_results_from_overwriting_cache() {
+        let cache = WorkspaceCache::default();
+        let release = Arc::new(Notify::new());
+        let old_request = cache.get_or_discover("repo".into(), {
+            let release = Arc::clone(&release);
+            move || async move {
+                release.notified().await;
+                Ok(workspace("stale"))
+            }
+        });
+        tokio::pin!(old_request);
+        assert!(futures_util::poll!(&mut old_request).is_pending());
+        cache.invalidate();
+        let fresh = cache
+            .get_or_discover("repo".into(), || async { Ok(workspace("fresh")) })
+            .await;
+        assert_eq!(fresh, Ok(workspace("fresh")));
+        release.notify_one();
+        assert_eq!(old_request.await, Ok(workspace("stale")));
+        let cached = cache
+            .get_or_discover("repo".into(), || async {
+                panic!("the fresh cache entry must survive the old request")
+            })
+            .await;
+        assert_eq!(cached, fresh);
+    }
+
+    #[tokio::test]
+    async fn workspace_discovery_errors_are_not_cached() {
+        let cache = WorkspaceCache::default();
+        let error = cache
+            .get_or_discover("repo".into(), || async { Err("not a repository".into()) })
+            .await;
+        assert_eq!(error, Err("not a repository".into()));
+        let retry = cache
+            .get_or_discover("repo".into(), || async { Ok(workspace("recovered")) })
+            .await;
+        assert_eq!(retry, Ok(workspace("recovered")));
+    }
 
     fn test_root(name: &str) -> PathBuf {
         let path = std::env::temp_dir().join(format!(

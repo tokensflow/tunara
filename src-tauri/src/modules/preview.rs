@@ -6,8 +6,7 @@ use std::{
     collections::{HashMap, VecDeque},
     net::{Ipv4Addr, TcpStream, ToSocketAddrs},
     sync::Mutex,
-    thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{
     webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
@@ -99,13 +98,72 @@ pub struct PreviewRestartSummary {
     reason: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct PreviewRuntimeEntry {
     source: PreviewSource,
     status: PreviewRuntimeStatus,
     window_generation: u64,
     load_attempt: u64,
     loading_url: Option<String>,
+    load_timeout: Option<tauri::async_runtime::JoinHandle<()>>,
+}
+
+impl PreviewRuntimeEntry {
+    fn schedule_load_timeout(&mut self, app: &AppHandle, label: &str) {
+        self.cancel_load_timeout();
+        let app = app.clone();
+        let label = label.to_owned();
+        let generation = self.window_generation;
+        let attempt = self.load_attempt;
+        let status = self.status;
+        let deadline = Instant::now() + LOAD_FAILURE_TIMEOUT;
+        self.load_timeout = Some(tauri::async_runtime::spawn(async move {
+            tokio::time::sleep_until(deadline.into()).await;
+            let state = app.state::<PreviewWindowState>();
+            if let Ok(mut entries) = state.entries.lock() {
+                if let Some(entry) = entries.get_mut(&label) {
+                    entry.expire_load(generation, attempt, status, tokio::task::id());
+                }
+            };
+        }));
+    }
+
+    fn expire_load(
+        &mut self,
+        generation: u64,
+        attempt: u64,
+        status: PreviewRuntimeStatus,
+        task_id: tokio::task::Id,
+    ) {
+        if self.window_generation == generation
+            && self.load_attempt == attempt
+            && self.status == status
+            && self
+                .load_timeout
+                .as_ref()
+                .is_some_and(|timeout| timeout.inner().id() == task_id)
+        {
+            self.load_timeout = None;
+            self.status = PreviewRuntimeStatus::Failed;
+        }
+    }
+
+    fn finish_load(&mut self, status: PreviewRuntimeStatus) {
+        self.cancel_load_timeout();
+        self.status = status;
+    }
+
+    fn cancel_load_timeout(&mut self) {
+        if let Some(timeout) = self.load_timeout.take() {
+            timeout.abort();
+        }
+    }
+}
+
+impl Drop for PreviewRuntimeEntry {
+    fn drop(&mut self) {
+        self.cancel_load_timeout();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1014,7 +1072,7 @@ pub async fn preview_tunnel_open(
                 let label = source_label(&source);
                 if let Ok(mut entries) = state.entries.lock() {
                     if let Some(entry) = entries.get_mut(&label) {
-                        entry.status = PreviewRuntimeStatus::Failed;
+                        entry.finish_load(PreviewRuntimeStatus::Failed);
                     }
                 }
             }
@@ -1229,36 +1287,23 @@ pub fn preview_open(app: AppHandle, source: PreviewSource) -> Result<String, Str
     {
         runtime_source.restart_provenance = None;
     }
-    app.state::<PreviewWindowState>()
-        .entries
-        .lock()
-        .map_err(|_| "Preview state lock poisoned".to_string())?
-        .insert(
-            label.clone(),
-            PreviewRuntimeEntry {
-                source: runtime_source,
-                status: PreviewRuntimeStatus::Opening,
-                window_generation,
-                load_attempt: 0,
-                loading_url: None,
-            },
-        );
-    let app_for_open_timeout = app.clone();
-    let label_for_open_timeout = label.clone();
-    thread::spawn(move || {
-        thread::sleep(LOAD_FAILURE_TIMEOUT);
-        let state = app_for_open_timeout.state::<PreviewWindowState>();
-        if let Ok(mut entries) = state.entries.lock() {
-            if let Some(entry) = entries.get_mut(&label_for_open_timeout) {
-                if entry.window_generation == window_generation
-                    && entry.load_attempt == 0
-                    && entry.status == PreviewRuntimeStatus::Opening
-                {
-                    entry.status = PreviewRuntimeStatus::Failed;
-                }
-            }
-        };
-    });
+    let mut entry = PreviewRuntimeEntry {
+        source: runtime_source,
+        status: PreviewRuntimeStatus::Opening,
+        window_generation,
+        load_attempt: 0,
+        loading_url: None,
+        load_timeout: None,
+    };
+    let state = app.state::<PreviewWindowState>();
+    {
+        let mut entries = state
+            .entries
+            .lock()
+            .map_err(|_| "Preview state lock poisoned".to_string())?;
+        entry.schedule_load_timeout(&app, &label);
+        entries.insert(label.clone(), entry);
+    }
     let app_for_load = app.clone();
     let label_for_load = label.clone();
     let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(url))
@@ -1275,41 +1320,22 @@ pub fn preview_open(app: AppHandle, source: PreviewSource) -> Result<String, Str
         })
         .on_page_load(move |_webview, payload| match payload.event() {
             PageLoadEvent::Started => {
-                let attempt = {
-                    let state = app_for_load.state::<PreviewWindowState>();
-                    let Ok(mut entries) = state.entries.lock() else {
-                        return;
-                    };
-                    let Some(entry) = entries.get_mut(&label_for_load) else {
-                        return;
-                    };
-                    if entry.window_generation != window_generation {
-                        return;
-                    }
-                    if entry.status == PreviewRuntimeStatus::Failed {
-                        return;
-                    }
-                    entry.load_attempt = entry.load_attempt.saturating_add(1);
-                    entry.status = PreviewRuntimeStatus::Loading;
-                    entry.loading_url = Some(payload.url().to_string());
-                    entry.load_attempt
+                let state = app_for_load.state::<PreviewWindowState>();
+                let Ok(mut entries) = state.entries.lock() else {
+                    return;
                 };
-                let app_for_timeout = app_for_load.clone();
-                let label_for_timeout = label_for_load.clone();
-                thread::spawn(move || {
-                    thread::sleep(LOAD_FAILURE_TIMEOUT);
-                    let state = app_for_timeout.state::<PreviewWindowState>();
-                    if let Ok(mut entries) = state.entries.lock() {
-                        if let Some(entry) = entries.get_mut(&label_for_timeout) {
-                            if entry.window_generation == window_generation
-                                && entry.load_attempt == attempt
-                                && entry.status == PreviewRuntimeStatus::Loading
-                            {
-                                entry.status = PreviewRuntimeStatus::Failed;
-                            }
-                        }
-                    };
-                });
+                let Some(entry) = entries.get_mut(&label_for_load) else {
+                    return;
+                };
+                if entry.window_generation != window_generation
+                    || entry.status == PreviewRuntimeStatus::Failed
+                {
+                    return;
+                }
+                entry.load_attempt = entry.load_attempt.saturating_add(1);
+                entry.status = PreviewRuntimeStatus::Loading;
+                entry.loading_url = Some(payload.url().to_string());
+                entry.schedule_load_timeout(&app_for_load, &label_for_load);
             }
             PageLoadEvent::Finished => {
                 let state = app_for_load.state::<PreviewWindowState>();
@@ -1319,7 +1345,7 @@ pub fn preview_open(app: AppHandle, source: PreviewSource) -> Result<String, Str
                             && entry.status == PreviewRuntimeStatus::Loading
                             && entry.loading_url.as_deref() == Some(payload.url().as_str())
                         {
-                            entry.status = PreviewRuntimeStatus::Ready;
+                            entry.finish_load(PreviewRuntimeStatus::Ready);
                         }
                     }
                 };
@@ -1341,7 +1367,7 @@ pub fn preview_open(app: AppHandle, source: PreviewSource) -> Result<String, Str
         if let Ok(mut entries) = app.state::<PreviewWindowState>().entries.lock() {
             if let Some(entry) = entries.get_mut(&label) {
                 if entry.window_generation == window_generation {
-                    entry.status = PreviewRuntimeStatus::Failed;
+                    entry.finish_load(PreviewRuntimeStatus::Failed);
                 }
             }
         }
@@ -1394,12 +1420,12 @@ pub fn preview_refresh(app: AppHandle, source: PreviewSource) -> Result<(), Stri
     if !source_reachable(&url) {
         if let Ok(mut entries) = state.entries.lock() {
             if let Some(entry) = entries.get_mut(&label) {
-                entry.status = PreviewRuntimeStatus::Failed;
+                entry.finish_load(PreviewRuntimeStatus::Failed);
             }
         }
         return Ok(());
     }
-    let (status, window_generation, attempt) = {
+    let (status, window_generation) = {
         let mut entries = state
             .entries
             .lock()
@@ -1415,30 +1441,10 @@ pub fn preview_refresh(app: AppHandle, source: PreviewSource) -> Result<(), Stri
             entry.load_attempt = entry.load_attempt.saturating_add(1);
             entry.status = PreviewRuntimeStatus::Loading;
             entry.loading_url = Some(url.to_string());
+            entry.schedule_load_timeout(&app, &label);
         }
-        (status, entry.window_generation, entry.load_attempt)
+        (status, entry.window_generation)
     };
-    if matches!(
-        status,
-        PreviewRuntimeStatus::Ready | PreviewRuntimeStatus::Failed
-    ) {
-        let app_for_timeout = app.clone();
-        let label_for_timeout = label.clone();
-        thread::spawn(move || {
-            thread::sleep(LOAD_FAILURE_TIMEOUT);
-            let state = app_for_timeout.state::<PreviewWindowState>();
-            if let Ok(mut entries) = state.entries.lock() {
-                if let Some(entry) = entries.get_mut(&label_for_timeout) {
-                    if entry.window_generation == window_generation
-                        && entry.load_attempt == attempt
-                        && entry.status == PreviewRuntimeStatus::Loading
-                    {
-                        entry.status = PreviewRuntimeStatus::Failed;
-                    }
-                }
-            };
-        });
-    }
     let result = match status {
         PreviewRuntimeStatus::Failed => window.navigate(url).map_err(|error| error.to_string()),
         PreviewRuntimeStatus::Ready => window.reload().map_err(|error| error.to_string()),
@@ -1450,7 +1456,7 @@ pub fn preview_refresh(app: AppHandle, source: PreviewSource) -> Result<(), Stri
         if let Ok(mut entries) = state.entries.lock() {
             if let Some(entry) = entries.get_mut(&label) {
                 if entry.window_generation == window_generation {
-                    entry.status = PreviewRuntimeStatus::Failed;
+                    entry.finish_load(PreviewRuntimeStatus::Failed);
                 }
             }
         }
@@ -1527,7 +1533,7 @@ fn fail_history_load(app: &AppHandle, label: &str, generation: u64) {
     if let Ok(mut entries) = app.state::<PreviewWindowState>().entries.lock() {
         if let Some(entry) = entries.get_mut(label) {
             if entry.window_generation == generation {
-                entry.status = PreviewRuntimeStatus::Failed;
+                entry.finish_load(PreviewRuntimeStatus::Failed);
             }
         }
     }
@@ -1672,6 +1678,62 @@ mod tests {
             remote_source_url: None,
             tunnel_id: None,
             restart_provenance: None,
+        }
+    }
+
+    fn loading_entry() -> PreviewRuntimeEntry {
+        PreviewRuntimeEntry {
+            source: source("http://localhost:3000"),
+            status: PreviewRuntimeStatus::Loading,
+            window_generation: 2,
+            load_attempt: 3,
+            loading_url: None,
+            load_timeout: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn only_current_active_load_can_expire() {
+        let mut entry = loading_entry();
+        let timeout = tokio::spawn(std::future::pending());
+        let current = timeout.id();
+        let other = tokio::spawn(std::future::pending::<()>());
+        entry.load_timeout = Some(tauri::async_runtime::JoinHandle::Tokio(timeout));
+        for (generation, attempt, status, task_id) in [
+            (1, 3, PreviewRuntimeStatus::Loading, current),
+            (2, 2, PreviewRuntimeStatus::Loading, current),
+            (2, 3, PreviewRuntimeStatus::Opening, current),
+            (2, 3, PreviewRuntimeStatus::Loading, other.id()),
+        ] {
+            entry.expire_load(generation, attempt, status, task_id);
+            assert_eq!(entry.status, PreviewRuntimeStatus::Loading);
+        }
+        entry.expire_load(2, 3, PreviewRuntimeStatus::Loading, current);
+        assert_eq!(entry.status, PreviewRuntimeStatus::Failed);
+        assert!(entry.load_timeout.is_none());
+        other.abort();
+    }
+
+    #[tokio::test]
+    async fn finishing_or_dropping_entry_aborts_pending_timeout() {
+        for status in [
+            Some(PreviewRuntimeStatus::Ready),
+            Some(PreviewRuntimeStatus::Failed),
+            None,
+        ] {
+            let mut entry = loading_entry();
+            let timeout = tokio::spawn(std::future::pending());
+            let abort = timeout.abort_handle();
+            entry.load_timeout = Some(tauri::async_runtime::JoinHandle::Tokio(timeout));
+            if let Some(status) = status {
+                entry.finish_load(status);
+                assert!(entry.load_timeout.is_none());
+                assert_eq!(entry.status, status);
+            } else {
+                drop(entry);
+            }
+            tokio::task::yield_now().await;
+            assert!(abort.is_finished());
         }
     }
 
