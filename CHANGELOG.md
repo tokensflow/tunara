@@ -13,6 +13,9 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 ### 修复
 - 修复 macOS 半透明终端中 GPU 渲染的斜体文字出现白色底块、字形边缘锯齿的问题；兼容模式下的反显文字也能保持正确的对比度。（#273）
 
+### 安全
+- 将 `curve25519-dalek` 升级到 5.1.0，修复安全公告 RUSTSEC-2026-0620 所述的问题。（#275）
+
 ## [3.3.1] - 2026-11-27
 
 ### 改进
