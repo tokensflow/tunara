@@ -77,12 +77,20 @@ test("CSV and TSV round trip quoted fields, including embedded delimiters and ne
     const columns = rows[0].map((_, i) => "field-" + i);
     const encode = (value) => '"' + value.replaceAll('"', '""') + '"';
     const separator = kind === "csv" ? "," : "\t";
-    const content = [columns, ...rows].map((row) => row.map(encode).join(separator)).join(eol) + eol;
-    assert.deepEqual(parseDelimitedTable(content, kind), {
+    const content = [columns, ...rows].map((row) => row.map(encode).join(separator)).join(eol);
+    const expected = {
       kind, columns, rows, rowCount: rows.length, columnCount: columns.length, truncated: false,
-    });
-    assert.equal(parseDelimitedTable(content + '"unfinished', kind), null);
+    };
+    assert.deepEqual(parseDelimitedTable(content, kind), expected);
+    assert.deepEqual(parseDelimitedTable(content + eol, kind), expected);
+    assert.equal(parseDelimitedTable(content + eol + '"unfinished', kind), null);
   }), runs);
+});
+
+test("CSV preserves a final empty quoted row without a newline", () => {
+  assert.deepEqual(parseDelimitedTable('name\n""', "csv"), {
+    kind: "csv", columns: ["name"], rows: [[""]], rowCount: 1, columnCount: 1, truncated: false,
+  });
 });
 
 test("CSV preview caps visible rows and columns without losing full dimensions", () => {
