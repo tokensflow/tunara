@@ -63,28 +63,15 @@ export function DestructiveConfirmNotice({
 }) {
   const countdown = useDestructiveConfirmCountdown(confirmedAt);
   return (
-    <div aria-live="polite" style={{ marginTop: 6 }}>
+    <div aria-live="polite" className="destructive-confirm-notice-div">
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          fontSize: "var(--fs-meta)",
-          color: "var(--c-error)",
-          lineHeight: 1.3,
-        }}
+        className="destructive-confirm-notice-div-2"
       >
-        <span style={{ minWidth: 0 }}>{label}</span>
+        <span className="destructive-confirm-notice-span">{label}</span>
         {countdown && (
           <span
             aria-hidden="true"
-            style={{
-              flexShrink: 0,
-              fontFamily: "var(--font-mono)",
-              fontWeight: 600,
-              fontVariantNumeric: "tabular-nums",
-            }}
+            className="destructive-confirm-notice-span-2"
           >
             {countdown.remainingSeconds}s
           </span>
@@ -93,13 +80,7 @@ export function DestructiveConfirmNotice({
       {countdown && (
         <div
           aria-hidden="true"
-          style={{
-            marginTop: 4,
-            height: 2,
-            borderRadius: "var(--r-pill)",
-            overflow: "hidden",
-            background: "color-mix(in srgb, var(--c-error) 12%, transparent)",
-          }}
+          className="destructive-confirm-notice-div-3"
         >
           <span
             style={{

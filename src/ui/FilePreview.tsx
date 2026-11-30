@@ -178,8 +178,8 @@ function MarkdownPreview({ content, mdx = false, fill = false, findQuery = "", a
       className="no-scrollbar scroll-fade-y"
     >
       {document.toc.length > 0 && (
-        <details open={document.toc.length <= 4} style={{ borderLeft: "2px solid var(--c-border-2)", padding: "2px 0 2px 10px", marginBottom: 16 }}>
-          <summary style={{ color: "var(--c-text-4)", cursor: "pointer", fontSize: "var(--fs-secondary)", fontWeight: 650, lineHeight: 1.5 }}>
+        <details open={document.toc.length <= 4} className="markdown-preview-details">
+          <summary className="markdown-preview-summary">
             {t("preview.markdown.toc_count", { count: document.toc.length })}
           </summary>
           <nav aria-label={t("preview.markdown.toc")} style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 7, maxHeight: "min(35vh, 240px)", overflowY: "auto" }}>
@@ -234,33 +234,33 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
         const key = `${index}:${part.slice(0, 48)}`;
         if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
           return (
-            <code key={key} style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)", background: "var(--c-bg-3)", borderRadius: 3, padding: "0 3px", color: "var(--c-accent-text)" }}>
+            <code key={key} className="inline-text-code">
               <HighlightedText text={part.slice(1, -1)} query={findQuery} cursor={cursor} />
             </code>
           );
         }
         if (part.startsWith("**") && part.endsWith("**")) {
-          return <strong key={key} style={{ fontWeight: 600, color: "var(--c-text-2)" }}><HighlightedText text={part.slice(2, -2)} query={findQuery} cursor={cursor} /></strong>;
+          return <strong key={key} className="inline-text-strong"><HighlightedText text={part.slice(2, -2)} query={findQuery} cursor={cursor} /></strong>;
         }
         if (part.startsWith("*") && part.endsWith("*")) {
-          return <em key={key} style={{ color: "var(--c-text-4)" }}><HighlightedText text={part.slice(1, -1)} query={findQuery} cursor={cursor} /></em>;
+          return <em key={key} className="inline-text-em"><HighlightedText text={part.slice(1, -1)} query={findQuery} cursor={cursor} /></em>;
         }
         if (index % 2 === 1 && part.startsWith("![")) {
           const labelEnd = part.indexOf("](");
           const alt = part.slice(2, labelEnd);
           const src = markdownImageSrc(part.slice(labelEnd + 2, -1));
           return src
-            ? <img key={key} src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" style={{ maxWidth: "100%", height: "auto" }} />
+            ? <img key={key} src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" className="inline-text-img" />
             : <span key={key}><HighlightedText text={alt} query={findQuery} cursor={cursor} /></span>;
         }
         const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (linkMatch) {
           const href = linkMatch[2].trim();
           if (href.startsWith("#")) {
-            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} style={{ color: "var(--c-accent-text)", textDecoration: "underline", textUnderlineOffset: 2 }}><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
           }
           if (/^https?:\/\//i.test(href)) {
-            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" style={{ color: "var(--c-accent-text)", textDecoration: "underline", textUnderlineOffset: 2 }}><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
           }
           return <span key={key}><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></span>;
         }
@@ -285,20 +285,20 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       return <Heading id={block.id} tabIndex={-1} style={{ ...style, fontWeight: 600, scrollMarginTop: 12 }}>{children}</Heading>;
     }
     case "paragraph":
-      return <div style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-3)", lineHeight: 1.65, margin: "0 0 7px" }}><InlineText text={block.text} findQuery={findQuery} matchCursor={matchCursor} /></div>;
+      return <div className="markdown-block-div"><InlineText text={block.text} findQuery={findQuery} matchCursor={matchCursor} /></div>;
     case "code": {
       const language = safeMarkdownLanguage(block.language);
       return (
-        <figure aria-label={staticT("preview.markdown.code")} style={{ background: "var(--c-bg-3)", border: "1px solid var(--c-border-1)", borderRadius: "var(--r-card)", overflow: "hidden", margin: "7px 0 10px" }}>
-          {language && <figcaption style={{ borderBottom: "1px solid var(--c-border-1)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta-sm)", padding: "4px 9px", letterSpacing: "0.03em", overflowWrap: "anywhere" }}>{language.label}</figcaption>}
-          <pre tabIndex={0} aria-label={staticT("preview.markdown.code")} style={{ padding: "9px 10px", overflowX: "auto", margin: 0 }}><code className={language?.className} style={{ fontSize: "var(--fs-secondary)", fontFamily: "var(--font-mono)", color: "var(--c-text-2)" }}><HighlightedText text={block.text} query={findQuery} cursor={matchCursor} /></code></pre>
+        <figure aria-label={staticT("preview.markdown.code")} className="markdown-block-figure">
+          {language && <figcaption className="markdown-block-figcaption">{language.label}</figcaption>}
+          <pre tabIndex={0} aria-label={staticT("preview.markdown.code")} className="markdown-block-pre"><code className={language?.className} style={{ fontSize: "var(--fs-secondary)", fontFamily: "var(--font-mono)", color: "var(--c-text-2)" }}><HighlightedText text={block.text} query={findQuery} cursor={matchCursor} /></code></pre>
         </figure>
       );
     }
     case "quote": {
       const paragraphs = block.text.trim().split(/\n(?:[ \t]*\n)+/).filter(Boolean);
       return (
-        <blockquote style={{ borderTop: "1px solid var(--c-border-1)", borderBottom: "1px solid var(--c-border-1)", background: "var(--c-bg-1)", padding: "7px 8px", color: "var(--c-text-4)", margin: "6px 0", fontSize: "var(--fs-secondary)", lineHeight: 1.65 }}>
+        <blockquote className="markdown-block-blockquote">
           {paragraphs.map((text, index) => (
             <p key={index} style={{ margin: index === 0 ? 0 : "7px 0 0" }}><InlineText text={text} findQuery={findQuery} matchCursor={matchCursor} /></p>
           ))}
@@ -307,8 +307,8 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
     }
     case "unordered-list": {
       return (
-        <ul style={{ paddingLeft: 16, margin: "4px 0", listStyle: "disc" }}>
-          {block.items.map((item, index) => <li key={`${index}:${item}`} style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-3)", lineHeight: 1.65 }}><InlineText text={item} findQuery={findQuery} matchCursor={matchCursor} />{block.children?.[index]?.map((child) => <MarkdownBlock key={child.key} block={child} findQuery={findQuery} matchCursor={matchCursor} />)}</li>)}
+        <ul className="markdown-block-ul">
+          {block.items.map((item, index) => <li key={`${index}:${item}`} className="markdown-block-li"><InlineText text={item} findQuery={findQuery} matchCursor={matchCursor} />{block.children?.[index]?.map((child) => <MarkdownBlock key={child.key} block={child} findQuery={findQuery} matchCursor={matchCursor} />)}</li>)}
         </ul>
       );
     }
@@ -316,13 +316,13 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       const markerDigits = String(block.start + block.items.length - 1).length;
       return (
         <ol start={block.start === 1 ? undefined : block.start} style={{ paddingLeft: markerDigits === 1 ? 16 : `max(16px, ${markerDigits + 1}ch)`, margin: "4px 0" }}>
-          {block.items.map((item, index) => <li key={`${index}:${item}`} style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-3)", lineHeight: 1.65 }}><InlineText text={item} findQuery={findQuery} matchCursor={matchCursor} />{block.children?.[index]?.map((child) => <MarkdownBlock key={child.key} block={child} findQuery={findQuery} matchCursor={matchCursor} />)}</li>)}
+          {block.items.map((item, index) => <li key={`${index}:${item}`} className="markdown-block-li"><InlineText text={item} findQuery={findQuery} matchCursor={matchCursor} />{block.children?.[index]?.map((child) => <MarkdownBlock key={child.key} block={child} findQuery={findQuery} matchCursor={matchCursor} />)}</li>)}
         </ol>
       );
     }
     case "table":
       return (
-        <div role="region" tabIndex={0} aria-label={staticT("preview.markdown.table")} style={{ overflowX: "auto", margin: "8px 0 12px", border: "1px solid var(--c-border-1)", borderRadius: "var(--r-card)" }}>
+        <div role="region" tabIndex={0} aria-label={staticT("preview.markdown.table")} className="markdown-block-div-2">
           <table style={{ width: "max-content", minWidth: "100%", borderCollapse: "collapse", fontSize: "var(--fs-secondary)", color: "var(--c-text-3)" }}>
             <thead><tr>{block.header.map((cell, column) => <th key={column} style={{ minWidth: 96, maxWidth: 280, background: "var(--c-bg-1)", borderBottom: "1px solid var(--c-border-2)", padding: "6px 8px", textAlign: block.alignments[column] ?? "left", fontWeight: 650 }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></th>)}</tr></thead>
             <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column} style={{ minWidth: 96, maxWidth: 280, borderTop: rowIndex === 0 ? "none" : "1px solid var(--c-border-1)", padding: "6px 8px", textAlign: block.alignments[column] ?? "left" }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></td>)}</tr>)}</tbody>
@@ -343,7 +343,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       );
     }
     case "rule":
-      return <div style={{ borderTop: "1px solid var(--c-border-2)", margin: "8px 0" }} />;
+      return <div className="markdown-block-div-3" />;
   }
 }
 
@@ -686,7 +686,7 @@ function LargeFileHeadControls({
         ? <button className="ui-button" onClick={onCancel}>{t("common.cancel")}</button>
         : <button className="ui-button ui-button--primary" onClick={onView}>{window === "tail" ? t("preview.head.view_end") : t("preview.head.view")}</button>}
       {window === "tail" ? (
-        <label className="large-file-line-limit" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <label className="large-file-line-limit large-file-head-controls-label" >
           <input
             type="checkbox"
             className="ui-choice"
@@ -841,7 +841,7 @@ function InertFindBar({
     onIndexChange((current + direction + total) % total);
   };
   return (
-    <div className="file-editor-find" style={{ position: "relative", top: 0, right: 0, left: 0, maxWidth: "none", borderRadius: 0, borderLeft: "none", borderRight: "none" }}>
+    <div className="file-editor-find inert-find-bar-div" >
       <input
         className="ui-native-control"
         autoFocus
@@ -893,7 +893,7 @@ function SiblingNav({ sessionId, filePath, previous, next, active }: { sessionId
   }, [active, filePath, next, previous, sessionId]);
   if (!previous && !next) return null;
   return (
-    <div ref={navRef} style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+    <div ref={navRef} className="sibling-nav-div">
       <button type="button" className="ui-button" disabled={!previous} aria-label={t("preview.siblings.previous")} onClick={() => previous && openSiblingFile(sessionId, filePath, previous)}><Icon icon={ArrowLeft} size={12} weight="bold" /></button>
       <button type="button" className="ui-button" disabled={!next} aria-label={t("preview.siblings.next")} onClick={() => next && openSiblingFile(sessionId, filePath, next)}><Icon icon={ArrowRight} size={12} weight="bold" /></button>
     </div>
@@ -1436,7 +1436,7 @@ function EditorSurface({
                   : "preview.editor.outcome_unknown_body")
                 : operationErrorBody}</span>
             {saveState === "error" && operationError?.detail ? (
-              <span title={operationError.detail} style={{ display: "block", fontSize: "var(--fs-meta)", fontFamily: "var(--font-mono)", color: "var(--c-text-5)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{operationError.detail}</span>
+              <span title={operationError.detail} className="editor-surface-span">{operationError.detail}</span>
             ) : null}
           </div>
           <div className="file-editor-alert-actions">
@@ -1820,7 +1820,7 @@ export function FilePreview({ active = true, sessionId, filePath, fileName, reso
   const isNotebook = /\.ipynb$/i.test(fileName);
   const textContent = result?.kind === "text" ? result.content : "";
   const truncatedNotice = result?.kind === "text" && result.truncated && !headResult ? (
-    <div role="status" style={{ padding: "7px 14px", borderBottom: "1px solid var(--c-border-1)", color: "var(--c-text-5)", fontSize: "var(--fs-meta)", flexShrink: 0 }}>
+    <div role="status" className="file-preview-div">
       {t("preview.truncated")}
     </div>
   ) : null;
@@ -1876,7 +1876,7 @@ export function FilePreview({ active = true, sessionId, filePath, fileName, reso
         {fill && (
           <Icon icon={FileGlyph} size={14} color="var(--c-text-5)" />
         )}
-        <span style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-primary)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "var(--font-mono)" }}>{fileName}</span>
+        <span className="file-preview-span">{fileName}</span>
         <SiblingNav sessionId={sessionId} filePath={filePath} previous={siblings.previous} next={siblings.next} active={active} />
         <button
           onClick={(e) => { e.stopPropagation(); onClose(); }}
@@ -1891,8 +1891,8 @@ export function FilePreview({ active = true, sessionId, filePath, fileName, reso
       )}
 
       {disconnectedInline ? (
-        <div role="status" style={{ padding: "6px 12px", borderBottom: "1px solid var(--c-border-1)", color: "var(--c-text-5)", fontSize: "var(--fs-meta)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <span style={{ flex: 1 }}>{t("reader.disconnected")}</span>
+        <div role="status" className="file-preview-div-2">
+          <span className="file-preview-span-2">{t("reader.disconnected")}</span>
           {remoteSession?.remote ? (
             <button type="button" className="ui-button" onClick={reconnectRemote}>{t("common.reconnect")}</button>
           ) : null}
@@ -1920,13 +1920,13 @@ export function FilePreview({ active = true, sessionId, filePath, fileName, reso
             label: t("preview.read_failed"),
             detail: readErrorBody,
             remediation: (
-              <span title={readError.detail} style={{ display: "block", maxWidth: "100%", fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <span title={readError.detail} className="file-preview-span-3">
                 {readError.detail}
               </span>
             ),
           }}
           action={(
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div className="file-preview-div-3">
               <PanelActionButton onClick={retryRead}>{t("common.retry")}</PanelActionButton>
               {readError.kind === "disconnected" && remoteSession?.remote ? (
                 <PanelActionButton className="ui-button--primary" onClick={reconnectRemote}>{t("common.reconnect")}</PanelActionButton>
@@ -1936,16 +1936,16 @@ export function FilePreview({ active = true, sessionId, filePath, fileName, reso
         />
         </div>
       ) : !result ? (
-        <div style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="file-preview-div-4">
           <StatusDot tone="var(--c-text-5)" pulse />
-          <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)" }}>{t("preview.reading")}</span>
+          <span className="file-preview-span-4">{t("preview.reading")}</span>
         </div>
       ) : headResult?.kind === "binary" ? (
         <PreviewMessage icon="⊘" text={t("preview.binary", { size: formatSize(headResult.size) })} />
       ) : headResult?.kind === "text" ? (
         <>
           <LargeFileHeadControls {...largeFileControls} />
-          <div style={{ padding: "7px 14px", borderBottom: "1px solid var(--c-border-1)", color: "var(--c-text-5)", fontSize: "var(--fs-meta)" }}>
+          <div className="file-preview-div-5">
             {t("preview.head.result", { count: headResult.lineCount, limit: headResult.lineLimit })}
             {headResult.truncated ? ` · ${t("preview.head.bounded", { size: formatSize(headResult.byteLimit) })}` : ""}
           </div>

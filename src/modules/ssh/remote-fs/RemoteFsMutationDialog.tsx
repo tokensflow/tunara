@@ -86,26 +86,26 @@ export function RemoteFsMutationDialog({
         <ModalTitle id="remote-fs-mutation-title">{operationLabel(request, t)}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "72px 1fr", gap: "7px 10px" }}>
-          <dt>{t("common.host")}</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}>{host}</dd>
-          <dt>{t("remote_fs.mutation.kind")}</dt><dd style={{ margin: 0 }}>{sourceKind}</dd>
+        <dl className="remote-fs-mutation-dialog-dl">
+          <dt>{t("common.host")}</dt><dd className="remote-fs-mutation-dialog-dd">{host}</dd>
+          <dt>{t("remote_fs.mutation.kind")}</dt><dd className="remote-fs-mutation-dialog-dd-2">{sourceKind}</dd>
           {paths.map((path, index) => (
-            <div key={path} style={{ display: "contents" }}>
+            <div key={path} className="remote-fs-mutation-dialog-div">
               <dt>{index === 0 ? t("remote_fs.mutation.path") : t("remote_fs.mutation.to")}</dt>
-              <dd style={{ margin: 0, fontFamily: "var(--font-mono)", overflowWrap: "anywhere" }}>{path}</dd>
+              <dd className="remote-fs-mutation-dialog-dd-3">{path}</dd>
             </div>
           ))}
         </dl>
-        <p id="remote-fs-mutation-safety" style={{ margin: 0, color: "var(--c-text-4)", lineHeight: 1.5 }}>
+        <p id="remote-fs-mutation-safety" className="remote-fs-mutation-dialog-p">
           {t("remote_fs.mutation.safety")}
         </p>
         {outcome && (
-          <div role="status" style={{ padding: 10, border: "1px solid var(--c-border-2)", borderRadius: "var(--r-btn)" }}>
+          <div role="status" className="remote-fs-mutation-dialog-div-2">
             <strong>{outcome.result.status}</strong>: {outcome.result.message}
             {outcome.reconciled && t("remote_fs.mutation.reconciled")}
           </div>
         )}
-        {error && <div role="alert" style={{ color: "var(--c-error)" }}>{error}</div>}
+        {error && <div role="alert" className="remote-fs-mutation-dialog-div-3">{error}</div>}
       </ModalBody>
       <ModalFooter>
         <button type="button" className="ui-button" onClick={onClose} disabled={submitting}>

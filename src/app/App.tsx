@@ -239,53 +239,22 @@ function SidebarResizeHandle() {
 function AppSplash() {
   return (
     <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100vh",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: "var(--font-ui)",
-        background: "var(--c-bg-white)",
-        animation: "fadeIn var(--dur-base) var(--ease-out)",
-        gap: 14,
-      }}
+      className="app-splash-div"
     >
       <div
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: "var(--r-card)",
-          background: "var(--c-accent-bg-light)",
-          border: "1px solid var(--c-accent-border)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: 0.9,
-        }}
+        className="app-splash-div-2"
       >
         <Icon icon={Terminal} size={20} color="var(--c-accent)" weight="bold" />
       </div>
       <span
-        style={{
-          fontSize: 20,
-          fontWeight: 700,
-          color: "var(--c-text-primary)",
-          letterSpacing: "-0.012em",
-          opacity: 0.86,
-        }}
+        className="app-splash-span"
       >
         Tunara
       </span>
       {/* Keep cold-start legible without turning the wordmark into an
           ambient animation. */}
       <span
-        style={{
-          fontSize: "var(--fs-meta)",
-          color: "var(--c-text-5)",
-          fontFamily: "var(--font-mono)",
-          opacity: 0.66,
-        }}
+        className="app-splash-span-2"
       >
         {staticT("app.splash.restoring")}
       </span>
@@ -380,15 +349,8 @@ export default function App() {
         const target = event.target instanceof HTMLElement ? event.target : null;
         if (!target?.closest('[role="menu"], [role="listbox"]')) advanceTerminalFocusEpoch();
       }}
-      className="tunara-shell"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        overflow: "hidden",
-        fontFamily: "var(--font-ui)",
-        background: "var(--c-bg-white)",
-      }}
+      className="tunara-shell app-div"
+      
     >
       <WindowResizeHandles />
       <Titlebar
@@ -405,17 +367,12 @@ export default function App() {
         onOpenSettings={openSettings}
       />
 
-      <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0, position: "relative" }}>
+      <div className="app-div-2">
         {sidebarOverlay && presentedSidebarVisible && (
           <div
             onClick={toggleSidebarWithoutStacking}
-            className="overlay-backdrop"
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: "var(--z-shell)",
-              background: "var(--backdrop-color)",
-            }}
+            className="overlay-backdrop app-div-3"
+            
           />
         )}
 

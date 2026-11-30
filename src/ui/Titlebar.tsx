@@ -77,15 +77,7 @@ function DeviceIdentityContent({
           }}
         />
       )}
-      <span style={{
-        fontSize: "var(--fs-secondary)",
-        fontWeight: 600,
-        color: "var(--c-text-primary)",
-        fontFamily: "var(--font-ui)",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
-      }}>
+      <span className="device-identity-content-span">
         {label}
       </span>
     </>
@@ -110,7 +102,7 @@ function WindowControls() {
     flexShrink: 0,
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+    <div className="window-controls-div">
       <Tooltip label={t("titlebar.window.minimize")}>
         <button
           type="button"
@@ -253,17 +245,10 @@ function TitlebarImpl({
 
   return (
     <div
-      className="tunara-titlebar"
+      className="tunara-titlebar titlebar-impl-div"
       data-tauri-drag-region={borderlessChrome ? undefined : "deep"}
       onMouseDown={borderlessChrome ? handleBorderlessTitlebarMouseDown : undefined}
-      style={{
-        height: "var(--h-titlebar)",
-        background: "var(--c-workspace-rail)",
-        display: "flex",
-        alignItems: "center",
-        flexShrink: 0,
-        position: "relative",
-      }}
+      
     >
       <div
         style={{
@@ -282,18 +267,8 @@ function TitlebarImpl({
             onClick={onToggleSidebar}
             aria-label={t("titlebar.toggle_sidebar")}
             aria-pressed={sidebarVisible}
-            style={{
-              width: "var(--w-titlebar-control)",
-              height: "var(--h-titlebar-control)",
-              borderRadius: "var(--r-btn)",
-              border: "none",
-              background: "transparent",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-            className="hover-bg"
+            
+            className="hover-bg titlebar-impl-button"
           >
             <PanelLeftIcon active={sidebarVisible} />
           </button>
@@ -326,19 +301,8 @@ function TitlebarImpl({
           aria-label={t("titlebar.new_menu")}
           aria-haspopup="menu"
           aria-expanded={Boolean(newTerminalMenu)}
-          style={{
-            width: "var(--w-titlebar-control)",
-            height: "var(--h-titlebar-control)",
-            borderRadius: "var(--r-btn)",
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-          className="hover-bg"
+          
+          className="hover-bg titlebar-impl-button-2"
         >
           <Icon icon={Plus} size={13} weight="bold" />
         </button>
@@ -363,18 +327,8 @@ function TitlebarImpl({
           aria-label={t("common.more_actions")}
           aria-haspopup="menu"
           aria-expanded={workspaceMenu !== null}
-          style={{
-            width: "var(--w-titlebar-control)",
-            height: "var(--h-titlebar-control)",
-            borderRadius: "var(--r-btn)",
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          className="hover-bg"
+          
+          className="hover-bg titlebar-impl-button"
         >
           <Icon icon={DotsThree} size={15} weight="bold" />
         </button>

@@ -52,11 +52,11 @@ test("provides separate terminal RGB and alpha values for WebKit without color-m
   renderHook(() => useTheme());
   const style = document.documentElement.style;
   act(() => useUIStore.getState().setBackgroundOpacity(0.3));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("253, 252, 251");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("251, 252, 253");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setTheme("dark"));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("24, 20, 17");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("25, 30, 37");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setBackgroundOpacity(1));
@@ -77,7 +77,7 @@ test("dragging within the translucent range does not change the glyph palette or
       sessionId: "opacity", active: false, termReady: true, termRef, fitRef, ptyRef,
       fontSize: 14, fontFamily: "monospace", nerdFontFallback: false, scrollback: 1000,
       cursorStyle: "bar", cursorBlink: false, screenReaderMode: false,
-      theme: "light", accent: "#c2683c", backgroundOpacity,
+      theme: "light", accent: "#5b7fa6", backgroundOpacity,
     }), { initialProps: { backgroundOpacity: 1 } });
     expect(options.allowTransparency).toBe(false);
     expect(options.theme?.background).toBe(LIGHT_THEME.background);

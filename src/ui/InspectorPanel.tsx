@@ -3,12 +3,15 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { animate } from "motion/mini";
 import { type Session } from "./types";
 import { FileExplorer } from "./FileExplorer";
 import { PreviewPanel } from "./PreviewPanel";
@@ -80,6 +83,48 @@ function SwitcherButton({
   );
 }
 
+type IndicatorBox = { transform: string; width: string };
+
+/** Converts a computed CSS time (`150ms`, `.15s`, `0s`) to seconds for Motion; anything unparsable is 0. */
+export function cssDurationSeconds(value: string): number {
+  const time = value.trim();
+  const amount = Number.parseFloat(time);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return time.endsWith("ms") ? amount / 1000 : amount;
+}
+
+/** Keeps the shared tab underline under the selected tab and slides it with Motion when the tab changes. */
+function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: RefObject<HTMLElement | null>, tab: InspectorTab) {
+  const placed = useRef<IndicatorBox | null>(null);
+  useLayoutEffect(() => {
+    const indicator = indicatorRef.current;
+    const list = listRef.current;
+    if (!indicator || !list) return;
+    const measure = (): IndicatorBox | null => {
+      const target = list.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tab)}"]`);
+      if (!target) return null;
+      const box = { transform: `translateX(${target.offsetLeft + 10}px)`, width: `${Math.max(0, target.offsetWidth - 20)}px` };
+      Object.assign(indicator.style, box);
+      return box;
+    };
+    const from = placed.current;
+    const to = measure();
+    if (!to) return;
+    placed.current = to;
+    // --dur-workspace is 0ms under reduced motion, so the underline jumps instead of sliding.
+    const duration = cssDurationSeconds(getComputedStyle(indicator).getPropertyValue("--dur-workspace"));
+    const slide = from && duration
+      ? animate(indicator, { transform: [from.transform, to.transform], width: [from.width, to.width] }, { duration, ease: [0.2, 0, 0, 1] })
+      : null;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => { placed.current = measure() ?? placed.current; }) : null;
+    for (const child of list.children) observer?.observe(child);
+    return () => {
+      slide?.cancel();
+      observer?.disconnect();
+    };
+  }, [listRef, indicatorRef, tab]);
+}
+
 function useInspectorPaneCwd(session: Session) {
   return useMultiplexerSummary(
     !session.remote && statusMultiplexer(sessionTerminalMultiplexer(session)) ? session.id : null,
@@ -120,6 +165,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
     : null;
   const forwardingBinding = session.connection?.phase === "ready" ? binding : null;
   const tabListRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const hasPreviewSource = hasActivePreviewSource(session.previewSources);
   const transferCount = useTransferStore((s) => {
@@ -165,6 +211,8 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
     const activeTab = tabListRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tab)}"]`);
     activeTab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [tab]);
+
+  useTabIndicator(tabListRef, indicatorRef, tab);
 
   const selectTab = (nextTab: InspectorTab) => {
     setTab(nextTab, { sessionId: session.id });
@@ -237,6 +285,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
               {id === "transfers" && transferCount > 0 && <span>{transferCount}</span>}
             </SwitcherButton>
           ))}
+          <span ref={indicatorRef} className="inspector-tab-indicator" aria-hidden="true" />
         </div>
 
         {!filesOnly && navigation.secondary.length > 0 && (

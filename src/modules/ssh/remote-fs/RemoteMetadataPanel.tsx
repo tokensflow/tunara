@@ -107,19 +107,19 @@ export function RemoteMetadataPanel({ binding, path, host }: RemoteMetadataPanel
   };
 
   return (
-    <section aria-labelledby="remote-metadata-title" style={{ display: "grid", gap: 12, padding: 12, minHeight: 0, overflow: "auto" }}>
+    <section aria-labelledby="remote-metadata-title" className="remote-metadata-panel-section">
       <h2 id="remote-metadata-title">{t("remote_fs.metadata.title")}</h2>
       <div><strong>{t("common.host")}:</strong> {host}</div>
-      <div style={{ overflowWrap: "anywhere" }}><strong>{t("remote_fs.metadata.path")}:</strong> <code>{path}</code></div>
+      <div className="remote-metadata-panel-div"><strong>{t("remote_fs.metadata.path")}:</strong> <code>{path}</code></div>
       {!metadata && !error && <div role="status">{t("remote_fs.metadata.loading")}</div>}
       {metadata && (
         <>
-          <dl style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 8, margin: 0 }}>
-            <dt>{t("remote_fs.metadata.kind")}</dt><dd style={{ margin: 0 }}>{metadata.kind}</dd>
-            <dt>{t("remote_fs.metadata.permissions")}</dt><dd style={{ margin: 0 }}>{formatted ? `${formatted.rwx} (${formatted.octal})` : t("remote_fs.metadata.unknown")}</dd>
-            <dt>{t("remote_fs.metadata.owner")}</dt><dd style={{ margin: 0 }}>{owner(metadata, t("remote_fs.metadata.unknown"))}</dd>
-            {metadata.linkTarget !== undefined && <><dt>{t("remote_fs.metadata.symlink")}</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}>{metadata.linkTarget}</dd></>}
-            {formatted && formatted.special !== "0000" && <><dt>{t("remote_fs.metadata.special")}</dt><dd style={{ margin: 0 }}>{t("remote_fs.metadata.special_readonly", { bits: formatted.special })}</dd></>}
+          <dl className="remote-metadata-panel-dl">
+            <dt>{t("remote_fs.metadata.kind")}</dt><dd className="remote-metadata-panel-dd">{metadata.kind}</dd>
+            <dt>{t("remote_fs.metadata.permissions")}</dt><dd className="remote-metadata-panel-dd">{formatted ? `${formatted.rwx} (${formatted.octal})` : t("remote_fs.metadata.unknown")}</dd>
+            <dt>{t("remote_fs.metadata.owner")}</dt><dd className="remote-metadata-panel-dd">{owner(metadata, t("remote_fs.metadata.unknown"))}</dd>
+            {metadata.linkTarget !== undefined && <><dt>{t("remote_fs.metadata.symlink")}</dt><dd className="remote-metadata-panel-dd-2">{metadata.linkTarget}</dd></>}
+            {formatted && formatted.special !== "0000" && <><dt>{t("remote_fs.metadata.special")}</dt><dd className="remote-metadata-panel-dd">{t("remote_fs.metadata.special_readonly", { bits: formatted.special })}</dd></>}
           </dl>
           <label>
             {t("remote_fs.metadata.mode_label")}

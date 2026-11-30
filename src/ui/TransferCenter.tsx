@@ -43,7 +43,7 @@ function BatchSummary({ batchId, cancelBatch, confirmAction }: {
           {t("transfer.batch.cancel")}
         </PanelActionButton>
       )}
-      <progress className="ui-progress" style={{ width: "100%" }} aria-label={t("transfer.batch.progress", { count: batch.total })} max={batch.total} value={batch.progress} />
+      <progress className="ui-progress batch-summary-progress"  aria-label={t("transfer.batch.progress", { count: batch.total })} max={batch.total} value={batch.progress} />
     </li>
   );
 }
@@ -125,7 +125,7 @@ export function TransferCenter({ inspectorScope }: Partial<InspectorScopedPanelP
   const canCancel = activeCount > 0;
   const canClear = clearableCount > 0;
   return (
-    <section aria-label={t("transfer.center.aria_label")} data-inspector-scope={inspectorScope?.key} style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+    <section aria-label={t("transfer.center.aria_label")} data-inspector-scope={inspectorScope?.key} className="transfer-center-section">
       <AnnouncementController visibleIds={visibleIds} announceRef={announceRef} />
       <PanelToolbar title={global ? t("transfer.center.global_title") : t("transfer.center.session_title")}>
         {logicalSessionId && (global || hasAnyContent) && (
@@ -205,14 +205,14 @@ export function TransferCenter({ inspectorScope }: Partial<InspectorScopedPanelP
                         : /no space|disk full|ENOSPC/i.test(error) ? "transfer.error.space"
                         : /disconnect|connection.*(?:closed|lost)|offline|timed out/i.test(error) ? "transfer.error.connection"
                         : "transfer.error.generic")}
-                      <details style={{ marginTop: 4 }}>
-                        <summary style={{ cursor: "pointer" }}>{t("transfer.error.details")}</summary>
+                      <details className="transfer-center-details">
+                        <summary className="transfer-center-summary">{t("transfer.error.details")}</summary>
                         {t("transfer.error_detail", { error: safeTransferErrorDetail(error) })}
                       </details>
                     </div>
                   )}
                   {item.outcome && "residuePath" in item.outcome && item.outcome.residuePath && <div role="alert" className="transfer-warning">{t("transfer.residue", { path: item.outcome.residuePath })}</div>}
-                  {item.event?.totalBytes != null && item.status !== "completed" && <progress className="ui-progress" style={{ width: "100%" }} aria-label={t("transfer.progress", { file: item.source })} max={item.event.totalBytes || 1} value={item.event.bytesTransferred} />}
+                  {item.event?.totalBytes != null && item.status !== "completed" && <progress className="ui-progress batch-summary-progress"  aria-label={t("transfer.progress", { file: item.source })} max={item.event.totalBytes || 1} value={item.event.bytesTransferred} />}
                 </li>
                 ); }}</TransferCard>
               ))}

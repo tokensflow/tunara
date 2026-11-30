@@ -87,7 +87,7 @@ export function SidebarSessionGroup({
   const representative = representativeSession(groupSessions, activeSessionId);
 
   return (
-    <div style={{ marginBottom: 6 }} data-sidebar-group={key}>
+    <div className="sidebar-session-group-div" data-sidebar-group={key}>
       <DirGroupHeader
         kind={kind}
         label={label}
@@ -121,14 +121,14 @@ export function SidebarSessionGroup({
         }}
       />
       {!collapsed && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2, animation: "contentIn var(--dur-base) var(--ease-out)" }}>
+        <div className="sidebar-session-group-div-2">
           {groupSessions.map((s, idx) => {
             const isDragging = drag?.draggingId === s.id;
             const showIndicator = drag?.sourceGroupKey === key && drag.overIndex === idx && drag.draggingId !== s.id;
             return (
               <div key={s.id} data-session-id={s.id} role="listitem">
                 {showIndicator && (
-                  <div style={{ height: 2, background: "var(--c-accent)", borderRadius: 1, margin: "2px 8px 4px" }} />
+                  <div className="sidebar-session-group-div-3" />
                 )}
                 <div
                   onPointerDown={(e) => {

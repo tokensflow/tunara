@@ -67,12 +67,12 @@ export function KeyboardInteractivePromptDialog() {
       <ModalHeader>
         <ModalTitle id="ssh-keyboard-interactive-title">{t("ssh.keyboardInteractive.title")}</ModalTitle>
         <strong id="ssh-keyboard-interactive-hop">{t(`ssh.hop.${prompt.hopRole}`)}</strong>
-        <span style={{ display: "block", marginTop: 4, fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)", color: "var(--c-text-3)" }}>
+        <span className="keyboard-interactive-prompt-dialog-span">
           {prompt.origin.user}@{prompt.origin.host}:{prompt.origin.port}
         </span>
-        {prompt.name.trim() && <span style={{ display: "block", marginTop: 5 }}>{prompt.name}</span>}
+        {prompt.name.trim() && <span className="keyboard-interactive-prompt-dialog-span-2">{prompt.name}</span>}
         {prompt.instructions.trim() && (
-          <span id="ssh-keyboard-interactive-instructions" style={{ display: "block", marginTop: 5, fontSize: "var(--fs-secondary)", color: "var(--c-text-4)", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
+          <span id="ssh-keyboard-interactive-instructions" className="keyboard-interactive-prompt-dialog-span-3">
             {prompt.instructions}
           </span>
         )}
@@ -80,24 +80,20 @@ export function KeyboardInteractivePromptDialog() {
 
       <ModalBody>
         {prompt.prompts.map((item, index) => (
-          <label key={`${prompt.promptId}:${index}`} style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: "var(--fs-secondary)", color: "var(--c-text-4)" }}>
+          <label key={`${prompt.promptId}:${index}`} className="keyboard-interactive-prompt-dialog-label">
             <span>{item.prompt || t("ssh.keyboardInteractive.response")}</span>
             <input
-              className="ui-control"
+              className="ui-control keyboard-interactive-prompt-dialog-input"
               type={item.echo ? "text" : "password"}
               value={responses[index] ?? ""}
               onChange={(event) => setResponses((current) => current.map((value, i) => i === index ? event.target.value : value))}
               autoComplete="off"
               spellCheck={false}
-              style={{
-                width: "100%",
-                padding: "8px 10px",
-                fontSize: "var(--fs-body)",
-              }}
+              
             />
           </label>
         ))}
-        <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-4)", lineHeight: 1.45 }}>
+        <span className="keyboard-interactive-prompt-dialog-span-4">
           {t("ssh.keyboardInteractive.hint")}
         </span>
       </ModalBody>
@@ -107,8 +103,8 @@ export function KeyboardInteractivePromptDialog() {
           type="button"
           onClick={() => { void decide(null); }}
           disabled={submitting}
-          className="ui-button"
-          style={{ padding: "6px 16px", fontSize: "var(--fs-body)" }}
+          className="ui-button keyboard-interactive-prompt-dialog-button"
+          
         >
           {t("common.cancel")}
         </button>
@@ -116,8 +112,8 @@ export function KeyboardInteractivePromptDialog() {
           type="button"
           onClick={() => { void decide(responses); }}
           disabled={submitting}
-          className="ui-button ui-button--primary"
-          style={{ padding: "6px 18px", fontSize: "var(--fs-body)", fontWeight: 500 }}
+          className="ui-button ui-button--primary keyboard-interactive-prompt-dialog-button-2"
+          
         >
           {t("ssh.keyboardInteractive.continue")}
         </button>

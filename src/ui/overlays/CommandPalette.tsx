@@ -821,17 +821,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         <span
             aria-live="polite"
             aria-atomic="true"
-            style={{
-              position: "absolute",
-              width: 1,
-              height: 1,
-              padding: 0,
-              margin: -1,
-              overflow: "hidden",
-              clip: "rect(0, 0, 0, 0)",
-              whiteSpace: "nowrap",
-              border: 0,
-            }}
+            className="command-palette-span"
           >
             {ranked.length === 0 ? t("palette.empty") : t("palette.result_count", { count: ranked.length })}
           </span>
@@ -840,7 +830,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           )}
           {[...sections.entries()].map(([section, cmds], sectionIdx) => (
             <div key={section}>
-              {sectionIdx > 0 && <div style={{ height: 1, background: "var(--c-border-1)", margin: "6px 6px" }} />}
+              {sectionIdx > 0 && <div className="command-palette-div" />}
               <div style={{ padding: "6px 20px 4px", fontSize: "var(--fs-meta)", color: "var(--c-text-4)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em" }}>
                 {section}
               </div>
@@ -873,38 +863,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                         {cmd.icon}
                       </span>
                     )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        fontSize: "var(--fs-body)",
-                        color: "var(--c-text-primary)",
-                        fontWeight: 500,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}>
+                    <div className="command-palette-div-2">
+                      <div className="command-palette-div-3">
                         {cmd.label}
                       </div>
                       {cmd.subtitle && (
-                        <div style={{
-                          fontSize: "var(--fs-meta)",
-                          color: "var(--c-text-5)",
-                          fontFamily: "var(--font-mono)",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          marginTop: 1,
-                        }}>
+                        <div className="command-palette-div-4">
                           {cmd.subtitle}
                         </div>
                       )}
                     </div>
                     {cmd.shortcut && (
-                      <span className="ui-kbd" style={{
-                        fontSize: "var(--fs-meta)",
-                        fontFamily: "var(--font-mono)",
-                        padding: "1px 5px",
-                        flexShrink: 0,
-                      }}>
+                      <span className="ui-kbd command-palette-span-2" >
                         {cmd.shortcut}
                       </span>
                     )}

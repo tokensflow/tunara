@@ -43,7 +43,7 @@ export function AttentionRow({ sessions, onSelectSession }: AttentionRowProps) {
     ? "attention.reason.connection" : target.agentActivity === "waiting_confirmation" ? "attention.reason.confirmation" : "attention.reason.failure") : "";
 
   return (
-    <div style={{ padding: "2px 12px 6px", flexShrink: 0 }}>
+    <div className="attention-row-div">
       <button
         type="button"
         onClick={() => {
@@ -71,8 +71,8 @@ export function AttentionRow({ sessions, onSelectSession }: AttentionRowProps) {
           letterSpacing: emphasized ? "0.01em" : undefined,
         }}
       >
-        <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{label}</span>
-        {reason && <span style={{ marginLeft: "auto", paddingLeft: 8, minWidth: 0, fontWeight: 400, fontSize: "var(--fs-meta)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{reason}</span>}
+        <span className="attention-row-span">{label}</span>
+        {reason && <span className="attention-row-span-2">{reason}</span>}
       </button>
     </div>
   );

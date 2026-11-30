@@ -78,7 +78,7 @@ export function ReaderPane({ session, active }: ReaderPaneProps) {
 
   if (!current) {
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--c-text-5)", fontSize: "var(--fs-secondary)" }}>
+      <div className="reader-pane-div">
         {t("reader.empty")}
       </div>
     );
@@ -167,21 +167,12 @@ export function ReaderPane({ session, active }: ReaderPaneProps) {
           event.preventDefault(); event.stopPropagation(); focusActiveTerminal(session.id);
         }
       }}
-      className="tunara-translucent-layer"
-      style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0, background: "var(--c-bg-white)" }}
+      className="tunara-translucent-layer reader-pane-div-2"
+      
     >
       <div
-        className="tunara-translucent-layer"
-        style={{
-          height: 36,
-          borderBottom: "1px solid var(--c-border-1)",
-          background: "var(--c-bg-1)",
-          display: "flex",
-          alignItems: "center",
-          gap: 2,
-          padding: "0 6px",
-          flexShrink: 0,
-        }}
+        className="tunara-translucent-layer reader-pane-div-3"
+        
       >
         <button
           type="button"
@@ -216,40 +207,19 @@ export function ReaderPane({ session, active }: ReaderPaneProps) {
         <button
           ref={historyBtnRef}
           type="button"
-          className="hover-bg"
+          className="hover-bg reader-pane-button"
           title={current.filePath}
           aria-label={t("reader.history")}
           aria-haspopup="menu"
           aria-expanded={historyMenu !== null}
           onClick={openHistoryMenu}
-          style={{
-            minWidth: 0,
-            flex: 1,
-            height: "var(--h-btn-sm)",
-            padding: "0 8px",
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            borderRadius: "var(--r-btn)",
-          }}
+          
         >
           <FileIcon className="reader-file-icon" tint={fileKindTint(current.fileName)} />
-          <span style={{
-            fontSize: "var(--fs-secondary)",
-            fontWeight: 600,
-            color: "var(--c-text-primary)",
-            fontFamily: "var(--font-mono)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            minWidth: 0,
-          }}>
+          <span className="reader-pane-span">
             {current.fileName}
           </span>
-          {current.diff && <span style={{ flexShrink: 0, color: "var(--c-text-4)", fontSize: "var(--fs-meta)" }}>{t(`diff.section.${current.diff.stage}`)}</span>}
+          {current.diff && <span className="reader-pane-span-2">{t(`diff.section.${current.diff.stage}`)}</span>}
           {dirty ? <span className="reader-dirty-marker" aria-hidden="true">●</span> : null}
           <Icon icon={CaretDown} size={10} weight="bold" color="var(--c-text-5)" style={{ flexShrink: 0 }} />
         </button>
@@ -286,7 +256,7 @@ export function ReaderPane({ session, active }: ReaderPaneProps) {
           <CloseIcon size={12} strokeWidth={2.5} />
         </button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div className="reader-pane-div-4">
         <Suspense fallback={<PanelLoadingState label={t("preview.reading")} />}>
         {current.diff ? (
           <ReaderDiff key={`${readerRefIdentity(current)}:${session.ptyId}:${session.transportGeneration}:${session.connection?.phase}`} session={session} diffRef={current.diff} findRequest={findNonce} />

@@ -101,21 +101,21 @@ export function DirGroupHeader({
             textAlign: "left",
           }}
         >
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span className="dir-group-header-span">
             {kind === "ssh" ? label : workspace ? workspace.repositoryName : label}
           </span>
         </span>
         {workspace && (
-          <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)", color: "var(--c-text-3)" }}>
-            <span aria-hidden="true" style={{ color: "var(--c-text-6)" }}>└</span>
+          <span className="dir-group-header-span-2">
+            <span aria-hidden="true" className="dir-group-header-span-3">└</span>
             {workspace.worktreeName !== groupName && (
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{workspace.worktreeName}</span>
+              <span className="dir-group-header-span-4">{workspace.worktreeName}</span>
             )}
-            <span style={{ color: "var(--c-text-6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <span className="dir-group-header-span-5">
               {workspace.detached ? t("workspace.detached_short") : workspace.branch}
             </span>
-            {(workspace.ahead ?? 0) > 0 && <span style={{ color: "var(--c-text-5)" }}>↑{workspace.ahead}</span>}
-            {(workspace.behind ?? 0) > 0 && <span style={{ color: "var(--c-text-5)" }}>↓{workspace.behind}</span>}
+            {(workspace.ahead ?? 0) > 0 && <span className="dir-group-header-span-6">↑{workspace.ahead}</span>}
+            {(workspace.behind ?? 0) > 0 && <span className="dir-group-header-span-6">↓{workspace.behind}</span>}
             <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: "50%", background: !workspace.available ? "var(--c-error)" : workspace.dirtyFiles === undefined ? "var(--c-text-6)" : workspace.dirtyFiles > 0 ? "var(--c-warning)" : "var(--c-success)", flexShrink: 0 }} />
           </span>
         )}
@@ -123,14 +123,7 @@ export function DirGroupHeader({
       <SessionCueDot cue={cue} />
       <span
         title={t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}
-        style={{
-          fontSize: "var(--fs-meta)",
-          color: "var(--c-text-4)",
-          background: "var(--c-bg-3)",
-          borderRadius: "var(--r-pill)",
-          padding: "1px 6px",
-          fontFamily: "var(--font-mono)",
-        }}
+        className="dir-group-header-span-7"
       >
         {agentCount > 0 ? `${count} · ${t("workspace.agent_count_short", { count: agentCount })}` : count}
       </span>
@@ -153,7 +146,7 @@ export function DirGroupHeader({
         padding: "5px 9px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div className="dir-group-header-div">
       {/* 折叠切换用真实 button（容器不再 role=button 嵌套按钮），
           aria-expanded 播报折叠状态 */}
       {onToggleCollapse ? (
@@ -163,30 +156,17 @@ export function DirGroupHeader({
         >
         <button
           type="button"
-          className="dir-group-toggle"
+          className="dir-group-toggle dir-group-header-button"
           onClick={onToggleCollapse}
           aria-expanded={!collapsed}
           aria-label={collapsed ? t("dir_group.expand_named", { name: groupName }) : t("dir_group.collapse_named", { name: groupName })}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            flex: 1,
-            minWidth: 0,
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            padding: "3px 0",
-            margin: "-3px 0",
-            font: "inherit",
-            color: "inherit",
-          }}
+          
         >
           {headerContent}
         </button>
         </Tooltip>
       ) : (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
+        <div className="dir-group-header-div-2">
           {headerContent}
         </div>
       )}
@@ -194,23 +174,10 @@ export function DirGroupHeader({
         <Tooltip label={newTerminalLabel}>
         <button
           type="button"
-          className="dir-group-add hover-bg"
+          className="dir-group-add hover-bg dir-group-header-button-2"
           onClick={(e) => { e.stopPropagation(); onNewTerminal(); }}
           aria-label={newTerminalLabel}
-          style={{
-            width: 24,
-            height: 24,
-            margin: -3,
-            borderRadius: "var(--r-badge-sm)",
-            border: "none",
-            background: "transparent",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            color: "var(--c-text-5)",
-            padding: 0,
-          }}
+          
         >
           <Icon icon={Plus} size={12} weight="bold" />
         </button>

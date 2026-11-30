@@ -30,31 +30,14 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
   const expanded = expandedOverride ?? (sessions.length === 0 || mainSurface === "ssh-hosts");
 
   return (
-    <section aria-label={t("sidebar.hosts.aria_label")} style={{ padding: "0 12px 8px" }}>
+    <section aria-label={t("sidebar.hosts.aria_label")} className="sidebar-hosts-section">
       <button
         type="button"
-        className="hover-bg"
+        className="hover-bg sidebar-hosts-button"
         aria-expanded={expanded}
         onClick={() => setExpandedOverride(!expanded)}
         title={expanded ? t("sidebar.hosts.collapse") : t("sidebar.hosts.expand")}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          width: "100%",
-          border: "none",
-          background: "transparent",
-          color: "var(--c-text-5)",
-          fontSize: "var(--fs-meta)",
-          letterSpacing: "0.04em",
-          textTransform: "uppercase",
-          padding: "5px 2px 6px",
-          marginTop: -1,
-          cursor: "pointer",
-          fontFamily: "var(--font-ui)",
-          textAlign: "left",
-        }}
+        
       >
         <span>{t("sidebar.hosts.count", { count: profiles.length })}</span>
         <Icon
@@ -69,7 +52,7 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
         />
       </button>
       {expanded && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div className="sidebar-hosts-div">
           <button
             type="button"
             className="hover-bg sidebar-hosts-manage"
