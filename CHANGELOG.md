@@ -8,6 +8,11 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-11-30
+
+### 修复
+- 修复 macOS 半透明终端中 GPU 渲染的斜体文字出现白色底块、字形边缘锯齿的问题；兼容模式下的反显文字也能保持正确的对比度。（#273）
+
 ## [3.3.1] - 2026-11-27
 
 ### 改进
