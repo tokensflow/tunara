@@ -85,9 +85,8 @@ export function markdownHeadingSlug(text: string): string {
 }
 
 export function splitGfmTableRow(line: string): string[] {
-  let source = line.trim();
-  if (source.startsWith("|")) source = source.slice(1);
-  if (source.endsWith("|") && !source.endsWith("\\|")) source = source.slice(0, -1);
+  // The closing pipe must follow an even-length run of backslashes (possibly empty).
+  const source = line.trim().replace(/^\||\|$(?<=(?<!\\)(\\\\)*\|)/g, "");
   const cells: string[] = [];
   let cell = "";
   let escaped = false;
