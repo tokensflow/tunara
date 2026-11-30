@@ -1,5 +1,3 @@
-import { announceTerminalContext } from "./terminal-context-announcement";
-
 export interface TerminalFocusReturnToken {
   logicalSessionId: string;
   paneId: string;
@@ -55,7 +53,11 @@ export function bindingAwareAsyncAction(token: TerminalFocusReturnToken): Bindin
 }
 export function runBindingAwareContinuation(token: TerminalFocusReturnToken, continuation: () => void): boolean {
   if (!isFocusReturnTokenCurrent(token)) {
-    announceTerminalContext({ reason: "stale-async", logicalSessionId: token.logicalSessionId });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("tunara:terminal-context-announcement", {
+        detail: { reason: "stale-async", logicalSessionId: token.logicalSessionId },
+      }));
+    }
     return false;
   }
   continuation();

@@ -1,3 +1,7 @@
+export const MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE = 256 * 1024;
+export const MAX_TERMINAL_SNAPSHOT_SAFE_HISTORY_SIZE = 256 * 1024;
+export const MAX_TERMINAL_SNAPSHOTS = 8;
+
 const ESC = 0x1b;
 const BEL = 0x07;
 

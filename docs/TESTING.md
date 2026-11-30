@@ -59,7 +59,7 @@ A minimal test looks like this:
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isMeaningfulCommand } from "../src/modules/terminal/lib/terminal-command.ts";
+import { isMeaningfulCommand } from "../src/modules/terminal/lib/terminal-buffer-read.ts";
 
 test("isMeaningfulCommand treats noise commands as not meaningful", () => {
   assert.equal(isMeaningfulCommand("ls"), false);

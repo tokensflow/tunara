@@ -219,7 +219,6 @@
   --c-state-ok: oklch(52% 0.042 155);
   --c-state-warn: oklch(58% 0.055 75);
   --c-state-err: oklch(54% 0.072 25);
-  --c-section-rule: oklch(84% 0.014 55);
 
   /* ── 层级（backdrop 与 dialog 同层，靠 DOM 顺序压制） ── */
   --z-raised: 10;   /* pane ring, split/resize handles */
@@ -404,7 +403,6 @@ html[data-reduce-motion] {
   --c-state-ok: oklch(68% 0.038 155);
   --c-state-warn: oklch(72% 0.048 75);
   --c-state-err: oklch(70% 0.065 25);
-  --c-section-rule: oklch(30% 0.012 55);
 
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 1px rgba(0, 0, 0, 0.3);
   --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.25), 0 0 1px rgba(0, 0, 0, 0.35);
@@ -437,29 +435,11 @@ html[data-reduce-motion] {
 }
 .hover-accent-bg:hover { background: var(--c-accent-bg-light); box-shadow: 0 1px 4px color-mix(in srgb, var(--c-accent) 12%, transparent); }
 .hover-accent-bg:active { transform: scale(var(--press-scale)); box-shadow: none; }
-.hover-text-3:hover { color: var(--c-text-3); }
 .hover-primary:active { transform: scale(var(--press-scale)); transition: transform var(--dur-fast) var(--ease-out); }
 .hover-primary:hover { opacity: 0.88; }
 
 .tab-close { opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-.tab-btn[data-active="false"]:hover { background: var(--c-bg-3) !important; }
-.tab-btn[data-active="true"]:hover { background: var(--c-accent-bg-light) !important; }
-.tab-btn:hover .tab-close { opacity: 1; pointer-events: auto; }
 .tab-close:focus-visible { opacity: 1; pointer-events: auto; }
-.tab-select:active { transform: scale(var(--press-scale)); transition: transform var(--dur-fast) var(--ease-out); }
-.workspace-tab-dirty {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--c-accent);
-  flex-shrink: 0;
-}
-
-.cmd-chip-more { opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.cmd-chip:hover .cmd-chip-more,
-.cmd-chip-more:focus-visible { opacity: 1; pointer-events: auto; }
-.cmd-chip-more:hover { color: var(--c-text-2); }
-.tab-btn { transition: background var(--dur-fast) var(--ease-out); }
 
 .explorer-sort-button {
   width: 100%;
@@ -532,28 +512,4 @@ html[data-reduce-motion] {
 .sidebar-search input:focus-visible,
 .explorer-search input:focus-visible { outline: none; }
 
-/* ── Utility classes ── */
-
-/* Text */
-.text-mono    { font-family: var(--font-mono); }
-.text-body    { font-size: var(--fs-body); color: var(--c-text-primary); }
-.text-meta    { font-size: var(--fs-meta); color: var(--c-text-5); font-family: var(--font-mono); }
 .text-badge   { font-size: var(--fs-badge); font-weight: 700; font-family: var(--font-mono); }
-.text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Layout */
-.flex-center  { display: flex; align-items: center; justify-content: center; }
-.flex-col     { display: flex; flex-direction: column; }
-
-/* Button */
-.btn-icon {
-  width: 24px; height: 24px; border-radius: var(--r-btn); border: none;
-  background: transparent; cursor: pointer; display: flex;
-  align-items: center; justify-content: center;
-}
-
-/* Panel */
-.panel-header {
-  height: var(--h-titlebar); border-bottom: 1px solid var(--c-border-1);
-  display: flex; align-items: center; padding: 0 14px; gap: 8px; flex-shrink: 0;
-}

@@ -19,8 +19,13 @@ describe("FocusReturnToken", () => {
     expect(Object.keys(token).sort()).toEqual(["focusEpoch", "logicalSessionId", "paneId", "physicalPtyId", "terminalInstanceEpoch", "transportGeneration"].sort());
     expect(isFocusReturnTokenCurrent(token)).toBe(true);
     advanceTerminalFocusEpoch();
+    const announce = vi.fn();
+    window.addEventListener("tunara:terminal-context-announcement", announce, { once: true });
     expect(runBindingAwareContinuation(token, focus)).toBe(false);
     expect(focus).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      detail: { reason: "stale-async", logicalSessionId: "s" },
+    }));
     dispose();
   });
 

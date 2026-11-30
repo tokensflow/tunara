@@ -14,8 +14,7 @@ import { registerCwdHandler, registerTitleHandlers } from "@/modules/terminal/li
 import { useUIStore } from "@/state/ui"; import { t } from "@/modules/i18n";
 import type { AgentCode } from "./types";
 import { cleanTerminalText } from "@/modules/terminal/lib/terminal-utils";
-import { extractCommandFromBuffer, resolveTerminalCommandText } from "@/modules/terminal/lib/terminal-buffer-read";
-import { isMeaningfulCommand } from "@/modules/terminal/lib/terminal-command";
+import { extractCommandFromBuffer, isMeaningfulCommand, resolveTerminalCommandText } from "@/modules/terminal/lib/terminal-buffer-read";
 import { waitForTerminalFontReady } from "@/modules/terminal/lib/terminal-font";
 import { createTerminalHyperlinkHandler } from "@/modules/terminal/lib/terminal-hyperlinks";
 import { createTerminalInstance } from "@/modules/terminal/lib/terminal-instance";
@@ -38,7 +37,7 @@ import { createPromptAgentScreenStateTracker } from "@/modules/terminal/lib/term
 import { scanTerminalInputBuffer, shouldScanTerminalInput } from "@/modules/terminal/lib/terminal-input-buffer";
 import { createShellPromptTracker } from "@/modules/terminal/lib/terminal-shell-prompt";
 import { getTerminalSnapshot } from "@/modules/terminal/lib/terminal-snapshot"; import { createTerminalSnapshotScheduler } from "@/modules/terminal/lib/terminal-snapshot-scheduler";
-import { safeHistoryForTerminal } from "@/modules/terminal/lib/terminal-safe-history"; import { announceSnapshotRestored } from "@/modules/terminal/lib/restore-notice";
+import { safeHistoryForTerminal } from "@/modules/terminal/lib/terminal-safe-history";
 import { createTerminalOscGuard } from "@/modules/terminal/lib/terminal-osc-guard";
 import { createTerminalPtyGenerationGate } from "@/modules/terminal/lib/terminal-pty-generation";
 import { createTerminalLinkInputOwnership, type TerminalMouseTrackingMode } from "@/modules/terminal/lib/terminal-input-router";
@@ -46,7 +45,7 @@ import { captureTerminalActionTarget, handleTerminalInteractionKeyEvent, registe
 import { isFixedTerminalMenuEvent } from "@/modules/config/keybindings";
 import { useSessionsStore } from "@/state/sessions"; import { TerminalViewChrome } from "./TerminalViewChrome"; import { useTerminalSearch } from "./useTerminalSearch";
 import { useTerminalBlocks } from "./useTerminalBlocks"; import { useTerminalBlockMenu } from "./useTerminalBlockMenu"; import { useTerminalWebgl, type TerminalWebglRenderer } from "./useTerminalWebgl"; import { terminalThemeOpacity, useTerminalRuntimeSync } from "./useTerminalRuntimeSync";
-import { createInputQueueFullWarner, emitTerminalNotification, reportTerminalInitializationFailure, requestInformationalAttention, safeDispose } from "./terminal-attention"; import { handleTerminalProcessExit } from "./terminal-exit";
+import { announceSnapshotRestored, createInputQueueFullWarner, emitTerminalNotification, reportTerminalInitializationFailure, requestInformationalAttention, safeDispose } from "./terminal-attention"; import { handleTerminalProcessExit } from "./terminal-exit";
 import { waitForTerminalLayoutFrame } from "@/modules/terminal/lib/terminal-layout-frame"; import { recordTerminalBenchmarkOutput, recordTerminalBenchmarkOverflow, registerTerminalBenchmarkSnapshotReader, registerTerminalBenchmarkWriter, TERMINAL_BENCHMARK_MODE } from "@/modules/terminal/lib/terminal-benchmark"; import { TerminalExitBanner, PtyErrorBanner, ConnectingOverlay } from "./TerminalExitBanner"; import { createPreviewOutputScanner } from "@/modules/preview/preview-source";
 import { allocateTerminalInstanceEpoch, createDeferredTerminalFocus, issueFocusReturnToken, isTypingOutsidePane, registerTerminalBinding, returnTerminalFocus, setLogicalActiveTerminalPane } from "@/modules/terminal/lib/binding-aware-async-action";
 import { RestoredHistoryNotice } from "./TerminalExitBanner";
