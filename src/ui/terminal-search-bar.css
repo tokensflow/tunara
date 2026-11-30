@@ -1,0 +1,84 @@
+.terminal-search-bar {
+  position: absolute;
+  top: 38px;
+  right: 12px;
+  left: 12px;
+  max-width: max-content;
+  z-index: var(--z-sticky);
+  background: var(--c-bg-white);
+  border: 1px solid var(--c-control-border);
+  border-radius: var(--r-input);
+  padding: 5px 6px 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-menu);
+  animation: fadeIn var(--dur-fast) var(--ease-out);
+}
+
+.terminal-search-bar > .ui-native-control {
+  border: none;
+  background: transparent;
+  font-size: var(--fs-body);
+  line-height: 20px;
+  color: var(--c-text-primary);
+  font-family: var(--font-ui);
+  width: 180px;
+  min-width: 72px;
+  flex: 1 1 120px;
+}
+
+.terminal-search-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--c-border-2);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+.terminal-search-bar > button.hover-bg {
+  width: 24px;
+  height: 24px;
+  margin: -1px;
+  border-radius: var(--r-btn);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.terminal-search-bar > button.hover-bg:not([aria-pressed]) { background: transparent; }
+
+.terminal-search-bar > button.hover-bg[aria-pressed] {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  line-height: 1;
+  color: var(--c-text-5);
+  border: 1px solid transparent;
+  border-radius: var(--r-badge-sm);
+}
+
+.terminal-search-bar > button.hover-bg[aria-pressed="true"] {
+  color: var(--c-accent-text);
+  background: var(--c-accent-bg-light);
+  border-color: var(--c-accent-border);
+}
+
+.terminal-search-position {
+  font-size: var(--fs-meta);
+  color: var(--c-text-4);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 36px;
+  text-align: center;
+  line-height: 20px;
+}
+
+.terminal-search-position[data-no-match="true"] { color: var(--c-error); }
+.terminal-search-position[aria-hidden="true"] { visibility: hidden; }

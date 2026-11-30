@@ -185,6 +185,40 @@ test("terminal search maps case-folded UTF-16 spans back to the original text an
   }), runs);
 });
 
+test("case-insensitive terminal literals agree with a naive UTF-16 reference", () => {
+  const ascii = fc.constantFrom("a", "A", "s", "K", "i", "X", " ", ".", "*", "[", "]", "\\", "^", "\n");
+  const mixed = fc.oneof(ascii, fc.constantFrom("İ", "ß", "ẞ", "Σ", "σ", "ς", "K", "\u0307", "💡", "\ud83d", "\udca1"));
+  for (const unit of [ascii, mixed]) {
+    const text = fc.string({ unit, maxLength: 30 });
+    const needle = fc.string({ unit, minLength: 1, maxLength: 6 });
+    fc.assert(fc.property(text, needle, text, (prefix, query, suffix) => {
+      const sample = prefix + query + suffix;
+      const search = compileTerminalSearch(query, { caseSensitive: false, regex: false });
+      assert.ok(search.ok);
+      for (const line of [prefix, sample, sample.toUpperCase()]) {
+        const offsets = [];
+        let sourceOffset = 0;
+        for (const char of line) {
+          const length = char.toLowerCase().length;
+          for (let i = 0; i < length; i++) {
+            offsets.push(length === char.length
+              ? [sourceOffset + i, sourceOffset + i + 1]
+              : [sourceOffset, sourceOffset + char.length]);
+          }
+          sourceOffset += char.length;
+        }
+        const loweredQuery = query.toLowerCase();
+        const index = line.toLowerCase().indexOf(loweredQuery);
+        const expected = index === -1 ? null : {
+          start: offsets[index][0],
+          end: offsets[index + loweredQuery.length - 1][1],
+        };
+        assert.deepEqual(search.find(line), expected, JSON.stringify({ line, query }));
+      }
+    }), runs);
+  }
+});
+
 test("terminal file and directory link ranges are disjoint UTF-16 slices", () => {
   const piece = fc.string({ unit: fc.constantFrom("a", "b", "Q", "0", "_", "-"), minLength: 1, maxLength: 12 });
   fc.assert(fc.property(fc.array(terminalGlyph, { minLength: 1, maxLength: 8 }), piece, fc.integer({ min: 1, max: 999 }), fc.integer({ min: 1, max: 99 }), (glyphs, stem, line, column) => {

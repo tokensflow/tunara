@@ -1,5 +1,6 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./global-terminal-search.css";
 import { deriveTitle, type Session } from "../types";
 import { useSessionsStore } from "@/state/sessions";
 import { Icon, SearchIcon, Terminal, TerminalWindow } from "@/ui/icons";
@@ -58,26 +59,6 @@ function orderSources(sources: TerminalSearchSource[], sessions: readonly Sessio
   return sources
     .filter((source) => rank.has(source.sessionId))
     .sort((a, b) => (rank.get(a.sessionId) ?? 0) - (rank.get(b.sessionId) ?? 0));
-}
-
-const TOGGLE_STYLE: React.CSSProperties = {
-  minWidth: 24,
-  height: 22,
-  padding: "0 5px",
-  fontSize: "var(--fs-meta)",
-  fontFamily: "var(--font-mono)",
-  cursor: "pointer",
-  borderRadius: "var(--r-badge-sm)",
-  flexShrink: 0,
-};
-
-function toggleStyle(active: boolean): React.CSSProperties {
-  return {
-    ...TOGGLE_STYLE,
-    color: active ? "var(--c-accent-text)" : "var(--c-text-5)",
-    background: active ? "var(--c-accent-bg-light)" : "transparent",
-    border: active ? "1px solid var(--c-accent-border)" : "1px solid transparent",
-  };
 }
 
 export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
@@ -160,17 +141,13 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
   };
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-      return;
-    }
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown") {
+      return;
+    }
+    if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       if (flat.length > 0) setSelectedIndex((i) => Math.min(i + 1, flat.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -181,14 +158,6 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
       choose(flat[selectedIndex]);
     }
   }
-
-  const sessionLabel = (sessionId: string) => {
-    const session = sessionsById.get(sessionId);
-    if (!session) return { title: sessionId, detail: "" };
-    const { primary } = deriveTitle(session);
-    const detail = session.remote ? `${session.remote.user}@${session.remote.host}` : session.dir;
-    return { title: primary, detail };
-  };
 
   const statusText = state.error === "invalid-regex"
     ? t("terminal_search.invalid_regex")
@@ -230,41 +199,32 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
           placeholder={t("terminal_search.placeholder")}
           spellCheck={false}
         />
-          <button
-            type="button"
-            className="hover-bg"
-            aria-pressed={regex}
-            title={t("term.search.regex")}
-            aria-label={t("term.search.regex")}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { setRegex((value) => !value); inputRef.current?.focus(); }}
-            style={toggleStyle(regex)}
-          >
-            .*
-          </button>
-          <button
-            type="button"
-            className="hover-bg"
-            aria-pressed={caseSensitive}
-            title={t("term.search.case_sensitive")}
-            aria-label={t("term.search.case_sensitive")}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { setCaseSensitive((value) => !value); inputRef.current?.focus(); }}
-            style={toggleStyle(caseSensitive)}
-          >
-            Aa
-          </button>
+          {([
+            [".*", t("term.search.regex"), regex, setRegex],
+            ["Aa", t("term.search.case_sensitive"), caseSensitive, setCaseSensitive],
+          ] as const).map(([text, label, pressed, setPressed]) => (
+            <button
+              key={text}
+              type="button"
+              className="hover-bg terminal-search-toggle"
+              aria-pressed={pressed}
+              title={label}
+              aria-label={label}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setPressed(!pressed); inputRef.current?.focus(); }}
+            >
+              {text}
+            </button>
+          ))}
       </PaletteHeader>
         <div
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          style={{
-            padding: showPaletteEmpty ? 0 : "6px 16px",
-            fontSize: "var(--fs-meta)",
-            color: state.error ? "var(--c-error)" : "var(--c-text-5)",
-            borderBottom: flat.length > 0 ? "1px solid var(--c-border-1)" : undefined,
-          }}
+          className="terminal-search-status"
+          data-empty={showPaletteEmpty}
+          data-error={Boolean(state.error)}
+          data-results={flat.length > 0}
         >
           {showPaletteEmpty ? <PaletteEmpty>{statusText}</PaletteEmpty> : statusText}
         </div>
@@ -276,19 +236,21 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
           className="no-scrollbar scroll-fade-y"
         >
           {state.groups.map((group) => {
-            const label = sessionLabel(group.sessionId);
-            const remote = Boolean(sessionsById.get(group.sessionId)?.remote);
+            const session = sessionsById.get(group.sessionId);
+            const remote = session?.remote;
+            const title = session ? deriveTitle(session).primary : group.sessionId;
+            const detail = remote ? `${remote.user}@${remote.host}` : session?.dir;
             return (
-              <div key={group.sessionId} role="group" aria-label={label.title}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 16px 4px", fontSize: "var(--fs-meta)", color: "var(--c-text-4)", fontWeight: 700, minWidth: 0 }}>
+              <div key={group.sessionId} role="group" aria-label={title}>
+                <div className="terminal-search-group">
                   <Icon icon={remote ? TerminalWindow : Terminal} size={12} />
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label.title}</span>
-                  {label.detail && (
-                    <span style={{ fontWeight: 400, color: "var(--c-text-5)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                      {label.detail}
+                  <span>{title}</span>
+                  {detail && (
+                    <span className="terminal-search-session-detail">
+                      {detail}
                     </span>
                   )}
-                  <span style={{ marginLeft: "auto", fontWeight: 400, color: "var(--c-text-5)", flexShrink: 0 }}>{group.matches.length}</span>
+                  <span className="terminal-search-count">{group.matches.length}</span>
                 </div>
                 {group.matches.map((item) => {
                   const index = flatIndex++;
@@ -303,31 +265,20 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
                       data-result-index={index}
                       onClick={() => choose(item)}
                       onMouseEnter={() => setSelectedIndex(index)}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 1,
-                        padding: "5px 14px",
-                        margin: "0 6px",
-                        cursor: "pointer",
-                        borderRadius: "var(--r-btn)",
-                        background: selected ? "var(--c-accent-bg-light)" : "transparent",
-                        transition: "background var(--dur-fast) var(--ease-out)",
-                        minWidth: 0,
-                      }}
+                      className="terminal-search-option"
                     >
-                      <div style={{ display: "flex", gap: 10, alignItems: "baseline", minWidth: 0 }}>
-                        <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", flexShrink: 0, minWidth: 44, textAlign: "right" }}>
+                      <div className="terminal-search-row">
+                        <span className="terminal-search-line">
                           {t("terminal_search.line", { line: item.row + 1 })}
                         </span>
-                        <span style={{ fontSize: "var(--fs-secondary)", fontFamily: "var(--font-mono)", color: "var(--c-text-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre", minWidth: 0 }}>
+                        <span className="terminal-search-snippet">
                           {snippet.before}
-                          <mark style={{ background: "var(--c-accent-bg-light)", color: "var(--c-accent-text)", borderRadius: 2, fontWeight: 600 }}>{snippet.match}</mark>
+                          <mark>{snippet.match}</mark>
                           {snippet.after}
                         </span>
                       </div>
                       {item.command && (
-                        <div style={{ paddingLeft: 54, fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div className="terminal-search-command">
                           {t("terminal_search.block", { command: item.command })}
                         </div>
                       )}

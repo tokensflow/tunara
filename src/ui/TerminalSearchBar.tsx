@@ -1,4 +1,5 @@
-import type { CSSProperties, RefObject } from "react";
+import type { RefObject } from "react";
+import "./terminal-search-bar.css";
 import { CloseIcon, SearchIcon } from "./shared";
 import { CaretDown, CaretUp, Icon } from "@/ui/icons";
 import { useT } from "@/modules/i18n";
@@ -17,28 +18,6 @@ interface TerminalSearchBarProps {
   onToggleRegex: () => void;
   onToggleCaseSensitive: () => void;
 }
-
-const SEARCH_BUTTON_STYLE: CSSProperties = {
-  width: 24,
-  height: 24,
-  margin: -1,
-  borderRadius: "var(--r-btn)",
-  border: "none",
-  background: "transparent",
-  cursor: "pointer",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  flexShrink: 0,
-};
-
-const TOGGLE_STYLE: CSSProperties = {
-  ...SEARCH_BUTTON_STYLE,
-  fontSize: "var(--fs-meta)",
-  fontWeight: 700,
-  fontFamily: "var(--font-mono)",
-  lineHeight: 1,
-};
 
 export function TerminalSearchBar({
   inputRef,
@@ -61,26 +40,7 @@ export function TerminalSearchBar({
   const closeShortcut = formatShortcut("Escape");
 
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 38,
-        right: 12,
-        left: 12,
-        maxWidth: "max-content",
-        zIndex: "var(--z-sticky)",
-        background: "var(--c-bg-white)",
-        border: "1px solid var(--c-control-border)",
-        borderRadius: "var(--r-input)",
-        padding: "5px 6px 5px 10px",
-        display: "flex",
-        alignItems: "center",
-        gap: 3,
-        flexWrap: "wrap",
-        boxShadow: "var(--shadow-menu)",
-        animation: "fadeIn var(--dur-fast) var(--ease-out)",
-      }}
-    >
+    <div className="terminal-search-bar">
       <SearchIcon size={13} color={hasResults ? "var(--c-accent)" : noMatch ? "var(--c-error)" : "var(--c-text-5)"} />
       <input
         className="ui-native-control"
@@ -100,20 +60,9 @@ export function TerminalSearchBar({
         }}
         aria-label={t("term.search.placeholder")}
         placeholder={t("term.search.placeholder")}
-        style={{
-          border: "none",
-          background: "transparent",
-          fontSize: "var(--fs-body)",
-          lineHeight: "20px",
-          color: "var(--c-text-primary)",
-          fontFamily: "var(--font-ui)",
-          width: 180,
-          minWidth: 72,
-          flex: "1 1 120px",
-        }}
       />
 
-      <div style={{ width: 1, height: 16, background: "var(--c-border-2)", flexShrink: 0, margin: "0 2px" }} />
+      <div className="terminal-search-divider" />
 
       <button
         type="button"
@@ -122,13 +71,6 @@ export function TerminalSearchBar({
         aria-label={t("term.search.regex")}
         aria-pressed={useRegex}
         className="hover-bg"
-        style={{
-          ...TOGGLE_STYLE,
-          color: useRegex ? "var(--c-accent-text)" : "var(--c-text-5)",
-          background: useRegex ? "var(--c-accent-bg-light)" : undefined,
-          border: useRegex ? "1px solid var(--c-accent-border)" : "1px solid transparent",
-          borderRadius: "var(--r-badge-sm)",
-        }}
       >
         .*
       </button>
@@ -139,13 +81,6 @@ export function TerminalSearchBar({
         aria-label={t("term.search.case_sensitive")}
         aria-pressed={caseSensitive}
         className="hover-bg"
-        style={{
-          ...TOGGLE_STYLE,
-          color: caseSensitive ? "var(--c-accent-text)" : "var(--c-text-5)",
-          background: caseSensitive ? "var(--c-accent-bg-light)" : undefined,
-          border: caseSensitive ? "1px solid var(--c-accent-border)" : "1px solid transparent",
-          borderRadius: "var(--r-badge-sm)",
-        }}
       >
         Aa
       </button>
@@ -154,31 +89,21 @@ export function TerminalSearchBar({
         aria-live="polite"
         aria-atomic="true"
         aria-hidden={!count}
-        style={{
-          fontSize: "var(--fs-meta)",
-          color: noMatch ? "var(--c-error)" : "var(--c-text-4)",
-          fontFamily: "var(--font-mono)",
-          fontWeight: 600,
-          whiteSpace: "nowrap",
-          flexShrink: 0,
-          minWidth: 36,
-          textAlign: "center",
-          lineHeight: "20px",
-          visibility: count ? "visible" : "hidden",
-        }}
+        className="terminal-search-position"
+        data-no-match={Boolean(noMatch)}
       >
-        {!count ? "0" : count.total === 0 ? "0" : `${count.current}/${count.total}`}
+        {!count || count.total === 0 ? "0" : `${count.current}/${count.total}`}
       </span>
 
-      <div style={{ width: 1, height: 16, background: "var(--c-border-2)", flexShrink: 0, margin: "0 2px" }} />
+      <div className="terminal-search-divider" />
 
-      <button type="button" onClick={onPrev} title={`${t("term.search.prev")} ${prevShortcut}`} aria-label={`${t("term.search.prev")} ${prevShortcut}`} className="hover-bg" style={SEARCH_BUTTON_STYLE} disabled={!hasResults}>
+      <button type="button" onClick={onPrev} title={`${t("term.search.prev")} ${prevShortcut}`} aria-label={`${t("term.search.prev")} ${prevShortcut}`} className="hover-bg" disabled={!hasResults}>
         <Icon icon={CaretUp} size={12} weight="bold" />
       </button>
-      <button type="button" onClick={onNext} title={`${t("term.search.next")} ${nextShortcut}`} aria-label={`${t("term.search.next")} ${nextShortcut}`} className="hover-bg" style={SEARCH_BUTTON_STYLE} disabled={!hasResults}>
+      <button type="button" onClick={onNext} title={`${t("term.search.next")} ${nextShortcut}`} aria-label={`${t("term.search.next")} ${nextShortcut}`} className="hover-bg" disabled={!hasResults}>
         <Icon icon={CaretDown} size={12} weight="bold" />
       </button>
-      <button type="button" onClick={onClose} title={`${t("common.close")} ${closeShortcut}`} aria-label={`${t("common.close")} ${closeShortcut}`} className="hover-bg" style={SEARCH_BUTTON_STYLE}>
+      <button type="button" onClick={onClose} title={`${t("common.close")} ${closeShortcut}`} aria-label={`${t("common.close")} ${closeShortcut}`} className="hover-bg">
         <CloseIcon size={12} strokeWidth={2.2} />
       </button>
     </div>
