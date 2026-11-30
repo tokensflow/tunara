@@ -116,22 +116,18 @@ Do **not** lazy xterm. It is already its own chunk and is required for the first
 
 ## Benchmark hooks
 
-Mounted from `useAppServices()` (called by `App.tsx`) only when `import.meta.env.VITE_TUNARA_BENCHMARK` is set. A normal production build replaces that env with `undefined`, so the single `import("./benchmarks")` is DCE’d and none of the six hooks land in `App-*.js`.
+Mounted from `useAppServices()` (called by `App.tsx`) only when `import.meta.env.VITE_TUNARA_BENCHMARK` is set. A normal production build replaces that env with `undefined`, so the single `import("./benchmarks")` is DCE’d and neither hook lands in `App-*.js`.
 
 | Hook | Activate when |
 | --- | --- |
 | `useTerminalBenchmark` | `VITE_TUNARA_BENCHMARK=m0` or `m1-output` |
-| `useM2SafeWriteBenchmark` | `m2-safe-write` |
-| `useM2LocalSafeWriteBenchmark` | `m2-local-safe-write` |
-| `useM2NativeCloseBenchmark` | `m2-native-close` |
-| `usePhase3RestartBenchmark` | `phase3-restart` |
-| `usePhase3TunnelBenchmark` | `phase3-tunnel` |
+| `useRendererBenchmark` | `renderer` |
 
 `src/modules/terminal/lib/terminal-benchmark.ts` still reads `import.meta.env.VITE_TUNARA_BENCHMARK` at module scope because `TerminalView` / `pty-bridge` / `useTerminalWebgl` import the mode flags. Unset → `TERMINAL_BENCHMARK_VARIANT === null` → `TERMINAL_BENCHMARK_MODE === false`. There is **no** `import.meta.env.DEV` gate. Runners are `scripts/benchmark-*.sh`, which set the env and run a **production** `tauri build`.
 
 Production `pnpm build` (no env): after the gate, `rg -l "Benchmark" dist/assets` returns nothing. Distinctive strings (`benchmark:m0`, `m0-mounted-terminals`, …) are absent from `dist/`. `plugin-log` is only imported by the hooks and is out of the shipped JS.
 
-A follow-up can split `TERMINAL_BENCHMARK_MODE` into a tiny module so `terminal-benchmark.ts` probe/register code is also out of the default graph. Rust benchmark modules are gated behind a cargo feature in a separate thread.
+A follow-up can split `TERMINAL_BENCHMARK_MODE` into a tiny module so `terminal-benchmark.ts` probe/register code is also out of the default graph.
 
 ## CI
 

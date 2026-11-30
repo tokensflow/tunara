@@ -823,7 +823,6 @@ pub async fn ssh_remote_git_snapshot_v1(
             let (cwd, cancelled, generation_cancelled) = (&request.cwd, &cancelled, &generation_cancelled);
             async move {
                 let command = remote_status_command(cwd, include_untracked)?;
-                crate::modules::perf_counters::git_process();
                 let raw = ssh.exec_cancellable(&command, MAX_SNAPSHOT_BYTES + 1, cancelled.clone()).await?;
                 if cancelled.load(Ordering::Acquire) || generation_cancelled.load(Ordering::Acquire) { return Err("cancelled".into()); }
                 Ok(raw)
@@ -831,7 +830,6 @@ pub async fn ssh_remote_git_snapshot_v1(
         }).await?;
         if status.files.iter().any(|file| file.stage == "untracked") {
             let command = remote_untracked_counts_command(&request.cwd)?;
-            crate::modules::perf_counters::git_process();
             if let Ok(raw) = ssh.exec_cancellable(&command, MAX_NUMSTAT_BYTES + 1, cancelled.clone()).await {
                 apply_untracked_counts(&mut status, &raw);
             }
@@ -840,7 +838,6 @@ pub async fn ssh_remote_git_snapshot_v1(
             cached_workspace
         } else {
             let workspace_command = format!("cd {cwd} && common=$(git rev-parse --git-common-dir) && common_abs=$(cd \"$common\" && pwd -P) && current=$(git rev-parse --show-toplevel 2>/dev/null || true) && bare=$(git rev-parse --is-bare-repository) && printf 'tunara-common %s\\0tunara-current %s\\0tunara-bare %s\\0' \"$common_abs\" \"$current\" \"$bare\" && git worktree list --porcelain -z");
-            crate::modules::perf_counters::git_process();
             ssh.exec_cancellable(&workspace_command, MAX_STATUS_BYTES + 1, cancelled.clone()).await.ok().and_then(|raw| parse_remote_workspace(&raw, &request.repository_key).ok())
         };
         if cancelled.load(Ordering::Acquire) || generation_cancelled.load(Ordering::Acquire) || !generation_is_latest(&key, request.generation) || state.get_for_ssh_binding(&request.binding).is_none() { return Err("cancelled".into()); }

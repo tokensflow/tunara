@@ -967,7 +967,6 @@ impl SshSession {
                     timeout.as_secs()
                 ));
             };
-            crate::modules::perf_counters::sftp_readdir();
             let page = match tokio::time::timeout(remaining, raw.readdir(handle.clone())).await {
                 Ok(Ok(page)) => page,
                 Ok(Err(SftpError::Status(status))) if status.status_code == StatusCode::Eof => {
@@ -1302,27 +1301,6 @@ impl SshSession {
             Duration::from_secs(15),
             false,
             Some(cancelled.as_ref()),
-            None,
-        )
-        .await
-    }
-
-    /// Execute a probe where a non-zero status is part of the caller's state
-    /// machine rather than a transport failure (for example, Git with no
-    /// upstream). All other SSH commands should use `exec`.
-    #[cfg(all(test, feature = "benchmark"))]
-    pub async fn exec_allow_nonzero(
-        &self,
-        command: &str,
-        max_bytes: usize,
-    ) -> Result<String, String> {
-        exec_on(
-            self.handle.clone(),
-            command,
-            max_bytes,
-            Duration::from_secs(15),
-            true,
-            None,
             None,
         )
         .await

@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 use tauri::{AppHandle, Manager, State};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -146,14 +145,10 @@ struct Rule {
 }
 
 async fn stop_rule(cancel: watch::Sender<bool>, mut completed: watch::Receiver<bool>) {
-    let started = Instant::now();
     let _ = cancel.send(true);
     if !*completed.borrow() {
         let _ = completed.changed().await;
     }
-    crate::modules::perf_counters::cancel_latency(
-        started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64,
-    );
 }
 
 #[derive(Clone, Copy)]
@@ -173,11 +168,10 @@ fn cancel_bound_rule(
     binding: &SessionBindingV1,
     rule_id: &str,
     kind: RuleKind,
-) -> Result<(watch::Receiver<bool>, Instant), String> {
+) -> Result<watch::Receiver<bool>, String> {
     with_bound_rule(pty, state, binding, rule_id, kind, |rule| {
-        let started = Instant::now();
         let _ = rule.cancel.send(true);
-        (rule.completed.clone(), started)
+        rule.completed.clone()
     })
 }
 
@@ -226,13 +220,10 @@ fn with_bound_rule<T>(
     Ok(completed)
 }
 
-async fn wait_for_rule_stop(mut completed: watch::Receiver<bool>, started: Instant) {
+async fn wait_for_rule_stop(mut completed: watch::Receiver<bool>) {
     if !*completed.borrow() {
         let _ = completed.changed().await;
     }
-    crate::modules::perf_counters::cancel_latency(
-        started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64,
-    );
 }
 
 /// Wait for the exact binding to retire. A dropped sender is terminal too: the
@@ -558,9 +549,8 @@ pub async fn ssh_local_forward_stop(
     rule_id: String,
 ) -> Result<(), String> {
     (async {
-        let (completed, started) =
-            cancel_bound_rule(&pty, &state, &binding, &rule_id, RuleKind::Local)?;
-        wait_for_rule_stop(completed, started).await;
+        let completed = cancel_bound_rule(&pty, &state, &binding, &rule_id, RuleKind::Local)?;
+        wait_for_rule_stop(completed).await;
         Ok(())
     })
     .await
@@ -865,9 +855,8 @@ pub async fn ssh_dynamic_forward_stop(
     rule_id: String,
 ) -> Result<(), String> {
     (async {
-        let (completed, started) =
-            cancel_bound_rule(&pty, &state, &binding, &rule_id, RuleKind::Dynamic)?;
-        wait_for_rule_stop(completed, started).await;
+        let completed = cancel_bound_rule(&pty, &state, &binding, &rule_id, RuleKind::Dynamic)?;
+        wait_for_rule_stop(completed).await;
         Ok(())
     })
     .await

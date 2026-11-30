@@ -50,7 +50,6 @@ pub(crate) async fn exec_on(
         return Err("remote command cancelled".into());
     }
     let mut channel = await_pending_exec_open(handle, cancelled).await?;
-    crate::modules::perf_counters::ssh_exec_channel();
     if cancelled.is_some_and(|token| token.load(Ordering::Acquire)) {
         channel.finish().await;
         return Err("remote command cancelled".into());

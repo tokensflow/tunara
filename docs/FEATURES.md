@@ -54,7 +54,7 @@ Overlays: Settings · Command Palette · SSH 连接 · Host key
 | 搜索 | ⌘F，匹配计数，正则 / 大小写 | [`useTerminalSearch.ts`](../src/ui/useTerminalSearch.ts) · [`TerminalSearchBar.tsx`](../src/ui/TerminalSearchBar.tsx) |
 | 全局终端搜索 | ⌘⇧F，搜索所有已打开终端的内存 scrollback；当前终端优先、从最新行往前；正则 / 大小写；最多 500 条，按终端分组，选中后跳到对应终端和行。查询只在本次运行内记住 | [`GlobalTerminalSearch.tsx`](../src/ui/overlays/GlobalTerminalSearch.tsx) · [`cross-session-search.ts`](../src/modules/terminal/lib/cross-session-search.ts) |
 | 命令块 | 跟随 scrollback marker；⌘⇧↑ / ⌘⇧↓ 块导航；右键菜单展示退出码/耗时，可复制命令/输出、导出输出、回填命令到输入行（不自动执行）。没有 text / regex / invert / context-lines 输出过滤器。 | [`terminal-blocks.ts`](../src/modules/terminal/lib/terminal-blocks.ts) · [`useTerminalBlockMenu.ts`](../src/ui/useTerminalBlockMenu.ts) |
-| 命令完成提醒 | 非观察中终端的完成 toast 附带耗时；≥15s 的长命令在窗口后台完成时请求一次 Dock 弹跳 | [`session-lifecycle.ts`](../src/modules/terminal/lib/session-lifecycle.ts) · [`background-attention.ts`](../src/ui/lib/background-attention.ts) |
+| 命令完成提醒 | 非观察中终端的完成 toast 附带耗时；≥15s 的长命令在窗口后台完成时请求一次 Dock 弹跳 | [`session-lifecycle.ts`](../src/modules/terminal/lib/session-lifecycle.ts) · [`background-attention-state.ts`](../src/ui/lib/background-attention-state.ts) |
 | 拖放路径 | 本地终端把 Finder/文件管理器拖入的路径转义后写入输入行（不自动回车）；SSH 终端仍走 SFTP 上传 | [`shell-quote.ts`](../src/modules/terminal/lib/shell-quote.ts) · [`TerminalViewChrome.tsx`](../src/ui/TerminalViewChrome.tsx) |
 | 导出滚屏/块 | 显式另存为，最多 2000 行 / 256 KiB | [`terminal-export.ts`](../src/modules/terminal/lib/terminal-export.ts) · [`fs_export_text_file`](../src-tauri/src/modules/fs/file.rs) |
 | 安全粘贴 | 多行确认、bracketed paste、目标失效拒绝 | [`terminal-paste-protection.ts`](../src/modules/terminal/lib/terminal-paste-protection.ts) |
@@ -82,7 +82,7 @@ Overlays: Settings · Command Palette · SSH 连接 · Host key
 | 跳到需要你的终端 | ⌘↩，只聚焦，不自动跑命令。[`session-attention.ts`](../src/modules/session/session-attention.ts) · [`useKeybindings.ts`](../src/app/useKeybindings.ts) |
 | 选择目录新建 | [`new-terminal-directory.ts`](../src/modules/session/new-terminal-directory.ts) |
 | 空状态（选目录主 CTA、最近目录；无历史时扫描附近 git 仓库一键开终端；关光终端不再偷偷建 `~`） | [`WorkspaceEmptyState.tsx`](../src/ui/WorkspaceEmptyState.tsx) · [`recent_repos.rs`](../src-tauri/src/modules/fs/recent_repos.rs) |
-| Agent 等待确认（窗口不在前台） | Dock 弹跳一次 + 角标；同一等待不重复。不发系统通知。[`background-attention.ts`](../src/ui/lib/background-attention.ts) · [`useDockBadge.ts`](../src/app/useDockBadge.ts) |
+| Agent 等待确认（窗口不在前台） | Dock 弹跳一次 + 角标；同一等待不重复。不发系统通知。[`background-attention-state.ts`](../src/ui/lib/background-attention-state.ts) · [`useDockBadge.ts`](../src/app/useDockBadge.ts) |
 | 目录组 | 折叠 / 展开 / 批量关闭；拖拽排序 |
 | 关闭确认 | running 终端需要二次确认，避免误关跑到一半的任务 |
 | 置顶 | 星标；命令面板的终端结果里排得更靠前 |

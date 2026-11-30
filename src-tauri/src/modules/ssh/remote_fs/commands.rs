@@ -98,7 +98,6 @@ pub(crate) async fn lstat_identity_bounded(
     timeout: Duration,
 ) -> Result<PathIdentityV1, String> {
     validate_remote_path(path)?;
-    let _in_flight = crate::modules::perf_counters::sftp_lstat_begin();
     match tokio::time::timeout(timeout.min(CONTROL_TIMEOUT), sftp.symlink_metadata(path)).await {
         Ok(Ok(attributes)) => Ok(identity(attributes)),
         Ok(Err(error)) => Err(format!("lstat {path} failed: {error}")),

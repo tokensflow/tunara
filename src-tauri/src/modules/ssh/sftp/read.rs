@@ -31,7 +31,6 @@ pub async fn ssh_fs_read_file(
     (async {
         let sftp = sftp_for(&state, id).await?;
 
-        crate::modules::perf_counters::sftp_lstat();
         let link_meta = await_stage(
             "lstat remote file",
             SFTP_CONTROL_TIMEOUT,
@@ -67,7 +66,6 @@ pub async fn ssh_fs_read_file(
                 .read_to_end(&mut bytes),
         )
         .await?;
-        crate::modules::perf_counters::sftp_read_bytes(bytes.len());
 
         let truncated =
             size > MAX_TEXT_PREVIEW_BYTES || bytes.len() as u64 > MAX_TEXT_PREVIEW_BYTES;
@@ -159,7 +157,6 @@ pub async fn ssh_fs_read_if_changed_v1(
     known: Option<FileObservationV1>,
     view: ReadIfChangedViewV1,
 ) -> Result<ReadIfChangedResultV1, FileViewErrorV1> {
-    crate::modules::perf_counters::binding_timer_poll();
     // Keep registration alive until nested reads and final identity checks finish.
     let _registration = RequestRegistration::register(request_id.clone())?;
     validate_remote_edit_path(&path).map_err(|_| FileViewErrorV1::invalid_request())?;
@@ -172,7 +169,6 @@ pub async fn ssh_fs_read_if_changed_v1(
     let sftp = super::super::sftp_common::session_for_binding(state.inner(), &binding)
         .await
         .map_err(|_| FileViewErrorV1::stale_binding())?;
-    crate::modules::perf_counters::sftp_lstat();
     let before_attrs = await_stage(
         "lstat refresh file",
         SFTP_CONTROL_TIMEOUT,
@@ -223,7 +219,6 @@ pub async fn ssh_fs_read_if_changed_v1(
     super::super::sftp_common::session_for_binding(state.inner(), &binding)
         .await
         .map_err(|_| FileViewErrorV1::stale_binding())?;
-    crate::modules::perf_counters::sftp_lstat();
     let after_attrs = await_stage(
         "restat refresh file",
         SFTP_CONTROL_TIMEOUT,
