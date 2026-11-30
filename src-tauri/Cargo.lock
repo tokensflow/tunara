@@ -6490,6 +6490,7 @@ dependencies = [
  "libc",
  "log",
  "loom",
+ "memchr",
  "notify",
  "notify-debouncer-mini",
  "objc2",
