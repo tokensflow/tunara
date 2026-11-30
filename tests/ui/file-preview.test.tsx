@@ -1,5 +1,6 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import fc from "fast-check";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { FilePreview } from "@/ui/FilePreview";
 import { useSessionsStore } from "@/state/sessions";
@@ -356,6 +357,37 @@ describe("FilePreview editor behavior", () => {
     }
     expect(screen.getByText("![Code example](https://example.test/chart.png)").tagName).toBe("CODE");
     expect(screen.getByRole("link", { name: "Regular link" }).getAttribute("href")).toBe("https://example.test/guide");
+  });
+
+  test("Markdown preview never turns disallowed URL schemes into links or images", async () => {
+    const suffix = fc.string({ unit: fc.constantFrom("a", "Z", "/", "%", "_", "1"), maxLength: 16 });
+    await fc.assert(fc.asyncProperty(suffix, fc.boolean(), async (path, upper) => {
+      const blocked = ["javascript:", "data:", "file:", "vbscript:", "blob:", "//"];
+      const content = [
+        "[Allowed link](http://example.test/guide)",
+        "![Allowed image](https://example.test/chart.png)",
+        ...blocked.flatMap((scheme, i) => {
+          const dest = (upper ? scheme.toUpperCase() : scheme) + "example.test/" + path;
+          return ["[Blocked link " + i + "](" + dest + ")", "![Blocked image " + i + "](" + dest + ")"];
+        }),
+      ].join("\n\n");
+      mockIPC((command) => {
+        if (command === "fs_read_file") return { ...original, content };
+        throw new Error("unexpected command: " + command);
+      });
+      const view = render(<FilePreview filePath="/tmp/urls.md" fileName="urls.md" fill onClose={() => {}} />);
+      try {
+        fireEvent.click(await view.findByRole("tab", { name: "Preview" }));
+        expect(view.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["http://example.test/guide"]);
+        expect(view.getAllByRole("img").map((image) => image.getAttribute("src"))).toEqual(["https://example.test/chart.png"]);
+        for (let i = 0; i < blocked.length; i++) {
+          expect(view.getByText("Blocked link " + i).tagName).toBe("SPAN");
+          expect(view.getByText("Blocked image " + i).tagName).toBe("SPAN");
+        }
+      } finally {
+        view.unmount();
+      }
+    }), { seed: 0xa277, numRuns: 25 });
   });
 
   test("renders quoted paragraphs without dropping a literal backtick", async () => {

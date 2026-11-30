@@ -87,7 +87,11 @@ export function markdownHeadingSlug(text: string): string {
 export function splitGfmTableRow(line: string): string[] {
   let source = line.trim();
   if (source.startsWith("|")) source = source.slice(1);
-  if (source.endsWith("|") && !source.endsWith("\\|")) source = source.slice(0, -1);
+  if (source.endsWith("|")) {
+    let lastNonEscape = source.length - 2;
+    while (source[lastNonEscape] === "\\") lastNonEscape--;
+    if ((source.length - 2 - lastNonEscape) % 2 === 0) source = source.slice(0, -1);
+  }
   const cells: string[] = [];
   let cell = "";
   let escaped = false;
@@ -114,14 +118,14 @@ export function splitGfmTableRow(line: string): string[] {
 }
 
 function tableAlignments(line: string): MarkdownAlignment[] | null {
-  const cells = splitGfmTableRow(line);
-  if (cells.length === 0 || cells.some((cell) => !/^:?-{3,}:?$/.test(cell))) return null;
-  return cells.map((cell) => {
-    if (cell.startsWith(":") && cell.endsWith(":")) return "center";
-    if (cell.endsWith(":")) return "right";
-    if (cell.startsWith(":")) return "left";
-    return null;
-  });
+  const alignments: MarkdownAlignment[] = [];
+  for (const cell of splitGfmTableRow(line)) {
+    const match = /^(:?)-{3,}(:?)$/.exec(cell);
+    if (!match) return null;
+    const [, left, right] = match;
+    alignments.push(left ? (right ? "center" : "left") : (right ? "right" : null));
+  }
+  return alignments;
 }
 
 const QUOTE_MARKER = /^>[ \t]?/;

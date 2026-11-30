@@ -186,6 +186,18 @@ test("GFM tables parse alignment, escaped pipes, inline code pipes, and pad shor
   });
 });
 
+test("GFM table closing pipes after an escaped backslash do not add a column", () => {
+  const source = [String.raw`| a\\|`, "| --- |", "| b |"].join("\n");
+  const { blocks } = parseMarkdownDocument(source);
+  assert.deepEqual(blocks[0], {
+    type: "table",
+    header: ["a\\"],
+    rows: [["b"]],
+    alignments: [null],
+    key: "table-a\\",
+  });
+});
+
 test("backtick and tilde fences retain the language label and exact body", () => {
   const parsed = parseMarkdownDocument("```ts\nconst x = 1;\n```\n\n~~~~bash\necho ok\n~~~~");
   assert.deepEqual(parsed.blocks.map((block) => block.type === "code" ? [block.language, block.text] : null), [
