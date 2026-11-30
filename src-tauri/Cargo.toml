@@ -97,6 +97,7 @@ window-vibrancy = "0.6"
 
 [dev-dependencies]
 loom = { version = "0.7", features = ["futures"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [profile.dev]
 incremental = true
@@ -107,6 +108,3 @@ lto = "fat"
 opt-level = "s"
 panic = "abort"
 strip = true
-
-[dev-dependencies]
-proptest = { version = "1", default-features = false, features = ["std"] }
