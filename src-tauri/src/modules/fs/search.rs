@@ -59,10 +59,14 @@ fn fs_search_blocking(
             unreadable: 0,
         });
     }
-    if let Some(index) = index::get(&root_path, include_hidden, &cancelled)? {
+    if let Some(index) = index::get(&root_path, include_hidden, &cancelled) {
         return index.search(&root_path, &q, cap, &cancelled);
     }
-    search_uncached(&root_path, &q, cap, include_hidden, &cancelled)
+    let response = search_uncached(&root_path, &q, cap, include_hidden, &cancelled)?;
+    if !cancelled.load(Ordering::Acquire) {
+        index::warm(&root_path, include_hidden);
+    }
+    Ok(response)
 }
 
 fn walker(root: &Path, include_hidden: bool) -> WalkBuilder {
@@ -85,7 +89,7 @@ fn search_uncached(
     include_hidden: bool,
     cancelled: &AtomicBool,
 ) -> Result<SearchResponse, String> {
-    // On trees too large to index, keep the streaming walk's bounded candidate pool.
+    // On cold or oversized trees, keep the streaming walk's bounded candidate pool.
     let scan_cap = (cap * 5).min(1000);
     let mut out: Vec<SearchHit> = Vec::with_capacity(cap.min(64));
     let mut unreadable = 0;
@@ -110,7 +114,7 @@ fn search_uncached(
             continue;
         }
         let rel = match path.strip_prefix(root_path) {
-            Ok(r) => r.to_string_lossy().into_owned(),
+            Ok(r) => r.to_string_lossy(),
             Err(_) => continue,
         };
         if !index::lowercase(&rel).contains(q) {
@@ -123,7 +127,7 @@ fn search_uncached(
         let is_dir = dent.file_type().map(|t| t.is_dir()).unwrap_or(false);
         out.push(SearchHit {
             path: path.to_string_lossy().into_owned(),
-            rel,
+            rel: rel.into_owned(),
             name,
             is_dir,
         });
@@ -174,11 +178,12 @@ mod proptests;
 
 #[cfg(test)]
 mod tests {
-    use super::fs_search_blocking;
+    use super::{fs_search_blocking, index};
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     struct SearchRoot(PathBuf);
 
@@ -206,6 +211,29 @@ mod tests {
             .map(|hit| hit.name)
             .collect()
         }
+
+        fn wait_for_index(&self, hidden: bool) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            // At least one snapshot must have been created by the cold query.
+            while !index::has_snapshot(&self.0, hidden) {
+                assert!(
+                    Instant::now() < deadline,
+                    "cold search did not warm the index"
+                );
+                std::thread::sleep(Duration::from_millis(10));
+                if !index::has_snapshot(&self.0, hidden) {
+                    // Other test roots can fill the bounded build queue.
+                    self.search("index-handoff", 1, hidden);
+                }
+            }
+            // A snapshot built in the filesystem's timestamp rounding window
+            // may require refreshing before it can be used by another query.
+            while index::get(&self.0, hidden, &AtomicBool::new(false)).is_none() {
+                assert!(Instant::now() < deadline, "index did not become usable");
+                index::warm(&self.0, hidden);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
     }
 
     impl Drop for SearchRoot {
@@ -215,18 +243,31 @@ mod tests {
     }
 
     #[test]
+    fn cold_search_returns_hits_and_hands_off_to_a_background_index() {
+        let root = SearchRoot::new("handoff");
+        fs::write(root.0.join("Needle"), "").unwrap();
+        assert!(index::get(&root.0, false, &AtomicBool::new(false)).is_none());
+        assert_eq!(root.search("needle", 10, false), ["Needle"]);
+        root.wait_for_index(false);
+        assert_eq!(root.search("NEEDLE", 10, false), ["Needle"]);
+    }
+
+    #[test]
     fn cached_search_reflects_create_rename_and_delete_in_nested_directories() {
         let root = SearchRoot::new("mutations");
         let nested = root.0.join("src/nested");
         fs::create_dir_all(&nested).unwrap();
         assert!(root.search("needle", 10, false).is_empty());
+        root.wait_for_index(false);
 
         let original = nested.join("needle-original");
         let renamed = root.0.join("src/needle-renamed");
         fs::write(&original, "").unwrap();
         assert_eq!(root.search("needle", 10, false), ["needle-original"]);
+        root.wait_for_index(false);
         fs::rename(&original, &renamed).unwrap();
         assert_eq!(root.search("needle", 10, false), ["needle-renamed"]);
+        root.wait_for_index(false);
         fs::remove_file(&renamed).unwrap();
         assert!(root.search("needle", 10, false).is_empty());
     }
@@ -239,7 +280,9 @@ mod tests {
         let ignore = root.0.join(".ignore");
         fs::write(&ignore, "other\n").unwrap();
         assert_eq!(root.search("needle", 10, false), ["Needle"]);
+        root.wait_for_index(false);
         assert_eq!(root.search("needle", 10, true), ["Needle", ".needle"]);
+        root.wait_for_index(true);
         fs::write(&ignore, "Needle\n").unwrap();
         assert!(root.search("needle", 10, false).is_empty());
         assert_eq!(root.search("needle", 10, true), [".needle"]);
@@ -257,6 +300,7 @@ mod tests {
         }
         fs::write(genuine.join("needle"), "").unwrap();
         assert_eq!(root.search("needle", 1, false), ["a-needle"]);
+        root.wait_for_index(false);
         assert_eq!(root.search("needle", 2, false), ["a-needle", "needle"]);
     }
 

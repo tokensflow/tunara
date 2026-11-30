@@ -14,6 +14,7 @@ use parking_lot::Mutex;
 use super::{walker, SearchHit, SearchResponse};
 
 const MAX_INDEXES: usize = 3;
+const MAX_PENDING_BUILDS: usize = 3;
 const MAX_ENTRIES: usize = 100_000;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
@@ -24,9 +25,19 @@ enum Cached {
     SkipBuildUntil(Instant),
 }
 static CACHE: Mutex<VecDeque<(CacheKey, Cached)>> = Mutex::new(VecDeque::new());
-static BUILD: Mutex<()> = Mutex::new(());
+static BUILDS: Mutex<Builds> = Mutex::new(Builds {
+    running: false,
+    active: None,
+    pending: VecDeque::new(),
+});
 static THREADS: LazyLock<usize> =
     LazyLock::new(|| std::thread::available_parallelism().map_or(1, |n| n.get().min(8)));
+
+struct Builds {
+    running: bool,
+    active: Option<(CacheKey, Arc<AtomicBool>)>,
+    pending: VecDeque<CacheKey>,
+}
 
 pub(super) fn lowercase(text: &str) -> Cow<'_, str> {
     if text.is_ascii() {
@@ -78,58 +89,104 @@ pub(super) struct Index {
     unreadable: usize,
 }
 
-pub(super) fn get(
-    root: &Path,
-    include_hidden: bool,
-    cancelled: &AtomicBool,
-) -> Result<Option<Arc<Index>>, String> {
-    let Ok(absolute) = std::path::absolute(root) else {
-        return Ok(None);
-    };
-    let key = (absolute, root.into(), include_hidden);
+pub(super) fn get(root: &Path, include_hidden: bool, cancelled: &AtomicBool) -> Option<Arc<Index>> {
+    let key = cache_key(root, include_hidden)?;
     match cached(&key) {
-        Some(Cached::Snapshot(index)) if index.valid(cancelled) => return Ok(Some(index)),
-        Some(Cached::SkipBuildUntil(until)) if Instant::now() < until => return Ok(None),
-        _ => {}
+        Some(Cached::Snapshot(index)) if index.valid(cancelled) => Some(index),
+        _ => None,
     }
+}
 
-    // Readers of valid snapshots don't take the build lock.
-    let _build = BUILD.lock();
-    check_cancelled(cancelled)?;
+fn cache_key(root: &Path, include_hidden: bool) -> Option<CacheKey> {
+    Some((std::path::absolute(root).ok()?, root.into(), include_hidden))
+}
+
+pub(super) fn warm(root: &Path, include_hidden: bool) {
+    let Some(key) = cache_key(root, include_hidden) else {
+        return;
+    };
+    if matches!(cached(&key), Some(Cached::SkipBuildUntil(until)) if Instant::now() < until) {
+        return;
+    }
+    let mut builds = BUILDS.lock();
+    if builds
+        .active
+        .as_ref()
+        .is_some_and(|(active, _)| active == &key)
+        || builds.pending.contains(&key)
+    {
+        return;
+    }
+    if builds.pending.len() == MAX_PENDING_BUILDS {
+        builds.pending.pop_front();
+        if let Some((_, cancelled)) = &builds.active {
+            cancelled.store(true, Ordering::Release);
+        }
+    }
+    builds.pending.push_back(key);
+    if !builds.running {
+        builds.running = std::thread::Builder::new()
+            .name("filename-index".into())
+            .spawn(run_builds)
+            .is_ok();
+        if !builds.running {
+            builds.pending.clear();
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn has_snapshot(root: &Path, include_hidden: bool) -> bool {
+    cache_key(root, include_hidden)
+        .is_some_and(|key| matches!(cached(&key), Some(Cached::Snapshot(_))))
+}
+
+fn run_builds() {
+    loop {
+        let (key, cancelled) = {
+            let mut builds = BUILDS.lock();
+            let Some(key) = builds.pending.pop_back() else {
+                builds.running = false;
+                return;
+            };
+            let cancelled = Arc::new(AtomicBool::new(false));
+            builds.active = Some((key.clone(), cancelled.clone()));
+            (key, cancelled)
+        };
+        build_one(key, &cancelled);
+        BUILDS.lock().active = None;
+    }
+}
+
+fn build_one(key: CacheKey, cancelled: &Arc<AtomicBool>) {
+    let (root, _, include_hidden) = &key;
     let previous = match cached(&key) {
         Some(Cached::Snapshot(index)) => Some(index),
-        Some(Cached::SkipBuildUntil(until)) if Instant::now() < until => return Ok(None),
         _ => None,
     };
     let dirty = previous
         .as_ref()
         .and_then(|index| index.dirty(root, cancelled));
     if matches!(&dirty, Some(dirs) if dirs.is_empty()) {
-        return Ok(previous);
+        return;
     }
-    let refresh = previous.as_deref().zip(dirty);
-    let built = Index::build(root, include_hidden, refresh, cancelled)?;
-    let Some(index) = built else {
-        // Oversized roots still get a fresh streaming search on every query.
-        // Don't repeatedly try to index them while the user is typing.
-        remember(
-            key,
-            Cached::SkipBuildUntil(Instant::now() + Duration::from_secs(30)),
-        );
-        return Ok(None);
-    };
-    CACHE.lock().retain(|(other, _)| other != &key);
-    let index = Arc::new(index);
-    if index.unreadable == 0 && index.unchanged(cancelled) {
-        remember(key, Cached::Snapshot(index.clone()));
-        Ok(Some(index))
-    } else if index.unreadable > 0 {
-        // A later query must retry directories we could not read.
-        Ok(Some(index))
-    } else {
-        // The tree changed during the build: take the streaming path instead
-        // of returning a snapshot that is already known to be out of date.
-        Ok(None)
+    match Index::build(
+        root,
+        *include_hidden,
+        previous.as_deref().zip(dirty),
+        cancelled,
+    ) {
+        Ok(Some(index)) if index.unreadable == 0 && index.unchanged(cancelled) => {
+            remember(key, Cached::Snapshot(Arc::new(index)));
+        }
+        Ok(None) => {
+            // Oversized roots still get a fresh streaming search on every query.
+            remember(
+                key,
+                Cached::SkipBuildUntil(Instant::now() + Duration::from_secs(30)),
+            );
+        }
+        _ => {}
     }
 }
 
@@ -186,7 +243,7 @@ impl Index {
         root: &Path,
         include_hidden: bool,
         refresh: Option<(&Self, Vec<PathBuf>)>,
-        cancelled: &AtomicBool,
+        cancelled: &Arc<AtomicBool>,
     ) -> Result<Option<Self>, String> {
         check_cancelled(cancelled)?;
         let (global, mut directories, mut entries, dirty) = if let Some((old, dirty)) = refresh {
@@ -236,11 +293,15 @@ impl Index {
         ));
         let directories = Arc::new(Mutex::new(std::mem::take(&mut directories)));
         let for_filter = directories.clone();
+        let filter_cancelled = cancelled.clone();
         let dirty_filter = dirty.clone();
         let filter_bytes = bytes.clone();
         let walk = walker(root, include_hidden)
             .threads(*THREADS)
             .filter_entry(move |entry| {
+                if filter_cancelled.load(Ordering::Relaxed) {
+                    return false;
+                }
                 // The filter is called before the directory is read; by the
                 // time the visitor sees it, its contents were already listed.
                 let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
