@@ -85,6 +85,14 @@ function SwitcherButton({
 
 type IndicatorBox = { transform: string; width: string };
 
+/** Converts a computed CSS time (`150ms`, `.15s`, `0s`) to seconds for Motion; anything unparsable is 0. */
+export function cssDurationSeconds(value: string): number {
+  const time = value.trim();
+  const amount = Number.parseFloat(time);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return time.endsWith("ms") ? amount / 1000 : amount;
+}
+
 /** Keeps the shared tab underline under the selected tab and slides it with Motion when the tab changes. */
 function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: RefObject<HTMLElement | null>, tab: InspectorTab) {
   const placed = useRef<IndicatorBox | null>(null);
@@ -104,7 +112,7 @@ function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: R
     if (!to) return;
     placed.current = to;
     // --dur-workspace is 0ms under reduced motion, so the underline jumps instead of sliding.
-    const duration = Number.parseFloat(getComputedStyle(indicator).getPropertyValue("--dur-workspace")) / 1000;
+    const duration = cssDurationSeconds(getComputedStyle(indicator).getPropertyValue("--dur-workspace"));
     const slide = from && duration
       ? animate(indicator, { transform: [from.transform, to.transform], width: [from.width, to.width] }, { duration, ease: [0.2, 0, 0, 1] })
       : null;

@@ -70,3 +70,12 @@ test("setting data-reduce-motion zeroes the duration tokens", () => {
   expect(getComputedStyle(document.documentElement).getPropertyValue("--dur-fast").trim()).toBe("0ms");
   expect(getComputedStyle(document.documentElement).getPropertyValue("--dur-slow").trim()).toBe("0ms");
 });
+
+test("Inspector underline reads computed token times in seconds for Motion", async () => {
+  const { cssDurationSeconds } = await import("@/ui/InspectorPanel");
+  expect(cssDurationSeconds(".15s")).toBe(0.15);
+  expect(cssDurationSeconds(" 150ms")).toBe(0.15);
+  expect(cssDurationSeconds("0ms")).toBe(0);
+  expect(cssDurationSeconds("0s")).toBe(0);
+  expect(cssDurationSeconds("")).toBe(0);
+});
