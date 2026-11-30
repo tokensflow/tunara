@@ -1,34 +1,35 @@
 import type { ThemeType } from "@/ui/types";
 
 /**
- * 默认「纸面 / 暖墨」终端调色板。背景与前景直接取 tokens.css 的主纸面
- * （--c-workspace-canvas）与主墨色（--c-text-primary）的 sRGB 等效值，终端画布与
- * 界面外壳同源，WebGL 渲染时与侧栏、标题栏之间没有冷暖或明度接缝。
- * ANSI 色相在保持辨认度的前提下向暖纸/暖墨调和：常规色与白底对比度
- * ≥ 4.4:1（接近 AA），亮色组保持可区分的同时不荧光。
+ * Default Glass II terminal palettes. Background and foreground are the sRGB
+ * reading-glass canvas (--c-workspace-canvas) and primary ink
+ * (--c-text-primary) from tokens.css, so the WebGL canvas meets the sidebar
+ * and titlebar without a temperature or lightness seam. ANSI hues keep their
+ * slots and legibility: regular colors stay ≥ 4.4:1 on the light canvas and
+ * the bright group stays distinct without turning fluorescent.
  */
 export const LIGHT_THEME = {
-  background: "#fdfcfb",
-  foreground: "#241e1a",
-  cursor: "#241e1a",
-  cursorAccent: "#fdfcfb",
-  selectionBackground: "#c2683c44",
-  black: "#3a332a", red: "#b3261e", green: "#2e7d32", yellow: "#8f6200",
-  blue: "#1a5fb4", magenta: "#8e3fa8", cyan: "#006b75", white: "#efe9e0",
-  brightBlack: "#6f675b", brightRed: "#c5221f", brightGreen: "#188038", brightYellow: "#b06000",
+  background: "#f9fbfc",
+  foreground: "#1c292e",
+  cursor: "#1c292e",
+  cursorAccent: "#f9fbfc",
+  selectionBackground: "#3a756f44",
+  black: "#2f3b40", red: "#b3261e", green: "#2e7d32", yellow: "#8f6200",
+  blue: "#1a5fb4", magenta: "#8e3fa8", cyan: "#006b75", white: "#e4ecef",
+  brightBlack: "#5f7178", brightRed: "#c5221f", brightGreen: "#188038", brightYellow: "#b06000",
   brightBlue: "#1967d2", brightMagenta: "#a142f4", brightCyan: "#0f9aa6", brightWhite: "#ffffff",
 };
 
 export const DARK_THEME = {
-  background: "#181411",
-  foreground: "#e6e0dc",
-  cursor: "#e6e0dc",
-  cursorAccent: "#181411",
-  selectionBackground: "#e0907066",
-  black: "#4a4238", red: "#f47067", green: "#8edb8c", yellow: "#e3b341",
-  blue: "#6ea8fe", magenta: "#d2a8ff", cyan: "#56d4dd", white: "#e8e2d8",
-  brightBlack: "#8a8175", brightRed: "#ff938a", brightGreen: "#a9f0a4", brightYellow: "#ffcf5c",
-  brightBlue: "#96c0ff", brightMagenta: "#e2c5ff", brightCyan: "#7ee7ef", brightWhite: "#fdfbf7",
+  background: "#0e181e",
+  foreground: "#edf3f5",
+  cursor: "#edf3f5",
+  cursorAccent: "#0e181e",
+  selectionBackground: "#9dcdc766",
+  black: "#33444d", red: "#f47067", green: "#8edb8c", yellow: "#e3b341",
+  blue: "#6ea8fe", magenta: "#d2a8ff", cyan: "#56d4dd", white: "#dce6ea",
+  brightBlack: "#7d929c", brightRed: "#ff938a", brightGreen: "#a9f0a4", brightYellow: "#ffcf5c",
+  brightBlue: "#96c0ff", brightMagenta: "#e2c5ff", brightCyan: "#7ee7ef", brightWhite: "#f7fbfc",
 };
 
 /** Named terminal palettes that used to tint the shell. Cleared on every

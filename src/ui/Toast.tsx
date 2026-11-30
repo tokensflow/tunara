@@ -122,7 +122,8 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
-      className="toast-item"
+      className="toast-item xyz-in"
+      xyz="fade down"
       data-variant={toast.variant}
       data-paused={paused ? "true" : "false"}
       data-exiting={exiting ? "true" : undefined}
@@ -140,8 +141,8 @@ function ToastItem({ toast }: { toast: Toast }) {
         width: "fit-content",
         minWidth: 260,
         maxWidth: "min(340px, calc(100vw - 24px))",
-        background: "var(--c-bg-white)",
-        border: "1px solid var(--c-border-1)",
+        background: "var(--glass-decision)",
+        border: "1px solid var(--glass-hairline-strong)",
         borderRadius: "var(--r-card)",
         boxShadow: "var(--shadow-notif)",
         padding: "10px 12px 8px 12px",

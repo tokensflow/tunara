@@ -15,7 +15,7 @@ export const REMOVED_TERMINAL_THEMES: readonly string[] = Object.freeze([
   "rose-pine-dawn",
 ]);
 
-export const DEFAULT_ACCENT = "#c2683c";
+export const DEFAULT_ACCENT = "#3a756f";
 
 export interface BootAppearance {
   theme: ThemeType;
@@ -41,7 +41,7 @@ function mixColor(fg: [number, number, number], bg: [number, number, number], al
 
 function deriveAccentVars(accent: string, dark: boolean): Record<string, string> {
   const rgb = hexToRgb(accent);
-  const base: [number, number, number] = dark ? [24, 24, 27] : [255, 255, 255];
+  const base: [number, number, number] = dark ? [15, 26, 32] : [255, 255, 255];
   return {
     "--c-accent-bg-light": mixColor(rgb, base, dark ? 0.18 : 0.12),
     "--c-accent-bg-soft": mixColor(rgb, base, dark ? 0.10 : 0.06),
@@ -141,7 +141,7 @@ export function renderBootInlineScript(): string {
           style.setProperty("--c-accent", accent);
           var hex = parseInt(accent.slice(1), 16);
           var ar = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
-          var base = dark ? [24, 24, 27] : [255, 255, 255];
+          var base = dark ? [15, 26, 32] : [255, 255, 255];
           function mix(a, fg, bg) {
             var r = Math.round(fg[0]*a+bg[0]*(1-a)), g = Math.round(fg[1]*a+bg[1]*(1-a)), b = Math.round(fg[2]*a+bg[2]*(1-a));
             return "#" + ((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1);

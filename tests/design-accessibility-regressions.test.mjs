@@ -123,7 +123,7 @@ test("session and activity rows do not nest action buttons inside button roles",
   assert.doesNotMatch(row, /gbar-row-select|AccentActionButton/);
 });
 
-test("paper chrome keeps one quiet voice: hierarchy, no squashy lists, muted glyphs", () => {
+test("glass chrome keeps one quiet voice: hierarchy, no squashy lists, muted glyphs", () => {
   const tokens = read("src/styles/tokens.css");
   const styles = read("src/styles/globals.css");
   const explorer = read("src/ui/FileExplorer.tsx");
@@ -138,7 +138,8 @@ test("paper chrome keeps one quiet voice: hierarchy, no squashy lists, muted gly
   assert.doesNotMatch(tokens, /\.inspector-tab:active \{ transform:/);
   assert.doesNotMatch(tokens, /\.inspector-tab\[data-active="true"\] \{ background:/);
   assert.doesNotMatch(inspector, /background: "var\(--c-bg-2\)"/);
-  assert.match(inspector, /background: "var\(--c-workspace-tools\)"/);
+  assert.match(inspector, /className="inspector-seam"/);
+  assert.match(read("src/styles/glass.css"), /\.inspector-seam \{\n  background: var\(--glass-inspector\);/);
   assert.match(styles, /\.ui-button--ghost \{/);
   assert.match(styles, /\.ui-button--ghost:hover:not\(:disabled\)/);
   assert.match(styles, /\.ui-button--ghost:active:not\(:disabled\)/);

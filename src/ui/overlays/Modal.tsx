@@ -201,7 +201,8 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal({
         aria-describedby={describedBy}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={["overlay-sheet", className].filter(Boolean).join(" ")}
+        className={["overlay-sheet xyz-in", className].filter(Boolean).join(" ")}
+        xyz="fade"
         style={{
           position: "fixed",
           top: "50%",
@@ -213,7 +214,8 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal({
           minHeight: 0,
           overflow: "auto",
           overscrollBehavior: "contain",
-          background: "var(--c-bg-white)",
+          background: "var(--glass-decision)",
+          border: "1px solid var(--glass-hairline-strong)",
           borderRadius: "var(--r-overlay)",
           boxShadow: "var(--shadow-overlay)",
           zIndex,

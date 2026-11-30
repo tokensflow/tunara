@@ -8,6 +8,8 @@ import "./styles/tokens.css";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/globals.css";
 import "./styles/files.css";
+import "@animxyz/core/dist/animxyz.css";
+import "./styles/glass.css";
 
 import ReactDOM from "react-dom/client";
 

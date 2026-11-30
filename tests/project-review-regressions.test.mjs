@@ -1449,8 +1449,8 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(globals, /\.scroll-fade-y/);
   assert.match(globals, /background-repeat: no-repeat/);
   assert.match(globals, /\.scroll-fade-sidebar/);
-  assert.match(globals, /@keyframes ctxMenuIn/);
-  assert.match(contextMenu, /ctxMenuIn var\(--dur-fast\) var\(--ease-out\)/);
+  assert.doesNotMatch(globals, /@keyframes ctxMenuIn/);
+  assert.match(contextMenu, /className="ctx-menu xyz-in"\n\s*xyz="fade small"/);
   assert.doesNotMatch(contextMenu, /key=\{`\$\{item\.label\}-\$\{i\}`\}/);
   assert.doesNotMatch(contextMenu, /key=\{`sep-\$\{i\}`\}/);
   assert.match(markdownReader, /class UniqueValueBuilder/);

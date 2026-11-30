@@ -387,7 +387,6 @@ export default function App() {
         height: "100%",
         overflow: "hidden",
         fontFamily: "var(--font-ui)",
-        background: "var(--c-bg-white)",
       }}
     >
       <WindowResizeHandles />
@@ -405,7 +404,11 @@ export default function App() {
         onOpenSettings={openSettings}
       />
 
-      <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0, position: "relative" }}>
+      <div
+        className="tunara-workspace"
+        data-sidebar-docked={presentedSidebarVisible && !sidebarOverlay && hasSessions ? "true" : undefined}
+        style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0, position: "relative" }}
+      >
         {sidebarOverlay && presentedSidebarVisible && (
           <div
             onClick={toggleSidebarWithoutStacking}

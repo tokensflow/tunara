@@ -213,7 +213,7 @@ export function Sidebar({
     <div
       style={{
         width: "100%",
-        background: "var(--c-workspace-rail)",
+        background: "transparent",
         display: "flex",
         flexDirection: "column",
         flexShrink: 0,

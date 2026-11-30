@@ -1,0 +1,193 @@
+/* Glass II material layer. tokens.css owns every colour and radius; this file
+   maps the four glass roles onto the shell structure:
+   shell glass (titlebar, sidebar), reading glass (terminal deck, source),
+   the inspector seam, and decision glass (dialogs, palette, menus, toasts). */
+
+/* ── Shell glass ── */
+.tunara-shell {
+  background: var(--glass-sheen), var(--glass-shell);
+}
+.tunara-workspace {
+  padding: 0 10px 10px 0;
+}
+.tunara-workspace:not([data-sidebar-docked]) {
+  padding-left: 10px;
+}
+.tunara-sidebar[data-overlay="true"],
+.tunara-panel[data-overlay="true"] {
+  background: var(--glass-sheen), var(--glass-shell);
+  border-radius: 0 var(--r-deck) var(--r-deck) 0;
+}
+.tunara-panel[data-overlay="true"] {
+  border-radius: var(--r-deck) 0 0 var(--r-deck);
+}
+
+/* ── Reading glass: one deck holding terminals, readers and the status line ── */
+.terminal-deck {
+  border: 1px solid var(--glass-hairline);
+  border-radius: var(--r-deck);
+  box-shadow: var(--glass-edge-light), var(--glass-edge-shade), var(--glass-deck-shadow);
+  isolation: isolate;
+}
+.terminal-deck > .tunara-statusbar {
+  border-top: 1px solid var(--glass-hairline);
+}
+
+/* ── Inspector seam: the inspector sits on shell glass behind one hairline,
+   never as a stacked card beside the deck ── */
+.tunara-workspace:has(> .tunara-panel:not([data-overlay])) {
+  padding-right: 0;
+}
+.tunara-panel:not([data-overlay]) {
+  margin-left: 10px;
+}
+.inspector-seam {
+  background: var(--glass-inspector);
+}
+.tunara-panel:not([data-overlay]) .inspector-seam {
+  border-left: 1px solid var(--glass-hairline);
+  box-shadow: var(--glass-edge-side);
+}
+
+/* ── Decision glass ── */
+.overlay-sheet,
+.overlay-palette,
+.toast-item,
+.ctx-menu,
+.ui-tooltip {
+  -webkit-backdrop-filter: var(--glass-decision-blur);
+  backdrop-filter: var(--glass-decision-blur);
+}
+.overlay-backdrop {
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  backdrop-filter: var(--backdrop-blur);
+}
+.ctx-menu {
+  padding: 5px !important;
+}
+.ctx-menu .ctx-item {
+  border-radius: calc(var(--r-menu) - 5px);
+}
+.ctx-menu .ctx-divider {
+  margin-inline: 6px;
+  background: var(--glass-hairline);
+}
+
+/* ── Navigation selection: raised glass with an accent light bar ── */
+.session-card:has(.session-card-select[aria-current="page"]) {
+  border-color: var(--glass-btn-border);
+  background: linear-gradient(135deg, color-mix(in srgb, #ffffff 14%, transparent), transparent), var(--glass-selected);
+  box-shadow: var(--glass-edge-light), 0 4px 9px -6px var(--glass-btn-shadow);
+}
+.session-card-rail {
+  background: var(--c-accent-text);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+/* ── Inspector tabs: text tabs with a lit underline instead of filled pills ── */
+.inspector-toolbar .inspector-tab {
+  position: relative;
+  border-radius: var(--r-btn);
+}
+.inspector-toolbar .inspector-tab[data-active="true"] {
+  background: transparent;
+  color: var(--c-text-primary);
+}
+.inspector-toolbar .inspector-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent-text);
+}
+
+/* ── Panel headers sit on glass rather than on a filled strip ── */
+.panel-toolbar {
+  border-bottom-color: var(--glass-hairline);
+  background: transparent;
+}
+.panel-icon-button[data-active="true"] {
+  background: var(--glass-selected);
+  box-shadow: inset 0 0 0 1px var(--glass-btn-border), var(--glass-edge-light);
+}
+
+/* ── Segments: the selected option is a raised glass pill ── */
+.settings-segment[data-active="true"],
+.dark .settings-segment[data-active="true"] {
+  background: var(--glass-selected);
+  box-shadow: inset 0 0 0 1px var(--glass-btn-border), var(--glass-edge-light), 0 2px 6px -4px var(--glass-btn-shadow);
+}
+
+/* ── Entrances: AnimXYZ keyframes driven by the shared motion tokens, so
+   html[data-reduce-motion] (which zeroes them) makes every entrance instant ── */
+:root {
+  --xyz-ease-default: var(--ease-out);
+  --xyz-duration-default: var(--dur-base);
+  --xyz-translate-default: var(--motion-distance-md);
+  --xyz-scale-default: calc(1 - var(--motion-scale-in));
+}
+.ctx-menu.xyz-in,
+.ui-tooltip.xyz-in {
+  --xyz-duration: var(--dur-fast);
+}
+.overlay-sheet.xyz-in {
+  --xyz-in-transform: translate(-50%, -50%) scale(var(--motion-scale-in));
+}
+.overlay-palette.xyz-in {
+  --xyz-in-transform: translateX(-50%) translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-in));
+}
+.ui-tooltip.xyz-in {
+  --xyz-in-transform: translateX(-50%) translateY(var(--motion-distance-sm));
+}
+html[data-reduce-motion] .xyz-in {
+  animation: none;
+}
+
+/* ── Native translucency: shell glass carries the window alpha ── */
+html[data-window-translucent] {
+  --glass-shell: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--glass-shell-top) var(--window-bg-opacity), transparent),
+    color-mix(in srgb, var(--glass-shell-bottom) var(--window-bg-opacity), transparent)
+  );
+  --glass-inspector: color-mix(in srgb, var(--c-workspace-tools-solid) calc(var(--window-bg-opacity) * 0.5), transparent);
+  --glass-decision: var(--glass-decision-solid);
+}
+html[data-window-translucent] .tunara-shell {
+  background: var(--glass-sheen), var(--glass-shell) !important;
+}
+
+/* ── Reduced transparency, increased contrast, forced colours ── */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-decision: var(--glass-decision-solid);
+    --glass-decision-blur: none;
+    --backdrop-blur: none;
+    --glass-sheen: linear-gradient(transparent, transparent);
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --glass-decision: var(--glass-decision-solid);
+    --glass-decision-blur: none;
+    --glass-hairline: var(--c-control-border);
+    --glass-hairline-strong: var(--c-control-border);
+    --glass-btn-border: var(--c-control-border);
+    --glass-primary-border: var(--c-text-primary);
+  }
+}
+@media (forced-colors: active) {
+  .terminal-deck,
+  .inspector-seam,
+  .overlay-sheet,
+  .overlay-palette,
+  .toast-item,
+  .ctx-menu,
+  .ui-tooltip {
+    border: 1px solid CanvasText;
+    backdrop-filter: none;
+  }
+}

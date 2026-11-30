@@ -179,6 +179,7 @@ export function MainArea({ sessions, activeSessionId, onTogglePanel }: MainAreaP
   return (
     <div
       data-terminal-canvas="workspace"
+      className="terminal-deck"
       style={{ flex: 1, display: "flex", flexDirection: "column", background: "var(--c-workspace-canvas)", overflow: "hidden", minWidth: 0 }}
     >
       <div ref={splitContainerRef} style={{ flex: 1, position: "relative", minHeight: 0 }}>

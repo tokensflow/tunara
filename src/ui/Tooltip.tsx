@@ -115,7 +115,8 @@ export function Tooltip({
           ref={tipRef}
           role="tooltip"
           id={tipId}
-          className="ui-tooltip"
+          className="ui-tooltip xyz-in"
+          xyz="fade"
           style={{
             left: pos ? pos.x : 0,
             top: pos ? pos.y : 0,

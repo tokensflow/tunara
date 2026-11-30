@@ -200,6 +200,8 @@ export function ContextMenu({
     <div
       ref={ref}
       role="menu"
+      className="ctx-menu xyz-in"
+      xyz="fade small"
       tabIndex={-1}
       aria-activedescendant={`${menuId}-item-${activeIndex}`}
       onContextMenu={(e) => e.preventDefault()}
@@ -229,8 +231,8 @@ export function ContextMenu({
         minWidth: 180,
         maxWidth: 260,
         zIndex: "var(--z-menu)",
-        background: "var(--c-bg-white)",
-        border: "1px solid var(--c-control-border)",
+        background: "var(--glass-decision)",
+        border: "1px solid var(--glass-hairline-strong)",
         borderRadius: "var(--r-menu)",
         boxShadow: "var(--shadow-menu)",
         padding: "4px 0",
@@ -238,7 +240,6 @@ export function ContextMenu({
         overflowY: "auto",
         overflowX: "hidden",
         overscrollBehavior: "contain",
-        animation: "ctxMenuIn var(--dur-fast) var(--ease-out)",
       }}
     >
       {items.map((entry, i) => {

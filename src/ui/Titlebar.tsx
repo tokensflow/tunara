@@ -258,7 +258,7 @@ function TitlebarImpl({
       onMouseDown={borderlessChrome ? handleBorderlessTitlebarMouseDown : undefined}
       style={{
         height: "var(--h-titlebar)",
-        background: "var(--c-workspace-rail)",
+        background: "transparent",
         display: "flex",
         alignItems: "center",
         flexShrink: 0,

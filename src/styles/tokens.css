@@ -1,63 +1,65 @@
-/* Tunara paper-terminal tokens. Components consume this layer through CSS
-   variables; geometry stays in React styles so there is one styling strategy. */
+/* Tunara Glass II tokens. Components consume this layer through CSS variables;
+   geometry stays in React styles so there is one styling strategy. The
+   --glass-* group is the material: shell (navigation) glass, reading glass,
+   the inspector seam and decision glass, plus their directional light edges. */
 
 :root {
-  /* ── 强调色 Terracotta ── */
-  /* 与 DEFAULT_SETTINGS.accent (#c2683c) 同色的 OKLCH 表达；仅作启动前的
-     静态回退，运行时由 useTheme/shell-tint-boot 按用户设置覆写。 */
-  --c-accent: oklch(61.3% 0.129 45.4);
+  /* ── 强调色 Glass teal ── */
+  /* 与 DEFAULT_ACCENT (#3a756f) 同色；仅作启动前的静态回退，运行时由
+     useTheme/shell-tint-boot 覆写。 */
+  --c-accent: #3a756f;
   /* Accent-colored text below 18px (links, selected pills, toggles, marks):
      ≥ 4.5:1 on --c-bg-* and --c-accent-bg-light. --c-accent stays for fills,
      borders, focus rings and icons. */
-  --c-accent-text: oklch(50% 0.13 45.4);
+  --c-accent-text: oklch(48.8% 0.062 191);
   /* Text/icons drawn on top of --c-accent; ≥ 4.5:1 on the default terracotta. */
-  --c-on-accent: #0c0a09;
-  --c-accent-bg-light: oklch(93.5% 0.035 49);
-  --c-accent-bg-soft: oklch(97% 0.014 49);
-  --c-accent-border: oklch(86.5% 0.048 47);
+  --c-on-accent: #ffffff;
+  --c-accent-bg-light: #dcebea;
+  --c-accent-bg-soft: #edf5f4;
+  --c-accent-border: #bcd6d3;
 
   /* ── 文字层级 ── */
-  --c-text-primary: oklch(24% 0.012 48);
-  --c-text-2: oklch(34% 0.012 48);
-  --c-text-3: oklch(43% 0.011 48);
-  --c-text-4: oklch(45.5% 0.01 48);
-  --c-text-5: oklch(47.5% 0.009 48);
-  --c-text-6: oklch(49.5% 0.008 48);
-  --c-text-7: oklch(51% 0.007 48);
+  --c-text-primary: oklch(27.1% 0.020 224);
+  --c-text-2: oklch(37.9% 0.024 226);
+  --c-text-3: oklch(44.8% 0.025 224);
+  --c-text-4: oklch(47.6% 0.026 222);
+  --c-text-5: oklch(49.4% 0.026 222);
+  --c-text-6: oklch(50.5% 0.024 223);
+  --c-text-7: oklch(51.2% 0.024 223);
 
   /* ── 面/底 ── */
   /* -solid twins repeat the opaque literal (not a var() alias, to avoid a circular
      reference when overlays re-pin --c-bg-*). globals.css swaps --c-bg-* to an alpha
      color-mix when html[data-window-translucent] is set. */
-  --c-bg-white: oklch(99.4% 0.003 55);
-  --c-bg-white-solid: oklch(99.4% 0.003 55);
+  --c-bg-white: oklch(98.6% 0.003 197);
+  --c-bg-white-solid: oklch(98.6% 0.003 197);
   --c-bg-white-glass: var(--c-bg-white);
-  --c-bg-1: oklch(97.8% 0.005 55);
-  --c-bg-1-solid: oklch(97.8% 0.005 55);
+  --c-bg-1: oklch(97.0% 0.006 223);
+  --c-bg-1-solid: oklch(97.0% 0.006 223);
   --c-bg-1-glass: var(--c-bg-1);
-  --c-bg-2: oklch(94.8% 0.008 55);
-  --c-bg-2-solid: oklch(94.8% 0.008 55);
+  --c-bg-2: oklch(94.8% 0.009 225);
+  --c-bg-2-solid: oklch(94.8% 0.009 225);
   --c-bg-2-glass: var(--c-bg-2);
-  --c-bg-3: oklch(91.8% 0.009 55);
-  --c-bg-3-solid: oklch(91.8% 0.009 55);
-  --c-bg-hover: oklch(92.8% 0.011 55);
-  --c-bg-hover-solid: oklch(92.8% 0.011 55);
+  --c-bg-3: oklch(92.5% 0.011 226);
+  --c-bg-3-solid: oklch(92.5% 0.011 226);
+  --c-bg-hover: oklch(93.5% 0.009 222);
+  --c-bg-hover-solid: oklch(93.5% 0.009 222);
 
   /* Workspace planes; the canvas also backs the xterm palette in terminalTheme.ts. */
-  --c-workspace-rail-solid: oklch(95.4% 0.006 62);
-  --c-workspace-tools-solid: oklch(97.5% 0.005 66);
-  --c-workspace-canvas: var(--terminal-canvas-bg, #fdfcfb);
+  --c-workspace-rail-solid: oklch(95.1% 0.009 225);
+  --c-workspace-tools-solid: oklch(96.3% 0.007 220);
+  --c-workspace-canvas: var(--terminal-canvas-bg, #f9fbfc);
   --c-workspace-rail: var(--c-workspace-rail-solid);
   --c-workspace-tools: var(--c-workspace-tools-solid);
-  --c-workspace-field: color-mix(in oklch, var(--c-text-primary) 6%, transparent);
-  --c-workspace-selection: color-mix(in oklch, var(--c-accent) 14%, var(--c-workspace-rail-solid));
+  --c-workspace-field: color-mix(in oklch, var(--c-text-primary) 5%, transparent);
+  --c-workspace-selection: color-mix(in oklch, #ffffff 58%, var(--c-workspace-rail-solid));
 
   /* ── 线/边框 ── */
-  --c-border-1: oklch(89.8% 0.008 55);
-  --c-border-2: oklch(85.5% 0.009 55);
-  --c-border-3: oklch(93% 0.006 55);
+  --c-border-1: oklch(90.9% 0.012 224);
+  --c-border-2: oklch(87.2% 0.015 225);
+  --c-border-3: oklch(93.0% 0.009 225);
   /* Interactive control boundary: >= 3:1 against every neutral surface. */
-  --c-control-border: oklch(60% 0.009 55);
+  --c-control-border: oklch(58.4% 0.025 222);
 
   /* ── File-kind families (icon tint only; chroma ≤ 0.08) ── */
   --c-file-code: oklch(48% 0.07 250);
@@ -69,18 +71,18 @@
   --c-file-log: oklch(48% 0.07 55);
 
   /* ── 语义色 ── */
-  --c-success: #187257;
-  --c-success-bg: #dff2ea;
-  --c-success-bg-light: #e8f6ef;
-  --c-error: #b82842;
-  --c-error-bg: #fdf4f5;
-  --c-error-bg-light: #fbe1e5;
-  --c-warning: oklch(59% 0.12 72);
-  --c-warning-text: oklch(43% 0.105 68);
-  --c-warning-bg: oklch(94% 0.04 78);
+  --c-success: #286753;
+  --c-success-bg: #e1efe9;
+  --c-success-bg-light: #ebf5f0;
+  --c-error: #9b3f37;
+  --c-error-bg: #f9f1f0;
+  --c-error-bg-light: #f4e2df;
+  --c-warning: #a8772f;
+  --c-warning-text: oklch(43% 0.085 68);
+  --c-warning-bg: #f4ecdf;
   /* DiffPanel 改名徽章文字色：在 --c-info-bg 上保持 5.8:1（AA）。 */
-  --c-info: #1d4ed8;
-  --c-info-bg: #e6efff;
+  --c-info: #2c5e88;
+  --c-info-bg: #e2edf6;
 
   /* ── Agent 角标色 ── */
   --c-agent-cc-bg: #fbeadf;
@@ -128,9 +130,9 @@
   /* ── Diff 配色 ── */
   /* Diff row fills are tints, not opaque paints, so they layer over a translucent panel. */
   --c-diff-del-bg: color-mix(in srgb, var(--c-error) 8%, transparent);
-  --c-diff-del-text: #b03a46;
+  --c-diff-del-text: #93413a;
   --c-diff-add-bg: color-mix(in srgb, var(--c-success) 11%, transparent);
-  --c-diff-add-text: #1a7a4f;
+  --c-diff-add-text: #24644f;
 
   /* ── 字体族 ── */
   /* system-ui 让 Linux/Windows 也落在各自的系统 UI 字体上；中文依次回退
@@ -163,11 +165,11 @@
   --lh-copy: 1.55;
 
   /* ── 圆角 ── */
-  --r-btn: 7px;
-  --r-input: 8px;
-  --r-menu: 8px;
-  --r-card: 9px;
-  --r-overlay: 14px;
+  --r-btn: 10px;
+  --r-input: 10px;
+  --r-menu: 14px;
+  --r-card: 12px;
+  --r-overlay: 22px;
   --r-badge: 6px;
   --r-pill: 100px;
 
@@ -216,9 +218,9 @@
   --press-scale-icon: 0.96;   /* ≤24px icon buttons */
 
   /* ── Session state (low chroma; chrome otherwise stays neutral) ── */
-  --c-state-ok: oklch(52% 0.042 155);
-  --c-state-warn: oklch(58% 0.055 75);
-  --c-state-err: oklch(54% 0.072 25);
+  --c-state-ok: #3f7a63;
+  --c-state-warn: #a07436;
+  --c-state-err: #a5544a;
 
   /* ── 层级（backdrop 与 dialog 同层，靠 DOM 顺序压制） ── */
   --z-raised: 10;   /* pane ring, split/resize handles */
@@ -234,24 +236,24 @@
   --focus-ring-w: 2px;
   --focus-ring-offset: 2px;
   --focus-ring-color: var(--c-accent);
-  --focus-ring-soft: 0 0 0 3px color-mix(in srgb, var(--c-accent) 14%, transparent);
+  --focus-ring-soft: 0 0 0 4px color-mix(in srgb, var(--c-accent) 20%, transparent);
 
   /* ── 遮罩 ── */
-  --backdrop-color: rgba(31, 25, 21, 0.34);
-  --backdrop-blur: none;
+  --backdrop-color: rgba(28, 46, 56, 0.22);
+  --backdrop-blur: blur(3px) saturate(1.05);
 
   /* ── 按钮 ── */
-  --c-btn-primary-bg: #27272a;
-  --c-btn-primary-text: #ffffff;
-  --c-radio-ring: #d4d4d8;
+  --c-btn-primary-bg: #ffffff;
+  --c-btn-primary-text: #1c292e;
+  --c-radio-ring: #9aabb1;
 
   /* ── 阴影 ── */
-  --shadow-card: 0 1px 2px rgba(60, 42, 31, 0.08), 0 0 0 1px rgba(60, 42, 31, 0.025);
-  --shadow-card-hover: 0 2px 8px rgba(60, 42, 31, 0.10), 0 0 0 1px rgba(60, 42, 31, 0.035);
-  --shadow-overlay: 0 22px 56px rgba(31, 25, 21, 0.24), 0 6px 16px rgba(31, 25, 21, 0.10);
-  --shadow-notif: 0 10px 28px rgba(20, 20, 30, 0.14), 0 3px 8px rgba(20, 20, 30, 0.06);
-  --shadow-menu: 0 8px 22px rgba(20, 20, 30, 0.11), 0 2px 5px rgba(20, 20, 30, 0.05);
-  --shadow-btn-hover: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 43, 55, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --shadow-card-hover: 0 3px 9px -5px rgba(20, 43, 55, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-overlay: 0 30px 80px -24px rgba(4, 21, 35, 0.42), 0 8px 22px -10px rgba(6, 26, 40, 0.2);
+  --shadow-notif: 0 18px 40px -18px rgba(4, 21, 35, 0.38), 0 4px 12px -6px rgba(6, 26, 40, 0.16);
+  --shadow-menu: 0 16px 36px -14px rgba(4, 21, 35, 0.34), 0 3px 9px -4px rgba(6, 26, 40, 0.14);
+  --shadow-btn-hover: 0 3px 9px -5px rgba(20, 43, 55, 0.22);
 
   /* ── 尺寸 ── */
   --h-titlebar: 36px;
@@ -263,14 +265,51 @@
   --h-statusbar: 28px;
   --h-inline-bar: 28px;
   --h-btn-sm: 24px;
-  --h-btn-md: 30px;
-  --h-btn-lg: 34px;
+  --h-btn-md: 32px;
+  --h-btn-lg: 36px;
   --r-badge-sm: 4px;
 
   /* ── 命令面板 ── */
   --w-palette: 480px;
   --w-palette-wide: 720px;
   --palette-top: 15%;
+
+  /* ── Glass II material ── */
+  /* Shell glass: the window plane under navigation. Opaque by default; the
+     translucent layer in globals.css lets native vibrancy show through. */
+  --glass-shell-top: #f2f7f9;
+  --glass-shell-bottom: #e4edf1;
+  --glass-shell: linear-gradient(160deg, var(--glass-shell-top), var(--glass-shell-bottom));
+  --glass-sheen: radial-gradient(120% 70% at 96% 0%, rgba(255, 250, 236, 0.42), transparent 46%),
+    linear-gradient(108deg, rgba(255, 255, 255, 0.5), transparent 24%);
+  /* Reading glass: dense, stable surface for terminals, source and diffs. */
+  --glass-reading: var(--c-bg-white);
+  /* Inspector seam: a tint over the shell, joined to the deck by one hairline. */
+  --glass-inspector: color-mix(in srgb, #ffffff 34%, transparent);
+  /* Decision glass: dialogs, palette, menus and toasts. */
+  --glass-decision: rgba(242, 248, 250, 0.9);
+  --glass-decision-solid: #f2f8fa;
+  --glass-decision-blur: blur(28px) saturate(1.15);
+  --glass-hairline: rgba(33, 58, 67, 0.12);
+  --glass-hairline-strong: rgba(255, 255, 255, 0.72);
+  --glass-edge-light: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-edge-side: inset 1px 0 0 rgba(255, 255, 255, 0.35);
+  --glass-edge-shade: inset 0 -1px 0 rgba(21, 43, 57, 0.08);
+  --glass-deck-shadow: 0 10px 26px -20px rgba(16, 39, 54, 0.38);
+  /* Controls: raised glass for primary, tinted glass for secondary. */
+  --glass-btn: rgba(255, 255, 255, 0.42);
+  --glass-btn-hover: rgba(255, 255, 255, 0.72);
+  --glass-btn-border: rgba(101, 128, 139, 0.36);
+  --glass-btn-shadow: rgba(20, 43, 55, 0.16);
+  --glass-btn-press: inset 0 1px 4px rgba(11, 36, 50, 0.12);
+  --glass-primary: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(244, 250, 252, 0.72));
+  --glass-primary-hover: linear-gradient(150deg, #ffffff, rgba(248, 253, 255, 0.86));
+  --glass-primary-border: rgba(71, 101, 112, 0.42);
+  --glass-selected: rgba(255, 255, 255, 0.66);
+  --glass-danger-bg: rgba(155, 63, 55, 0.06);
+  --glass-danger-border: rgba(155, 63, 55, 0.34);
+  --r-deck: 16px;
+  --r-window: 28px;
 
   /* Solid surface alias retained for existing shell-tint integrations. */
   --c-bg-glass-fallback: var(--c-bg-2);
@@ -297,15 +336,17 @@ html[data-reduce-motion] {
 /* --c-accent and derived vars (--c-accent-bg-light, --c-accent-bg-soft, --c-accent-border)
    are set dynamically by useTheme.ts to avoid flash when user picks a non-default accent. */
 .dark {
-  --c-accent-text: oklch(78% 0.11 45.4);
-  --c-on-accent: #0c0a09;
-  --c-text-primary: oklch(91% 0.008 55);
-  --c-text-2: oklch(84% 0.008 55);
-  --c-text-3: oklch(72% 0.008 55);
-  --c-text-4: oklch(69% 0.008 55);
-  --c-text-5: oklch(67% 0.008 55);
-  --c-text-6: oklch(65.5% 0.008 55);
-  --c-text-7: oklch(65% 0.008 55);
+  /* The default teal is dimmed on dark glass; rings use the lifted accent text. */
+  --focus-ring-color: var(--c-accent-text);
+  --c-accent-text: oklch(81.3% 0.051 187);
+  --c-on-accent: #ffffff;
+  --c-text-primary: oklch(96.0% 0.007 220);
+  --c-text-2: oklch(89.5% 0.017 221);
+  --c-text-3: oklch(82.8% 0.021 224);
+  --c-text-4: oklch(80.0% 0.023 226);
+  --c-text-5: oklch(77.4% 0.025 228);
+  --c-text-6: oklch(74.7% 0.027 228);
+  --c-text-7: oklch(73.5% 0.028 231);
 
   --c-file-code: oklch(72% 0.07 250);
   --c-file-data: oklch(72% 0.07 195);
@@ -315,40 +356,40 @@ html[data-reduce-motion] {
   --c-file-script: oklch(72% 0.07 145);
   --c-file-log: oklch(72% 0.07 55);
 
-  --c-bg-white: oklch(15.5% 0.008 55);
-  --c-bg-white-solid: oklch(15.5% 0.008 55);
+  --c-bg-white: oklch(21.0% 0.020 233);
+  --c-bg-white-solid: oklch(21.0% 0.020 233);
   --c-bg-white-glass: var(--c-bg-white);
-  --c-bg-1: oklch(18% 0.009 55);
-  --c-bg-1-solid: oklch(18% 0.009 55);
+  --c-bg-1: oklch(23.1% 0.022 235);
+  --c-bg-1-solid: oklch(23.1% 0.022 235);
   --c-bg-1-glass: var(--c-bg-1);
-  --c-bg-2: oklch(21% 0.009 55);
-  --c-bg-2-solid: oklch(21% 0.009 55);
+  --c-bg-2: oklch(26.0% 0.024 234);
+  --c-bg-2-solid: oklch(26.0% 0.024 234);
   --c-bg-2-glass: var(--c-bg-2);
-  --c-bg-3: oklch(25% 0.009 55);
-  --c-bg-3-solid: oklch(25% 0.009 55);
-  --c-bg-hover: oklch(28% 0.011 55);
-  --c-bg-hover-solid: oklch(28% 0.011 55);
-  --c-workspace-rail-solid: oklch(24% 0.012 66);
-  --c-workspace-tools-solid: oklch(22.3% 0.010 66);
-  --c-workspace-canvas: var(--terminal-canvas-bg, #181411);
-  --c-workspace-selection: color-mix(in oklch, var(--c-accent) 17%, var(--c-workspace-rail-solid));
+  --c-bg-3: oklch(29.5% 0.027 234);
+  --c-bg-3-solid: oklch(29.5% 0.027 234);
+  --c-bg-hover: oklch(30.5% 0.026 225);
+  --c-bg-hover-solid: oklch(30.5% 0.026 225);
+  --c-workspace-rail-solid: oklch(22.3% 0.022 235);
+  --c-workspace-tools-solid: oklch(24.0% 0.025 239);
+  --c-workspace-canvas: var(--terminal-canvas-bg, #0e181e);
+  --c-workspace-selection: color-mix(in oklch, #e2f5ff 11%, var(--c-workspace-rail-solid));
 
-  --c-border-1: oklch(25% 0.009 55);
-  --c-border-2: oklch(31% 0.01 55);
-  --c-border-3: oklch(22% 0.008 55);
-  --c-control-border: oklch(55% 0.009 55);
+  --c-border-1: oklch(29.1% 0.025 232);
+  --c-border-2: oklch(34.4% 0.028 230);
+  --c-border-3: oklch(26.3% 0.023 230);
+  --c-control-border: oklch(59.2% 0.032 227);
 
-  --c-success: #4ade80;
-  --c-success-bg: #1a2e22;
-  --c-success-bg-light: #1e3328;
-  --c-error: #f87171;
-  --c-error-bg: #2e1a1a;
-  --c-error-bg-light: #3a2020;
-  --c-warning: #fbbf24;
-  --c-warning-text: #fbbf24;
-  --c-warning-bg: #3a2d18;
-  --c-info: #60a5fa;
-  --c-info-bg: #1a2540;
+  --c-success: #a0d1b9;
+  --c-success-bg: #17302a;
+  --c-success-bg-light: #1b352e;
+  --c-error: #e9aaa0;
+  --c-error-bg: #2e1d1d;
+  --c-error-bg-light: #3a2422;
+  --c-warning: #e4c08a;
+  --c-warning-text: #e4c08a;
+  --c-warning-bg: #33291b;
+  --c-info: #9cc3e6;
+  --c-info-bg: #172a3a;
 
   --c-agent-cc-bg: #3a2a20;
   --c-agent-cc-border: #5a3e2e;
@@ -387,29 +428,54 @@ html[data-reduce-motion] {
   --c-agent-ad-border: #2a4a2a;
   --c-agent-ad-text: #4ade4a;
 
-  --c-btn-primary-bg: #e4e4e7;
-  --c-btn-primary-text: #18181b;
-  --c-radio-ring: #52525b;
+  --c-btn-primary-bg: #e8f3f6;
+  --c-btn-primary-text: #0f1a20;
+  --c-radio-ring: #4f6670;
 
   --c-shell-path: #60a5fa;
   --c-shell-prompt: #4ade80;
   --c-shell-error: #f87171;
 
   --c-diff-del-bg: color-mix(in srgb, var(--c-error) 13%, transparent);
-  --c-diff-del-text: #f87171;
+  --c-diff-del-text: #e9aaa0;
   --c-diff-add-bg: color-mix(in srgb, var(--c-success) 16%, transparent);
-  --c-diff-add-text: #4ade80;
+  --c-diff-add-text: #a0d1b9;
 
-  --c-state-ok: oklch(68% 0.038 155);
-  --c-state-warn: oklch(72% 0.048 75);
-  --c-state-err: oklch(70% 0.065 25);
+  --c-state-ok: #8fc2a9;
+  --c-state-warn: #d8b47c;
+  --c-state-err: #e0a096;
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 1px rgba(0, 0, 0, 0.3);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.25), 0 0 1px rgba(0, 0, 0, 0.35);
-  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.5), 0 8px 20px rgba(0, 0, 0, 0.25);
-  --shadow-notif: 0 12px 32px rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.2);
-  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
-  --shadow-btn-hover: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-card: 0 1px 3px rgba(0, 8, 16, 0.3), inset 0 1px 0 rgba(235, 248, 255, 0.05);
+  --shadow-card-hover: 0 4px 12px -5px rgba(0, 8, 16, 0.45), inset 0 1px 0 rgba(235, 248, 255, 0.08);
+  --shadow-overlay: 0 36px 90px -24px rgba(0, 7, 16, 0.7), 0 10px 26px -12px rgba(0, 7, 16, 0.55);
+  --shadow-notif: 0 20px 44px -18px rgba(0, 7, 16, 0.65), 0 4px 12px -6px rgba(0, 7, 16, 0.4);
+  --shadow-menu: 0 18px 40px -14px rgba(0, 7, 16, 0.62), 0 3px 9px -4px rgba(0, 7, 16, 0.4);
+  --shadow-btn-hover: 0 3px 9px -5px rgba(0, 8, 16, 0.5);
+  --glass-shell-top: #14232b;
+  --glass-shell-bottom: #0d171d;
+  --glass-sheen: radial-gradient(120% 70% at 96% 0%, rgba(214, 238, 255, 0.07), transparent 46%),
+    linear-gradient(108deg, rgba(217, 240, 255, 0.05), transparent 30%);
+  --glass-inspector: color-mix(in srgb, #1a2d38 42%, transparent);
+  --glass-decision: rgba(24, 38, 47, 0.92);
+  --glass-decision-solid: #18262f;
+  --glass-hairline: rgba(225, 243, 255, 0.1);
+  --glass-hairline-strong: rgba(230, 246, 255, 0.2);
+  --glass-edge-light: inset 0 1px 0 rgba(239, 249, 255, 0.12);
+  --glass-edge-side: inset 1px 0 0 rgba(236, 249, 255, 0.05);
+  --glass-edge-shade: inset 0 -1px 0 rgba(0, 7, 13, 0.4);
+  --glass-deck-shadow: 0 12px 30px -20px rgba(0, 7, 16, 0.8);
+  --glass-btn: rgba(225, 244, 255, 0.06);
+  --glass-btn-hover: rgba(235, 248, 255, 0.12);
+  --glass-btn-border: rgba(232, 248, 255, 0.2);
+  --glass-btn-shadow: rgba(0, 8, 16, 0.4);
+  --glass-btn-press: inset 0 1px 4px rgba(0, 6, 12, 0.45);
+  --glass-primary: linear-gradient(160deg, rgba(236, 249, 255, 0.2), rgba(214, 236, 248, 0.08));
+  --glass-primary-hover: linear-gradient(150deg, rgba(236, 249, 255, 0.28), rgba(214, 236, 248, 0.12));
+  --glass-primary-border: rgba(232, 248, 255, 0.34);
+  --glass-selected: rgba(226, 245, 255, 0.12);
+  --glass-danger-bg: rgba(233, 170, 160, 0.07);
+  --glass-danger-border: rgba(233, 170, 160, 0.32);
+  --backdrop-color: rgba(2, 10, 16, 0.42);
 }
 
 .hover-bg {

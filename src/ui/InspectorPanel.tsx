@@ -204,9 +204,9 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
 
   return (
     <div
+      className="inspector-seam"
       style={{
         width: "100%",
-        background: "var(--c-workspace-tools)",
         display: "flex",
         flexDirection: "column",
         flexShrink: 0,

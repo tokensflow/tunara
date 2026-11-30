@@ -43,7 +43,8 @@ export function PaletteShell({
         aria-modal="true"
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
-        className="overlay-palette"
+        className="overlay-palette xyz-in"
+        xyz="fade"
         style={{
           position: "fixed",
           top: "var(--palette-top)",
@@ -52,8 +53,8 @@ export function PaletteShell({
           width: wide ? "var(--w-palette-wide)" : "var(--w-palette)",
           maxWidth: "90vw",
           maxHeight,
-          background: "var(--c-bg-white)",
-          border: "1px solid var(--c-control-border)",
+          background: "var(--glass-decision)",
+          border: "1px solid var(--glass-hairline-strong)",
           borderRadius: "var(--r-overlay)",
           boxShadow: "var(--shadow-overlay)",
           zIndex: "var(--z-palette)",

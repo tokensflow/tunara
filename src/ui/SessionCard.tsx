@@ -28,22 +28,13 @@ function SessionIcon({ session }: { session: Session }) {
     const style = getAgentCircleStyle(session.agent);
     const Icon = getAgentIcon(session.agent);
     return (
-      <div style={{ position: "relative", flexShrink: 0 }}>
+      <div className="session-icon-wrap">
         <div
-          style={{
-            width: size,
-            height: size,
-            borderRadius: "var(--r-badge)",
-            background: style.bg,
-            color: style.color,
-            border: `1px solid ${style.border}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          className="session-icon"
+          style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}
         >
           {Icon ? <Icon size={size} /> : (
-            <span style={{ fontSize: "var(--fs-secondary)", fontWeight: 700, fontFamily: "var(--font-mono)" }}>
+            <span className="session-icon-letter">
               {session.agent.charAt(0)}
             </span>
           )}
@@ -54,19 +45,8 @@ function SessionIcon({ session }: { session: Session }) {
   }
 
   return (
-    <div style={{ position: "relative", flexShrink: 0 }}>
-      <div
-        style={{
-          width: size,
-          height: size,
-          borderRadius: "var(--r-badge)",
-          background: "var(--c-bg-3)",
-          color: "var(--c-text-4)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
+    <div className="session-icon-wrap">
+      <div className="session-icon" data-kind="terminal">
         <Icon icon={Terminal} size={12} weight="bold" />
       </div>
       <SessionCueDot cue={cue} overlay runState={sessionDisplayRunState(session)} />
@@ -98,27 +78,9 @@ function TerminalProgressBar({ progress }: { progress: TerminalProgress }) {
       aria-valuemax={hasValue && !indeterminate ? 100 : undefined}
       aria-valuenow={hasValue && !indeterminate ? progress.value : undefined}
       title={progressLabel}
-      style={{
-        position: "absolute",
-        left: 10,
-        right: 10,
-        bottom: 0,
-        height: 2,
-        overflow: "hidden",
-        borderRadius: "var(--r-pill)",
-        background: "color-mix(in srgb, var(--c-text-primary) 8%, transparent)",
-      }}
+      className="session-progress"
     >
-      <span
-        style={{
-          display: "block",
-          width,
-          minWidth: indeterminate ? undefined : 2,
-          height: "100%",
-          borderRadius: "var(--r-pill)",
-          background: color,
-        }}
-      />
+      <span style={{ width, minWidth: indeterminate ? undefined : 2, background: color }} />
     </div>
   );
 }
@@ -266,12 +228,6 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
       data-session-card-id={session.id}
       onContextMenu={handleContextMenu}
       className="session-card"
-      style={{
-        position: "relative",
-        borderRadius: "var(--r-card)",
-        // cursor 由外层 wrapper 控制（grab / grabbing / pointer），允许 inherit
-        userSelect: "none",
-      }}
     >
       <div className="session-card-rail" aria-hidden="true" />
 
@@ -294,8 +250,6 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           onDoubleClick={onRename ? () => startRename() : undefined}
           onKeyDown={handleKeyDown}
           className="session-card-select"
-          // cursor 继承外层 wrapper（grab / grabbing / pointer），不再固定 pointer 盖掉拖拽光标
-          style={{ position: "absolute", inset: 0, zIndex: 1, padding: 0, border: "none", borderRadius: "var(--r-card)", background: "transparent", cursor: "inherit" }}
         />
       )}
 
@@ -318,37 +272,24 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           }}
           className="session-card-close hover-close"
           data-confirm={confirmClose ? "true" : undefined}
-          style={{
-            width: "var(--h-btn-sm)",
-            height: "var(--h-btn-sm)",
-            borderRadius: "var(--r-badge-sm)",
-            border: "none",
-            background: "transparent",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: confirmClose ? "var(--c-error)" : "var(--c-text-5)",
-            cursor: "pointer",
-            padding: 0,
-          }}
         >
           <CloseIcon size={11} strokeWidth={2.5} />
         </button>
         </Tooltip>
       )}
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, position: "relative", zIndex: 1, pointerEvents: editing ? "auto" : "none" }}>
+      <div className="session-card-body" data-editing={editing ? "true" : undefined}>
         <SessionIcon session={session} />
 
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="session-card-main">
           {/* 行1: 标题；置顶是用户意图不是状态，视觉降到最低 */}
-          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <div className="session-card-title-row">
             {session.pinned && (
-              <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} style={{ color: "var(--c-text-6)", flexShrink: 0, opacity: 0.7, display: "inline-flex" }}><Icon icon={PushPin} size={10} weight="fill" /></span>
+              <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-pin"><Icon icon={PushPin} size={10} weight="fill" /></span>
             )}
             {editing ? (
               <input
-                className="ui-native-control"
+                className="ui-native-control session-card-rename"
                 ref={inputRef}
                 value={editValue}
                 aria-label={t("sidebar.session.rename")}
@@ -368,35 +309,13 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                   e.stopPropagation();
                 }}
                 onClick={(e) => e.stopPropagation()}
-                style={{
-                  fontSize: "var(--fs-body)",
-                  fontWeight: 600,
-                  color: "var(--c-text-primary)",
-                  fontFamily: "var(--font-ui)",
-                  lineHeight: 1.3,
-                  border: "1px solid var(--c-control-border)",
-                  outline: "2px solid var(--c-accent)",
-                  outlineOffset: 1,
-                  background: "var(--c-bg-3)",
-                  borderRadius: "var(--r-badge-sm)",
-                  padding: "0 4px",
-                  width: "100%",
-                  minWidth: 0,
-                }}
               />
             ) : (
               <span
                 onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
-                style={{
-                  fontSize: "var(--fs-body)",
-                  fontWeight: session.unread ? 700 : 600,
-                  color: "var(--c-text-primary)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  fontFamily: isCommand ? "var(--font-mono)" : "var(--font-ui)",
-                  lineHeight: 1.3,
-                }}
+                className="session-card-title"
+                data-unread={session.unread ? "true" : undefined}
+                data-command={isCommand ? "true" : undefined}
               >
                 {primary}
               </span>
@@ -405,7 +324,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
               <span
                 title={t("sidebar.session.unsaved")}
                 aria-label={t("sidebar.session.unsaved")}
-                style={{ color: "var(--c-text-6)", fontSize: "var(--fs-meta)", flexShrink: 0, opacity: 0.85, fontFamily: "var(--font-mono)" }}
+                className="session-card-dirty"
               >
                 ●
               </span>
@@ -415,67 +334,36 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 data-multiplexer={multiplexer}
                 data-herdr-blocked={paneSummary?.blocked ? "true" : undefined}
                 title={multiplexerHint}
-                style={{
-                  flexShrink: 0,
-                  borderRadius: "var(--r-badge-sm)",
-                  padding: "0 5px",
-                  fontSize: "var(--fs-meta)",
-                  fontWeight: 600,
-                  lineHeight: "16px",
-                  color: paneSummary?.blocked ? "var(--c-warning-text)" : "var(--c-text-4)",
-                  background: paneSummary?.blocked ? "var(--c-warning-bg)" : "var(--c-bg-3)",
-                }}
+                className="session-card-badge"
               >
                 {multiplexerLabel}
               </span>
             )}
             {connectionPhase && connectionTone && (
-              <span
-                style={{
-                  flexShrink: 0,
-                  borderRadius: "var(--r-badge-sm)",
-                  padding: "0 5px",
-                  fontSize: "var(--fs-meta)",
-                  fontWeight: 700,
-                  lineHeight: "16px",
-                  ...CONNECTION_TONE_COLORS[connectionTone],
-                }}
-              >
+              <span className="session-card-badge" data-phase style={CONNECTION_TONE_COLORS[connectionTone]}>
                 {t(`connection.phase.${connectionPhase}`)}
               </span>
             )}
           </div>
 
           {/* 行2只保留目录；分支、命令和 diff 在选择按钮的 title 中。 */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              marginTop: 2,
-              lineHeight: 1.3,
-              fontSize: "var(--fs-meta)",
-              fontFamily: "var(--font-mono)",
-              color: "var(--c-text-5)",
-              overflow: "hidden",
-            }}
-          >
+          <div className="session-card-meta">
             {session.remote && (
               // Remote marker: host identity lives on the group header; this
               // glyph plus tooltip still distinguish transport on the card.
               <span
                 title={sshEndpointLabel(session.remote)}
-                style={{ flexShrink: 0, color: "var(--c-accent-text)", fontSize: "var(--fs-meta)" }}
+                className="session-card-remote"
                 aria-hidden="true"
               >
                 ⇄
               </span>
             )}
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: "1 1 48%", minWidth: 0 }}>
+            <span className="session-card-cwd">
               {sidebarCwdLabel(session)}
             </span>
             {activity && (
-              <span data-session-activity style={{ flexShrink: 0, color: "var(--c-text-4)" }}>
+              <span data-session-activity>
                 · {activity}
               </span>
             )}

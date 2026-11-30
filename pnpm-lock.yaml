@@ -16,6 +16,9 @@ importers:
 
   .:
     dependencies:
+      '@animxyz/core':
+        specifier: 0.6.0
+        version: 0.6.0
       '@fontsource/jetbrains-mono':
         specifier: ^5.2.8
         version: 5.2.8
@@ -145,6 +148,9 @@ importers:
         version: 4.1.10(@types/node@26.4.0)(happy-dom@20.11.2)(vite@7.3.6(@types/node@26.4.0)(jiti@2.6.1)(lightningcss@1.32.0))
 
 packages:
+
+  '@animxyz/core@0.6.0':
+    resolution: {integrity: sha512-hHZ627wQpHAj5sE/htGRYqESMsVHDNSHlmK0z+Y9kLeQom85ag+l6dcvTYQZ2tawrXVmtt2QaWJR/K8IbL2JGw==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -1745,6 +1751,8 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@animxyz/core@0.6.0': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:
