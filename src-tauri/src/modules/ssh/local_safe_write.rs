@@ -1,10 +1,9 @@
-//! Hardened local atomic replacement. This is deliberately independent from
-//! the SFTP `safe_write` module: local pathname and ownership guarantees are
-//! different security primitives.
+//! Hardened dirfd-relative backend for local atomic replacement.
 
-use sha2::{Digest, Sha256};
 use std::fmt;
 use std::path::Path;
+
+use super::safe_write::fingerprint;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Revision {
@@ -49,7 +48,7 @@ impl From<std::io::Error> for Error {
 }
 
 pub fn revision(bytes: &[u8]) -> Revision {
-    Revision::Content(format!("{:x}", Sha256::digest(bytes)))
+    Revision::Content(fingerprint(bytes))
 }
 
 #[cfg(unix)]
@@ -63,6 +62,10 @@ mod unix {
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
     use std::path::Component;
+
+    use super::super::safe_write::{
+        safe_write, Publication, SafeWriteIo, Snapshot, TransactionStage,
+    };
 
     fn owner_controlled(meta: &fs::Metadata) -> bool {
         meta.uid() == unsafe { libc::geteuid() } && meta.mode() & 0o022 == 0
@@ -242,74 +245,101 @@ mod unix {
         read_at(&dir, &target_name)
     }
 
-    pub fn replace(path: &Path, bytes: &[u8], expected: &Revision) -> Result<(), Error> {
-        // Every parent component is opened relative to the preceding verified
-        // directory descriptor with O_NOFOLLOW. All subsequent operations stay
-        // relative to this single authoritative descriptor.
-        let dir = open_parent(path, false)?;
-        let target_name = relative_name(path)?;
-        if &inspect_at(&dir, &target_name)? != expected {
-            return Err(Error::Conflict);
+    struct LocalWrite {
+        dir: File,
+        target: CString,
+    }
+
+    impl SafeWriteIo for LocalWrite {
+        type Revision = Revision;
+        type Temp = (CString, File);
+        type Outcome = ();
+        type Error = Error;
+
+        async fn inspect(&self, _: TransactionStage) -> Result<Snapshot<Revision>, Error> {
+            Ok(Snapshot {
+                revision: inspect_at(&self.dir, &self.target)?,
+                mode: 0o600,
+            })
         }
 
-        let mut random = [0u8; 16];
-        let mut created: Option<(CString, File)> = None;
-        for _ in 0..32 {
-            fill(&mut random).map_err(|e| {
-                Error::Io(std::io::Error::other(format!("secure random failed: {e}")))
-            })?;
-            let name = format!(".tunara-{:x}.tmp", u128::from_ne_bytes(random));
-            let temp_name = CString::new(name).expect("generated temp name contains no NUL");
-            match create_temp_at(&dir, &temp_name) {
-                Ok(file) => {
-                    created = Some((temp_name, file));
-                    break;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.into()),
-            }
+        fn conflict(&self, _: Revision) -> Result<(), Error> {
+            Err(Error::Conflict)
         }
-        let (temp_name, mut file) = created.ok_or_else(|| {
-            Error::Io(std::io::Error::new(
+
+        async fn create(&self, _: u32) -> Result<Self::Temp, Error> {
+            let mut random = [0u8; 16];
+            for _ in 0..32 {
+                fill(&mut random).map_err(|e| {
+                    Error::Io(std::io::Error::other(format!("secure random failed: {e}")))
+                })?;
+                let name = format!(".tunara-{:x}.tmp", u128::from_ne_bytes(random));
+                let name = CString::new(name).expect("generated temp name contains no NUL");
+                match create_temp_at(&self.dir, &name) {
+                    Ok(file) => return Ok((name, file)),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            Err(std::io::Error::new(
                 std::io::ErrorKind::AlreadyExists,
                 "could not allocate random temporary file",
-            ))
-        })?;
-        let result = (|| {
-            let tm = file.metadata()?;
-            if !tm.file_type().is_file() || !owner_controlled(&tm) {
+            )
+            .into())
+        }
+
+        async fn stage(
+            &self,
+            (_, file): &mut Self::Temp,
+            mode: u32,
+            bytes: &[u8],
+        ) -> Result<(), Error> {
+            let metadata = file.metadata()?;
+            if !metadata.file_type().is_file() || !owner_controlled(&metadata) {
                 return Err(Error::Unsafe(
                     "temporary file ownership/type changed".into(),
                 ));
             }
-            file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            file.set_permissions(fs::Permissions::from_mode(mode))?;
             file.write_all(bytes)?;
             file.flush()?;
             file.sync_all()?;
-            // Recheck immediately before replacement, catching external edits
-            // that happened while the replacement was prepared.
-            if &inspect_at(&dir, &target_name)? != expected {
-                return Err(Error::Conflict);
+            Ok(())
+        }
+
+        async fn publish(
+            &self,
+            (name, file): &mut Self::Temp,
+            _: Snapshot<Revision>,
+        ) -> Publication<Result<(), Error>> {
+            if let Err(error) = verify_temp_identity(&self.dir, name, file) {
+                return Publication::Retained(Err(error));
             }
-            verify_temp_identity(&dir, &temp_name, &file)?;
             let renamed = unsafe {
                 libc::renameat(
-                    dir.as_raw_fd(),
-                    temp_name.as_ptr(),
-                    dir.as_raw_fd(),
-                    target_name.as_ptr(),
+                    self.dir.as_raw_fd(),
+                    name.as_ptr(),
+                    self.dir.as_raw_fd(),
+                    self.target.as_ptr(),
                 )
             };
             if renamed != 0 {
-                return Err(std::io::Error::last_os_error().into());
+                return Publication::Retained(Err(std::io::Error::last_os_error().into()));
             }
-            dir.sync_all().map_err(Error::DurabilityUnknown)?;
-            Ok(())
-        })();
-        if result.is_err() {
-            unlink_at(&dir, &temp_name);
+            Publication::Consumed(self.dir.sync_all().map_err(Error::DurabilityUnknown))
         }
-        result
+
+        async fn cleanup(&self, (name, _): &mut Self::Temp, _: &mut Result<(), Error>) {
+            unlink_at(&self.dir, name);
+        }
+    }
+
+    pub fn replace(path: &Path, bytes: &[u8], expected: &Revision) -> Result<(), Error> {
+        let io = LocalWrite {
+            dir: open_parent(path, false)?,
+            target: relative_name(path)?,
+        };
+        futures_lite::future::block_on(safe_write(&io, |revision| revision == expected, bytes))
     }
 }
 

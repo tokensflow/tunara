@@ -2,6 +2,7 @@ pub mod engine;
 pub mod legacy;
 pub mod manifest;
 pub mod upload_plan;
+pub(crate) mod wire;
 
 use crate::modules::ssh::remote_fs::RemotePathKindV1;
 

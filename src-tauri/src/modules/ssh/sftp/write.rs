@@ -272,21 +272,9 @@ impl<'a> SftpWriteAdapter<'a> {
     fn new(
         sftp: &'a russh_sftp::client::SftpSession,
         ssh: &'a super::super::connection::SshSession,
-        #[cfg_attr(not(feature = "m2-safe-write-benchmark"), allow(unused_variables))]
         session_id: u32,
     ) -> Self {
-        Self {
-            sftp,
-            ssh,
-            binding_guard: None,
-            commit_lease: std::sync::Mutex::new(None),
-            #[cfg(feature = "m2-safe-write-benchmark")]
-            session_id,
-            #[cfg(test)]
-            replace_request_hook: None,
-            #[cfg(test)]
-            replace_response_delay: None,
-        }
+        Self::with_binding(sftp, ssh, None, session_id)
     }
 
     fn new_bound(
@@ -294,13 +282,22 @@ impl<'a> SftpWriteAdapter<'a> {
         ssh: &'a super::super::connection::SshSession,
         state: &'a PtyState,
         binding: &'a SessionBindingV1,
+        session_id: u32,
+    ) -> Self {
+        Self::with_binding(sftp, ssh, Some((state, binding)), session_id)
+    }
+
+    fn with_binding(
+        sftp: &'a russh_sftp::client::SftpSession,
+        ssh: &'a super::super::connection::SshSession,
+        binding_guard: Option<(&'a PtyState, &'a SessionBindingV1)>,
         #[cfg_attr(not(feature = "m2-safe-write-benchmark"), allow(unused_variables))]
         session_id: u32,
     ) -> Self {
         Self {
             sftp,
             ssh,
-            binding_guard: Some((state, binding)),
+            binding_guard,
             commit_lease: std::sync::Mutex::new(None),
             #[cfg(feature = "m2-safe-write-benchmark")]
             session_id,
@@ -709,10 +706,6 @@ async fn reconcile_text_write_with_sftp(
     cleanup_owned_write_residue(sftp, path, replace_lock_owner).await?;
     result
 }
-
-// Cap a single download so a malicious/compromised remote can't exhaust memory
-// (whole file is buffered before writing). 100 MiB is generous for a file
-// browser's download affordance.
 
 #[cfg(test)]
 mod tests {

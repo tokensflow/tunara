@@ -7,25 +7,24 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::sync::Notify;
 
 use super::super::connection::await_stage;
 use super::super::diagnostics::SessionBindingV1;
+use super::super::sftp_common;
 use super::super::transfer_journal::{
     self, PartialIdentity, RecoveryObservation, RecoveryPreparation, SourceIdentity,
     TransferJournalRecord,
 };
-use super::super::{sftp, sftp_common};
+use super::wire::{self, CONTROL_TIMEOUT};
 use crate::modules::pty::{PtyState, Session};
 
-const CONTROL_TIMEOUT: Duration = Duration::from_secs(15);
-const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 const EVENT_INTERVAL: Duration = Duration::from_millis(100);
 const REGISTRY_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 const MAX_REGISTRY_TOMBSTONES: usize = 256;
@@ -361,7 +360,7 @@ pub fn ssh_transfer_cancel(transfer_id: String, attempt: u32) -> CancelResult {
         cancelled.store(true, Ordering::Release);
         permits().changed.notify_waiters();
         // The compatibility upload loop also has a legacy cancellation flag.
-        let _ = sftp::cancel_upload(key.transfer_id);
+        let _ = wire::cancel_upload(key.transfer_id);
         return CancelResult::Accepted;
     }
     if registry
@@ -549,9 +548,9 @@ fn validate_download_completion(bytes_transferred: u64, expected: u64) -> Result
     }
 }
 
-struct OpenedUploadSource {
-    file: std::fs::File,
-    length: u64,
+pub(super) struct OpenedUploadSource {
+    pub(super) file: std::fs::File,
+    pub(super) length: u64,
     initial_hash: String,
     #[cfg(unix)]
     dev: u64,
@@ -560,7 +559,16 @@ struct OpenedUploadSource {
 }
 
 impl OpenedUploadSource {
-    fn open(path: &Path) -> Result<Self, String> {
+    pub(super) fn open(path: &Path) -> Result<Self, String> {
+        if !path.is_absolute() {
+            return Err("upload source path must be absolute".into());
+        }
+        if path
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+        {
+            return Err("upload source path must not contain '..'".into());
+        }
         let path_metadata = std::fs::symlink_metadata(path)
             .map_err(|error| format!("inspect upload source failed: {error}"))?;
         if !path_metadata.file_type().is_file() {
@@ -633,7 +641,7 @@ impl OpenedUploadSource {
 
     /// Validate through the retained descriptor, rather than reopening a path
     /// which may now name a different file.
-    fn validate_before_commit(
+    pub(super) fn validate_before_commit(
         &mut self,
         transferred: u64,
         streamed_hash: &str,
@@ -665,6 +673,40 @@ impl OpenedUploadSource {
         {
             return Err("upload source contents changed during transfer".into());
         }
+        Ok(())
+    }
+}
+
+pub(super) struct DownloadCheckpoint<'a> {
+    app: &'a tauri::AppHandle,
+    recovery_id: &'a str,
+    partial: &'a Path,
+    hasher: &'a mut Sha256,
+    emitter: &'a mut EventEmitter,
+    total: u64,
+    last: Instant,
+}
+
+impl DownloadCheckpoint<'_> {
+    pub(super) async fn record(
+        &mut self,
+        local: &mut tokio::fs::File,
+        chunk: &[u8],
+        bytes: u64,
+    ) -> Result<(), String> {
+        self.hasher.update(chunk);
+        if self.last.elapsed() >= EVENT_INTERVAL {
+            transfer_journal::checkpoint(
+                self.app,
+                self.recovery_id,
+                bytes,
+                format!("{:x}", self.hasher.clone().finalize()),
+                download_checkpoint_identity(local, self.partial, bytes).await?,
+            )?;
+            self.last = Instant::now();
+        }
+        self.emitter
+            .emit(TransferPhase::Transferring, bytes, Some(self.total), false);
         Ok(())
     }
 }
@@ -708,9 +750,9 @@ pub async fn ssh_transfer_download(
         };
 
         if create_parents == Some(true) {
-            sftp::ensure_download_parents(&local_path)?;
+            wire::ensure_download_parents(&local_path)?;
         }
-        let target = sftp::validate_download_target(&local_path)?;
+        let target = wire::validate_download_target(&local_path)?;
         let resume_record = match recovery_id.as_deref() {
             Some(recovery_id) => Some(validated_resume_record(
                 transfer_journal::ssh_transfer_recovery_prepare(
@@ -870,8 +912,6 @@ pub async fn ssh_transfer_download(
         };
 
         let mut bytes_transferred = resume_offset;
-        let mut last_checkpoint = Instant::now();
-        let mut buffer = vec![0_u8; 64 * 1024];
         emitter.emit(
             TransferPhase::Transferring,
             resume_offset,
@@ -879,48 +919,23 @@ pub async fn ssh_transfer_download(
             true,
         );
         let transfer_result: Result<(), String> = async {
-            loop {
-                if registration.cancelled.load(Ordering::Acquire) {
-                    return Err("transfer cancelled".into());
-                }
-                let count = await_stage(
-                    "read remote download chunk",
-                    CHUNK_TIMEOUT,
-                    remote.read(&mut buffer),
-                )
-                .await?;
-                if count == 0 {
-                    break;
-                }
-                if bytes_transferred.saturating_add(count as u64) > sftp::MAX_DOWNLOAD_BYTES {
-                    return Err(format!(
-                        "remote file exceeds download limit ({} MiB)",
-                        sftp::MAX_DOWNLOAD_BYTES / (1024 * 1024)
-                    ));
-                }
-                local
-                    .write_all(&buffer[..count])
-                    .await
-                    .map_err(|error| format!("write local download partial failed: {error}"))?;
-                bytes_transferred += count as u64;
-                hasher.update(&buffer[..count]);
-                if last_checkpoint.elapsed() >= EVENT_INTERVAL {
-                    transfer_journal::checkpoint(
-                        &app,
-                        &recovery_id,
-                        bytes_transferred,
-                        format!("{:x}", hasher.clone().finalize()),
-                        download_checkpoint_identity(&mut local, &partial, bytes_transferred).await?,
-                    )?;
-                    last_checkpoint = Instant::now();
-                }
-                emitter.emit(
-                    TransferPhase::Transferring,
-                    bytes_transferred,
-                    Some(total),
-                    false,
-                );
-            }
+            wire::stream_download(
+                &mut remote,
+                &mut local,
+                &mut bytes_transferred,
+                Some(&registration.cancelled),
+                "write local download partial failed",
+                Some(&mut DownloadCheckpoint {
+                    app: &app,
+                    recovery_id: &recovery_id,
+                    partial: &partial,
+                    hasher: &mut hasher,
+                    emitter: &mut emitter,
+                    total,
+                    last: Instant::now(),
+                }),
+            )
+            .await?;
             local
                 .sync_all()
                 .await
@@ -947,30 +962,13 @@ pub async fn ssh_transfer_download(
                 .seek(std::io::SeekFrom::Start(0))
                 .await
                 .map_err(|error| format!("rewind remote download for readback failed: {error}"))?;
-            let mut readback_hash = Sha256::new();
-            let mut readback_bytes = 0_u64;
-            loop {
-                let count = await_stage(
-                    "read remote download verification",
-                    CHUNK_TIMEOUT,
-                    remote.read(&mut buffer),
-                )
-                .await?;
-                if count == 0 {
-                    break;
-                }
-                readback_bytes = readback_bytes.saturating_add(count as u64);
-                if readback_bytes > bytes_transferred {
-                    return Err("remote download verification exceeded expected size".into());
-                }
-                readback_hash.update(&buffer[..count]);
-            }
-            if readback_bytes != bytes_transferred
-                || readback_hash.finalize()[..] != hasher.clone().finalize()[..]
-            {
-                return Err("remote download verification SHA-256 mismatch".into());
-            }
-            Ok(())
+            wire::verify_remote_content(
+                &mut remote,
+                bytes_transferred,
+                &format!("{:x}", hasher.clone().finalize()),
+                "remote download verification",
+            )
+            .await
         }
         .await;
 
@@ -1275,7 +1273,7 @@ pub async fn ssh_transfer_upload(
             None => None,
         };
         let overwrite = upload_overwrite(resume_record.as_ref(), overwrite);
-        let mut opened_source = OpenedUploadSource::open(Path::new(&local_path))?;
+        let opened_source = OpenedUploadSource::open(Path::new(&local_path))?;
         let resume = match resume_record.as_ref().map(|record| &record.partial) {
             Some(PartialIdentity::Remote { path, .. }) => {
                 Some((path.clone(), resume_record.as_ref().unwrap().bytes))
@@ -1294,7 +1292,6 @@ pub async fn ssh_transfer_upload(
         };
         #[cfg(not(unix))]
         let source_identity = SourceIdentity::Unverified;
-        let _authoritative_sftp = resolve_session(&state, &binding).await?;
         struct UploadJournal {
             id: Option<String>,
             partial: Option<String>,
@@ -1310,17 +1307,11 @@ pub async fn ssh_transfer_upload(
             last: Instant::now(),
         });
         let resume_snapshot = resume_record.clone();
-        let result = sftp::upload_file(
+        let result = wire::upload_file(
             state.clone(),
-            binding.physical_pty_id,
+            wire::UploadSession::Bound(&binding),
             transfer_id,
-            local_path.clone(),
-            Some(
-                opened_source
-                    .file
-                    .try_clone()
-                    .map_err(|error| format!("duplicate opened upload source failed: {error}"))?,
-            ),
+            wire::UploadSource::Opened(opened_source),
             remote_path.clone(),
             overwrite,
             |progress| {
@@ -1416,10 +1407,6 @@ pub async fn ssh_transfer_upload(
                 Ok(())
             },
             |final_hash| {
-                opened_source.validate_before_commit(
-                    bytes_transferred.load(Ordering::Acquire),
-                    &final_hash,
-                )?;
                 let id = journal.lock().unwrap_or_else(|p| p.into_inner()).id.clone();
                 let partial = journal
                     .lock()

@@ -9,7 +9,6 @@
 // uses) and reaches the live SSH connection's SFTP subsystem.
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::path::{Component, Path};
 use std::time::Duration;
 
@@ -18,21 +17,21 @@ use russh_sftp::protocol::FileAttributes;
 use crate::modules::fs::head::FileHeadResultV1;
 use crate::modules::pty::PtyState;
 
+use super::safe_write::fingerprint as content_fingerprint;
+
 mod browse;
 mod read;
 #[cfg(all(test, unix))]
 mod sandbox_proptests;
-mod transfer;
 mod write;
 
+pub(crate) use super::transfer::wire::{
+    cancel_upload, legacy_download_file, legacy_upload_file, UploadProgress,
+};
 pub(crate) use browse::resolve_remote_file_jump;
 pub use browse::{ssh_fs_home, ssh_fs_read_dir};
 pub use read::{
     ssh_file_view_head_v1, ssh_file_view_tail_v1, ssh_fs_read_file, ssh_fs_read_if_changed_v1,
-};
-pub(crate) use transfer::{
-    cancel_upload, ensure_download_parents, legacy_download_file, legacy_upload_file, upload_file,
-    validate_download_target, UploadProgress, MAX_DOWNLOAD_BYTES,
 };
 pub use write::{ssh_fs_reconcile_text_write, ssh_fs_write_text_file};
 
@@ -191,11 +190,6 @@ fn observation_completely_matches(known: &FileObservationV1, current: &FileObser
         && known.modified_at == current.modified_at
 }
 
-fn content_fingerprint(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 fn remote_mtime_millis(seconds: u32) -> u64 {
     u64::from(seconds).saturating_mul(1_000)
 }
@@ -222,7 +216,7 @@ pub(crate) fn validate_remote_edit_path(path: &str) -> Result<(&Path, &str), Str
     Ok((parsed, name))
 }
 
-fn remote_sibling_temp_path(path: &str, attempt: u32) -> Result<String, String> {
+pub(super) fn remote_sibling_temp_path(path: &str, attempt: u32) -> Result<String, String> {
     let (parsed, name) = validate_remote_edit_path(path)?;
     let parent = parsed
         .parent()

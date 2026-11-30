@@ -87,6 +87,91 @@ pub(crate) struct WriteRequest<'a> {
     pub expected_fingerprint: &'a str,
 }
 
+pub(super) struct Snapshot<R> {
+    pub revision: R,
+    pub mode: u32,
+}
+
+pub(super) enum Publication<T> {
+    Consumed(T),
+    Retained(T),
+}
+
+pub(super) trait SafeWriteIo {
+    type Revision;
+    type Temp;
+    type Outcome;
+    type Error;
+
+    async fn inspect(
+        &self,
+        stage: TransactionStage,
+    ) -> Result<Snapshot<Self::Revision>, Self::Error>;
+    fn conflict(&self, current: Self::Revision) -> Result<Self::Outcome, Self::Error>;
+    async fn create(&self, mode: u32) -> Result<Self::Temp, Self::Error>;
+    async fn stage(
+        &self,
+        temporary: &mut Self::Temp,
+        mode: u32,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error>;
+    async fn lock(&self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    async fn publish(
+        &self,
+        temporary: &mut Self::Temp,
+        original: Snapshot<Self::Revision>,
+    ) -> Publication<Result<Self::Outcome, Self::Error>>;
+    async fn cleanup(
+        &self,
+        temporary: &mut Self::Temp,
+        result: &mut Result<Self::Outcome, Self::Error>,
+    );
+    async fn unlock(
+        &self,
+        _mode: u32,
+        result: Result<Self::Outcome, Self::Error>,
+    ) -> Result<Self::Outcome, Self::Error> {
+        result
+    }
+}
+
+pub(super) async fn safe_write<IO: SafeWriteIo>(
+    io: &IO,
+    matches_expected: impl Fn(&IO::Revision) -> bool,
+    bytes: &[u8],
+) -> Result<IO::Outcome, IO::Error> {
+    let original = io.inspect(TransactionStage::InitialRead).await?;
+    if !matches_expected(&original.revision) {
+        return io.conflict(original.revision);
+    }
+    let mode = original.mode;
+    let mut temporary = io.create(mode).await?;
+    if let Err(error) = async {
+        io.stage(&mut temporary, mode, bytes).await?;
+        io.lock().await
+    }
+    .await
+    {
+        let mut result = Err(error);
+        io.cleanup(&mut temporary, &mut result).await;
+        return result;
+    }
+    let mut result = match io.inspect(TransactionStage::PreReplaceRead).await {
+        Ok(current) if matches_expected(&current.revision) => {
+            match io.publish(&mut temporary, original).await {
+                Publication::Consumed(result) => return io.unlock(mode, result).await,
+                Publication::Retained(result) => result,
+            }
+        }
+        Ok(current) => io.conflict(current.revision),
+        Err(error) => Err(error),
+    };
+    io.cleanup(&mut temporary, &mut result).await;
+    io.unlock(mode, result).await
+}
+
 pub(crate) trait RemoteWriteIo: Sync {
     type Temp: Send;
 
@@ -104,8 +189,7 @@ pub(crate) trait RemoteWriteIo: Sync {
 }
 
 pub(crate) fn fingerprint(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn regular(file: RemoteFile) -> Result<RemoteFile, IoError> {
@@ -115,221 +199,199 @@ fn regular(file: RemoteFile) -> Result<RemoteFile, IoError> {
     Ok(file)
 }
 
-async fn cleanup<IO: RemoteWriteIo>(io: &IO, path: &str) -> bool {
-    io.remove_temp(path).await.is_err()
-}
-
-fn error(stage: TransactionStage, source: IoError, cleanup_pending: bool) -> TransactionError {
+fn error(stage: TransactionStage, source: IoError) -> TransactionError {
     TransactionError {
         stage,
         source: source.0,
-        cleanup_pending,
+        cleanup_pending: false,
     }
 }
 
-async fn reconcile<IO: RemoteWriteIo>(
-    io: &IO,
-    request: &WriteRequest<'_>,
-    original_fingerprint: &str,
-    mode: u32,
-    stage: TransactionStage,
-) -> Result<TransactionOutcome, TransactionError> {
-    let attempted = fingerprint(request.content);
-    let replace_lock_owner = fingerprint(request.temporary.as_bytes());
-    match io.read_regular(request.target).await.and_then(regular) {
-        Ok(observed) if observed.bytes == request.content && observed.mode == mode => {
-            Ok(TransactionOutcome::Saved {
-                fingerprint: attempted,
-                size: observed.bytes.len() as u64,
-            })
-        }
-        Ok(observed) => {
-            let current = fingerprint(&observed.bytes);
-            let cleanup_pending = cleanup(io, request.temporary).await;
-            if current == original_fingerprint {
-                Err(TransactionError {
-                    stage,
-                    source: "atomic replace did not take effect".into(),
-                    cleanup_pending,
-                })
-            } else {
-                Ok(TransactionOutcome::Conflict {
-                    current_fingerprint: current,
-                    cleanup_pending,
-                })
-            }
-        }
-        Err(_) => {
-            let cleanup_pending = cleanup(io, request.temporary).await;
-            Ok(TransactionOutcome::OutcomeUnknown {
-                attempted_fingerprint: attempted,
-                expected_mode: mode,
-                replace_lock_owner,
-                cleanup_pending,
-            })
-        }
-    }
-}
+type RemoteResult = Result<TransactionOutcome, TransactionError>;
 
 pub(crate) async fn write_text_transaction<IO: RemoteWriteIo>(
     io: &IO,
     path_lock: &Mutex<()>,
     request: WriteRequest<'_>,
-) -> Result<TransactionOutcome, TransactionError> {
+) -> RemoteResult {
     let _guard = path_lock.lock().await;
-    let original = io
-        .read_regular(request.target)
-        .await
-        .and_then(regular)
-        .map_err(|source| error(TransactionStage::InitialRead, source, false))?;
-    let original_fingerprint = fingerprint(&original.bytes);
-    if original_fingerprint != request.expected_fingerprint {
-        return Ok(TransactionOutcome::Conflict {
-            current_fingerprint: original_fingerprint,
-            cleanup_pending: false,
-        });
-    }
+    let owner = fingerprint(request.temporary.as_bytes());
+    let writer = RemoteWrite { io, request, owner };
+    safe_write(
+        &writer,
+        |revision| revision == writer.request.expected_fingerprint,
+        writer.request.content,
+    )
+    .await
+}
 
-    let mut temporary = io
-        .create_exclusive(request.temporary, original.mode)
-        .await
-        .map_err(|source| error(TransactionStage::Create, source, false))?;
+struct RemoteWrite<'a, IO> {
+    io: &'a IO,
+    request: WriteRequest<'a>,
+    owner: String,
+}
 
-    macro_rules! prepare {
-        ($operation:expr, $stage:expr) => {
-            if let Err(source) = $operation.await {
-                let cleanup_pending = cleanup(io, request.temporary).await;
-                return Err(error($stage, source, cleanup_pending));
-            }
-        };
-    }
-    prepare!(
-        io.write_all(&mut temporary, request.content),
-        TransactionStage::Write
-    );
-    prepare!(io.flush(&mut temporary), TransactionStage::Flush);
-    prepare!(
-        io.set_mode(&mut temporary, original.mode),
-        TransactionStage::SetMode
-    );
-    prepare!(io.sync(&mut temporary), TransactionStage::Sync);
-    if let Err(source) = io.close(temporary).await {
-        let cleanup_pending = cleanup(io, request.temporary).await;
-        return Err(error(TransactionStage::Close, source, cleanup_pending));
-    }
-
-    let replace_lock_owner = fingerprint(request.temporary.as_bytes());
-    if let Err(source) = io
-        .acquire_replace_lock(request.target, &replace_lock_owner)
-        .await
-    {
-        let cleanup_pending = cleanup(io, request.temporary).await;
-        return Err(error(
-            TransactionStage::AcquireReplaceLock,
-            source,
+impl<IO: RemoteWriteIo> RemoteWrite<'_, IO> {
+    fn unknown(&self, mode: u32, cleanup_pending: bool) -> TransactionOutcome {
+        TransactionOutcome::OutcomeUnknown {
+            attempted_fingerprint: fingerprint(self.request.content),
+            expected_mode: mode,
+            replace_lock_owner: self.owner.clone(),
             cleanup_pending,
-        ));
-    }
-
-    let result = replace_while_locked(io, &request, &original_fingerprint, original.mode).await;
-    match io
-        .release_replace_lock(request.target, &replace_lock_owner)
-        .await
-    {
-        Ok(()) => result,
-        Err(release_error) => match result {
-            Ok(TransactionOutcome::Saved { .. }) => Ok(TransactionOutcome::OutcomeUnknown {
-                attempted_fingerprint: fingerprint(request.content),
-                expected_mode: original.mode,
-                replace_lock_owner,
-                cleanup_pending: true,
-            }),
-            Ok(TransactionOutcome::Conflict {
-                current_fingerprint,
-                ..
-            }) => Ok(TransactionOutcome::Conflict {
-                current_fingerprint,
-                cleanup_pending: true,
-            }),
-            Ok(TransactionOutcome::OutcomeUnknown {
-                attempted_fingerprint,
-                expected_mode,
-                replace_lock_owner: outcome_owner,
-                ..
-            }) => Ok(TransactionOutcome::OutcomeUnknown {
-                attempted_fingerprint,
-                expected_mode,
-                replace_lock_owner: outcome_owner,
-                cleanup_pending: true,
-            }),
-            Err(mut transaction_error) => {
-                transaction_error.stage = TransactionStage::ReleaseReplaceLock;
-                transaction_error.source = format!(
-                    "{}; release replace lock: {}",
-                    transaction_error.source, release_error.0
-                );
-                transaction_error.cleanup_pending = true;
-                Err(transaction_error)
-            }
-        },
+        }
     }
 }
 
-async fn replace_while_locked<IO: RemoteWriteIo>(
-    io: &IO,
-    request: &WriteRequest<'_>,
-    original_fingerprint: &str,
-    original_mode: u32,
-) -> Result<TransactionOutcome, TransactionError> {
-    let latest = match io.read_regular(request.target).await.and_then(regular) {
-        Ok(file) => file,
-        Err(source) => {
-            let cleanup_pending = cleanup(io, request.temporary).await;
-            return Err(error(
-                TransactionStage::PreReplaceRead,
-                source,
-                cleanup_pending,
-            ));
-        }
-    };
-    let latest_fingerprint = fingerprint(&latest.bytes);
-    if latest_fingerprint != request.expected_fingerprint {
-        let cleanup_pending = cleanup(io, request.temporary).await;
-        return Ok(TransactionOutcome::Conflict {
-            current_fingerprint: latest_fingerprint,
-            cleanup_pending,
-        });
+fn mark_cleanup_pending(result: &mut RemoteResult) {
+    match result {
+        Ok(
+            TransactionOutcome::Conflict {
+                cleanup_pending, ..
+            }
+            | TransactionOutcome::OutcomeUnknown {
+                cleanup_pending, ..
+            },
+        ) => *cleanup_pending = true,
+        Err(error) => error.cleanup_pending = true,
+        Ok(TransactionOutcome::Saved { .. }) => {}
+    }
+}
+
+impl<IO: RemoteWriteIo> SafeWriteIo for RemoteWrite<'_, IO> {
+    type Revision = String;
+    type Temp = Option<IO::Temp>;
+    type Outcome = TransactionOutcome;
+    type Error = TransactionError;
+
+    async fn inspect(&self, stage: TransactionStage) -> Result<Snapshot<String>, TransactionError> {
+        let file = self
+            .io
+            .read_regular(self.request.target)
+            .await
+            .and_then(regular)
+            .map_err(|source| error(stage, source))?;
+        Ok(Snapshot {
+            revision: fingerprint(&file.bytes),
+            mode: file.mode,
+        })
     }
 
-    match io.atomic_replace(request.temporary, request.target).await {
-        Ok(()) => {
-            reconcile(
-                io,
-                request,
-                original_fingerprint,
-                original_mode,
-                TransactionStage::Verify,
-            )
+    fn conflict(&self, current_fingerprint: String) -> RemoteResult {
+        Ok(TransactionOutcome::Conflict {
+            current_fingerprint,
+            cleanup_pending: false,
+        })
+    }
+
+    async fn create(&self, mode: u32) -> Result<Self::Temp, TransactionError> {
+        self.io
+            .create_exclusive(self.request.temporary, mode)
             .await
+            .map(Some)
+            .map_err(|source| error(TransactionStage::Create, source))
+    }
+
+    async fn stage(
+        &self,
+        temporary: &mut Self::Temp,
+        mode: u32,
+        bytes: &[u8],
+    ) -> Result<(), TransactionError> {
+        let mut file = temporary.take().expect("new temporary file");
+        macro_rules! prepare {
+            ($operation:expr, $stage:ident) => {
+                $operation
+                    .await
+                    .map_err(|source| error(TransactionStage::$stage, source))?
+            };
         }
-        Err(ReplaceError::StatusLost(_)) => {
-            reconcile(
-                io,
-                request,
-                original_fingerprint,
-                original_mode,
-                TransactionStage::Replace,
-            )
+        prepare!(self.io.write_all(&mut file, bytes), Write);
+        prepare!(self.io.flush(&mut file), Flush);
+        prepare!(self.io.set_mode(&mut file, mode), SetMode);
+        prepare!(self.io.sync(&mut file), Sync);
+        prepare!(self.io.close(file), Close);
+        Ok(())
+    }
+
+    async fn lock(&self) -> Result<(), TransactionError> {
+        self.io
+            .acquire_replace_lock(self.request.target, &self.owner)
             .await
+            .map_err(|source| error(TransactionStage::AcquireReplaceLock, source))
+    }
+
+    async fn publish(
+        &self,
+        _: &mut Self::Temp,
+        original: Snapshot<String>,
+    ) -> Publication<RemoteResult> {
+        let stage = match self
+            .io
+            .atomic_replace(self.request.temporary, self.request.target)
+            .await
+        {
+            Ok(()) => TransactionStage::Verify,
+            Err(ReplaceError::StatusLost(_)) => TransactionStage::Replace,
+            Err(ReplaceError::NotSent(source) | ReplaceError::Unsupported(source)) => {
+                return Publication::Retained(Err(error(
+                    TransactionStage::Replace,
+                    IoError(source),
+                )));
+            }
+        };
+        match self
+            .io
+            .read_regular(self.request.target)
+            .await
+            .and_then(regular)
+        {
+            Ok(file) if file.bytes == self.request.content && file.mode == original.mode => {
+                Publication::Consumed(Ok(TransactionOutcome::Saved {
+                    fingerprint: fingerprint(self.request.content),
+                    size: file.bytes.len() as u64,
+                }))
+            }
+            Ok(file) => {
+                let current = fingerprint(&file.bytes);
+                Publication::Retained(if current == original.revision {
+                    Err(error(
+                        stage,
+                        IoError("atomic replace did not take effect".into()),
+                    ))
+                } else {
+                    self.conflict(current)
+                })
+            }
+            Err(_) => Publication::Retained(Ok(self.unknown(original.mode, false))),
         }
-        Err(ReplaceError::NotSent(source)) | Err(ReplaceError::Unsupported(source)) => {
-            let cleanup_pending = cleanup(io, request.temporary).await;
-            Err(TransactionError {
-                stage: TransactionStage::Replace,
-                source,
-                cleanup_pending,
-            })
+    }
+
+    async fn cleanup(&self, _: &mut Self::Temp, result: &mut RemoteResult) {
+        if self.io.remove_temp(self.request.temporary).await.is_err() {
+            mark_cleanup_pending(result);
         }
+    }
+
+    async fn unlock(&self, mode: u32, mut result: RemoteResult) -> RemoteResult {
+        if let Err(release_error) = self
+            .io
+            .release_replace_lock(self.request.target, &self.owner)
+            .await
+        {
+            match &mut result {
+                Ok(TransactionOutcome::Saved { .. }) => result = Ok(self.unknown(mode, true)),
+                Err(error) => {
+                    error.stage = TransactionStage::ReleaseReplaceLock;
+                    error.source = format!(
+                        "{}; release replace lock: {}",
+                        error.source, release_error.0
+                    );
+                }
+                _ => {}
+            }
+            mark_cleanup_pending(&mut result);
+        }
+        result
     }
 }
 
