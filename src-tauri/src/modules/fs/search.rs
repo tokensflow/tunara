@@ -91,6 +91,7 @@ fn search_uncached(
 ) -> Result<SearchResponse, String> {
     // On cold or oversized trees, keep the streaming walk's bounded candidate pool.
     let scan_cap = (cap * 5).min(1000);
+    let query_is_ascii = q.is_ascii();
     let mut out: Vec<SearchHit> = Vec::with_capacity(cap.min(64));
     let mut unreadable = 0;
     for dent in walker(root_path, include_hidden).build() {
@@ -117,7 +118,7 @@ fn search_uncached(
             Ok(r) => r.to_string_lossy(),
             Err(_) => continue,
         };
-        if !index::lowercase(&rel).contains(q) {
+        if (!query_is_ascii && rel.is_ascii()) || !index::lowercase(&rel).contains(q) {
             continue;
         }
         let name = path
@@ -245,11 +246,12 @@ mod tests {
     #[test]
     fn cold_search_returns_hits_and_hands_off_to_a_background_index() {
         let root = SearchRoot::new("handoff");
-        fs::write(root.0.join("Needle"), "").unwrap();
+        fs::write(root.0.join("Cafe"), "").unwrap();
+        fs::write(root.0.join("Café"), "").unwrap();
         assert!(index::get(&root.0, false, &AtomicBool::new(false)).is_none());
-        assert_eq!(root.search("needle", 10, false), ["Needle"]);
+        assert_eq!(root.search("CAFÉ", 10, false), ["Café"]);
         root.wait_for_index(false);
-        assert_eq!(root.search("NEEDLE", 10, false), ["Needle"]);
+        assert_eq!(root.search("café", 10, false), ["Café"]);
     }
 
     #[test]
