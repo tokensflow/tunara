@@ -65,6 +65,7 @@ export function parseDelimitedTable(content: string, kind: "csv" | "tsv"): Tabul
   let row: string[] = [];
   let rowWidth = 0;
   let rowCount = 0;
+  let rowStart = 0;
   let width = 0;
   let cell = "";
   let quoted = false;
@@ -74,54 +75,36 @@ export function parseDelimitedTable(content: string, kind: "csv" | "tsv"): Tabul
     cell = "";
   };
   const pushRow = () => {
-    if (rowCount === 0 && rowWidth === 1 && row[0] === "") {
-      row = [];
-    } else {
-      if (rowCount <= MAX_ROWS) {
-        rows.push(row);
-        row = [];
-      }
+    pushCell();
+    if (rowCount || rowWidth > 1 || row[0]) {
+      if (rowCount <= MAX_ROWS) rows.push(row);
       rowCount += 1;
       width = Math.max(width, rowWidth);
     }
+    if (row.length) row = [];
     rowWidth = 0;
   };
   for (let index = 0; index < content.length; index++) {
     const ch = content[index];
-    if (quoted) {
-      if (ch === '"') {
-        if (content[index + 1] === '"') {
-          cell += '"';
-          index += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
-        cell += ch;
-      }
-      continue;
-    }
     if (ch === '"') {
-      quoted = true;
-      continue;
-    }
-    if (ch === delimiter) {
+      if (quoted && content[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (!quoted && ch === delimiter) {
       pushCell();
-      continue;
-    }
-    if (ch === "\n" || ch === "\r") {
+    } else if (!quoted && (ch === "\n" || ch === "\r")) {
       if (ch === "\r" && content[index + 1] === "\n") index += 1;
-      pushCell();
       pushRow();
-      continue;
+      rowStart = index + 1;
+    } else {
+      cell += ch;
     }
-    cell += ch;
   }
   if (quoted) return null;
-  if (cell !== "" || rowWidth > 0) {
-    pushCell();
-    pushRow();
-  }
+  if (rowStart < content.length) pushRow();
   if (rows.length === 0) return null;
   const usedNames = new Set(rows[0].filter(Boolean));
   const columns = Array.from({ length: width }, (_, index) => {
