@@ -3,10 +3,10 @@ import test from "node:test";
 import xterm from "@xterm/xterm";
 
 import {
-  TerminalSearchCache,
   buildTerminalSearchSnippet,
   compileTerminalSearch,
   createLatestSearchRunner,
+  createTerminalSearchCache,
   groupTerminalSearchMatches,
   searchTerminalSources,
   stringOffsetToCellColumn,
@@ -39,6 +39,8 @@ test("plain case-insensitive search maps lowercase expansions to source offsets"
     ["i", "İX", { start: 0, end: 1 }],
     ["\u0307", "İX", { start: 0, end: 1 }],
     ["x", "😀İX", { start: 3, end: 4 }],
+    ["k", "KKk", { start: 0, end: 1 }],
+    ["error_code", "bad_code ERROR_CODE error_code", { start: 9, end: 19 }],
     ["😀x", "İ😀Xz", { start: 1, end: 4 }],
     ["ος", "İΟΣ", { start: 1, end: 3 }],
     ["missing", "İX", null],
@@ -120,7 +122,7 @@ test("searchTerminalSources yields in slices and stops when superseded", async (
 
 test("cached search follows real xterm scrollback and re-reads only dirty ranges", async (t) => {
   const terminal = new xterm.Terminal({ cols: 80, rows: 8, scrollback: 256 });
-  const cache = new TerminalSearchCache(terminal);
+  const cache = createTerminalSearchCache(terminal);
   t.after(() => { cache.dispose(); terminal.dispose(); });
   const write = (text) => new Promise((resolve) => terminal.write(text, resolve));
   await write(Array.from({ length: 270 }, (_, i) =>

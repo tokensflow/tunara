@@ -141,13 +141,17 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
   };
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+      return;
+    }
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-      return;
-    }
-    if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "ArrowDown") {
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       if (flat.length > 0) setSelectedIndex((i) => Math.min(i + 1, flat.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -158,6 +162,14 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
       choose(flat[selectedIndex]);
     }
   }
+
+  const sessionLabel = (sessionId: string) => {
+    const session = sessionsById.get(sessionId);
+    if (!session) return { title: sessionId, detail: "" };
+    const { primary } = deriveTitle(session);
+    const detail = session.remote ? `${session.remote.user}@${session.remote.host}` : session.dir;
+    return { title: primary, detail };
+  };
 
   const statusText = state.error === "invalid-regex"
     ? t("terminal_search.invalid_regex")
@@ -199,23 +211,28 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
           placeholder={t("terminal_search.placeholder")}
           spellCheck={false}
         />
-          {([
-            [".*", t("term.search.regex"), regex, setRegex],
-            ["Aa", t("term.search.case_sensitive"), caseSensitive, setCaseSensitive],
-          ] as const).map(([text, label, pressed, setPressed]) => (
-            <button
-              key={text}
-              type="button"
-              className="hover-bg terminal-search-toggle"
-              aria-pressed={pressed}
-              title={label}
-              aria-label={label}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { setPressed(!pressed); inputRef.current?.focus(); }}
-            >
-              {text}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="hover-bg terminal-search-toggle"
+            aria-pressed={regex}
+            title={t("term.search.regex")}
+            aria-label={t("term.search.regex")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setRegex((value) => !value); inputRef.current?.focus(); }}
+          >
+            .*
+          </button>
+          <button
+            type="button"
+            className="hover-bg terminal-search-toggle"
+            aria-pressed={caseSensitive}
+            title={t("term.search.case_sensitive")}
+            aria-label={t("term.search.case_sensitive")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setCaseSensitive((value) => !value); inputRef.current?.focus(); }}
+          >
+            Aa
+          </button>
       </PaletteHeader>
         <div
           role="status"
@@ -236,18 +253,16 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
           className="no-scrollbar scroll-fade-y"
         >
           {state.groups.map((group) => {
-            const session = sessionsById.get(group.sessionId);
-            const remote = session?.remote;
-            const title = session ? deriveTitle(session).primary : group.sessionId;
-            const detail = remote ? `${remote.user}@${remote.host}` : session?.dir;
+            const label = sessionLabel(group.sessionId);
+            const remote = Boolean(sessionsById.get(group.sessionId)?.remote);
             return (
-              <div key={group.sessionId} role="group" aria-label={title}>
+              <div key={group.sessionId} role="group" aria-label={label.title}>
                 <div className="terminal-search-group">
                   <Icon icon={remote ? TerminalWindow : Terminal} size={12} />
-                  <span>{title}</span>
-                  {detail && (
+                  <span>{label.title}</span>
+                  {label.detail && (
                     <span className="terminal-search-session-detail">
-                      {detail}
+                      {label.detail}
                     </span>
                   )}
                   <span className="terminal-search-count">{group.matches.length}</span>
