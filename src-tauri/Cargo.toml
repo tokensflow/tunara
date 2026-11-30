@@ -60,6 +60,7 @@ unicode-normalization = "0.1"
 # changes, so we pin the reviewed release and bump deliberately.
 russh = "=0.65.4"
 russh-sftp = "2.3"
+futures-util = "0.3"
 # ~/.ssh & known_hosts path resolution (XDG/home dirs).
 dirs = "6"
 # Pin major.minor to the npm @tauri-apps/plugin-* packages. `tauri build`

@@ -12,7 +12,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-manifest="$repo/src-tauri/Cargo.toml"
+manifest="${TUNARA_SSH_MATRIX_MANIFEST:-$repo/src-tauri/Cargo.toml}"
 
 "$here/keygen.sh" >/dev/null
 

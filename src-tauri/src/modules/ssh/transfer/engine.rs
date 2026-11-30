@@ -3,6 +3,7 @@
 //! `resolve_session` validates A0's stable `SessionBindingV1` before returning
 //! an SFTP channel, keeping session ownership out of queue and recovery code.
 
+use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -12,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::sync::Notify;
 
 use super::super::connection::await_stage;
@@ -25,7 +26,6 @@ use super::super::{sftp, sftp_common};
 use crate::modules::pty::{PtyState, Session};
 
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(15);
-const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 const EVENT_INTERVAL: Duration = Duration::from_millis(100);
 const REGISTRY_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 const MAX_REGISTRY_TOMBSTONES: usize = 256;
@@ -473,6 +473,10 @@ async fn download_checkpoint_identity(
         .flush()
         .await
         .map_err(|error| format!("flush local download partial failed: {error}"))?;
+    local
+        .sync_data()
+        .await
+        .map_err(|error| format!("sync local download partial failed: {error}"))?;
     local_identity(path, size)
 }
 
@@ -750,23 +754,13 @@ pub async fn ssh_transfer_download(
         let session = state
             .get_for_ssh_binding(&binding)
             .ok_or("stale or invalid SSH session binding")?;
-        let (endpoint, user, host_key) = match session.as_ref() {
-            Session::Ssh(ssh) => ssh.transfer_identity(),
+        let ssh = match session.as_ref() {
+            Session::Ssh(ssh) => ssh,
             Session::Local(_) => return Err("not a remote session".into()),
         };
-        let mut remote = await_stage(
-            "open remote download",
-            CONTROL_TIMEOUT,
-            sftp.open(&remote_path),
-        )
-        .await?;
-        if resume_offset > 0 {
-            use tokio::io::AsyncSeekExt;
-            remote
-                .seek(std::io::SeekFrom::Start(resume_offset))
-                .await
-                .map_err(|error| format!("seek remote download failed: {error}"))?;
-        }
+        let (endpoint, user, host_key) = ssh.transfer_identity();
+        let bulk = ssh.transfer_sftp().await?;
+        let remote = bulk.open(&remote_path, OpenFlags::READ, FileAttributes::empty()).await?;
         let mut local = if resume_offset > 0 {
             tokio::fs::OpenOptions::new()
                 .write(true)
@@ -871,7 +865,7 @@ pub async fn ssh_transfer_download(
 
         let mut bytes_transferred = resume_offset;
         let mut last_checkpoint = Instant::now();
-        let mut buffer = vec![0_u8; 64 * 1024];
+        let cancelled = || registration.cancelled.load(Ordering::Acquire);
         emitter.emit(
             TransferPhase::Transferring,
             resume_offset,
@@ -880,30 +874,28 @@ pub async fn ssh_transfer_download(
         );
         let transfer_result: Result<(), String> = async {
             loop {
-                if registration.cancelled.load(Ordering::Acquire) {
-                    return Err("transfer cancelled".into());
-                }
-                let count = await_stage(
-                    "read remote download chunk",
-                    CHUNK_TIMEOUT,
-                    remote.read(&mut buffer),
-                )
-                .await?;
-                if count == 0 {
+                let remaining = sftp::MAX_DOWNLOAD_BYTES.saturating_sub(bytes_transferred) + 1;
+                let chunks = bulk.read_window(&remote, bytes_transferred, remaining, cancelled).await?;
+                if chunks.is_empty() {
                     break;
                 }
-                if bytes_transferred.saturating_add(count as u64) > sftp::MAX_DOWNLOAD_BYTES {
-                    return Err(format!(
-                        "remote file exceeds download limit ({} MiB)",
-                        sftp::MAX_DOWNLOAD_BYTES / (1024 * 1024)
-                    ));
+                for chunk in chunks {
+                    if cancelled() {
+                        return Err("transfer cancelled".into());
+                    }
+                    if bytes_transferred.saturating_add(chunk.len() as u64) > sftp::MAX_DOWNLOAD_BYTES {
+                        return Err(format!(
+                            "remote file exceeds download limit ({} MiB)",
+                            sftp::MAX_DOWNLOAD_BYTES / (1024 * 1024)
+                        ));
+                    }
+                    local
+                        .write_all(&chunk)
+                        .await
+                        .map_err(|error| format!("write local download partial failed: {error}"))?;
+                    bytes_transferred += chunk.len() as u64;
+                    hasher.update(chunk);
                 }
-                local
-                    .write_all(&buffer[..count])
-                    .await
-                    .map_err(|error| format!("write local download partial failed: {error}"))?;
-                bytes_transferred += count as u64;
-                hasher.update(&buffer[..count]);
                 if last_checkpoint.elapsed() >= EVENT_INTERVAL {
                     transfer_journal::checkpoint(
                         &app,
@@ -942,47 +934,27 @@ pub async fn ssh_transfer_download(
             // Metadata cannot detect an in-place, same-size source mutation.
             // Re-read the same open handle before publishing every download so
             // neither a fresh nor resumed transfer can commit torn content.
-            use tokio::io::AsyncSeekExt;
-            remote
-                .seek(std::io::SeekFrom::Start(0))
-                .await
-                .map_err(|error| format!("rewind remote download for readback failed: {error}"))?;
-            let mut readback_hash = Sha256::new();
-            let mut readback_bytes = 0_u64;
-            loop {
-                let count = await_stage(
-                    "read remote download verification",
-                    CHUNK_TIMEOUT,
-                    remote.read(&mut buffer),
-                )
-                .await?;
-                if count == 0 {
-                    break;
-                }
-                readback_bytes = readback_bytes.saturating_add(count as u64);
-                if readback_bytes > bytes_transferred {
-                    return Err("remote download verification exceeded expected size".into());
-                }
-                readback_hash.update(&buffer[..count]);
-            }
+            let (readback_bytes, readback_hash) = bulk.hash_remote(&remote, bytes_transferred, cancelled).await?;
             if readback_bytes != bytes_transferred
                 || readback_hash.finalize()[..] != hasher.clone().finalize()[..]
             {
                 return Err("remote download verification SHA-256 mismatch".into());
             }
-            Ok(())
+            bulk.close(&remote).await
         }
         .await;
 
-        let flush_result = local
-            .flush()
-            .await
-            .map_err(|error| format!("flush local download partial failed: {error}"));
-        let transfer_result = transfer_result.and(flush_result);
+        drop(bulk);
+        let snapshot_sync = if transfer_result.is_err() {
+            local.flush().await.and(local.sync_all().await)
+        } else {
+            Ok(())
+        };
         drop(local);
         let outcome = if let Err(message) = transfer_result {
             let persistence =
-                local_snapshot(&partial).and_then(|(actual_bytes, hash, identity)| {
+                snapshot_sync.map_err(|error| format!("sync local download partial failed: {error}"))
+                .and_then(|_| local_snapshot(&partial)).and_then(|(actual_bytes, hash, identity)| {
                     bytes_transferred = actual_bytes;
                     transfer_journal::checkpoint(&app, &recovery_id, actual_bytes, hash, identity)
                         .and_then(|_| transfer_journal::pause(&app, &recovery_id, false))

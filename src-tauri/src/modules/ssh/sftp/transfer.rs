@@ -9,10 +9,7 @@ use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tauri::ipc::Channel;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
-use super::{
-    remote_sibling_temp_path, sftp_for, validate_remote_edit_path, SFTP_CHUNK_TIMEOUT,
-    SFTP_CONTROL_TIMEOUT,
-};
+use super::{remote_sibling_temp_path, validate_remote_edit_path, SFTP_CONTROL_TIMEOUT};
 use crate::modules::pty::{PtyState, Session};
 use crate::modules::ssh::connection::await_stage;
 type UploadCancellationTable = HashMap<String, Arc<AtomicBool>>;
@@ -154,36 +151,17 @@ fn uncertain_upload_error(partial_path: &str) -> String {
 }
 
 async fn verify_remote_upload_content(
-    sftp: &russh_sftp::client::SftpSession,
+    sftp: &super::super::transfer::pipeline::TransferSftp,
     path: &str,
     expected_bytes: u64,
     expected_hash: &str,
+    cancelled: impl Fn() -> bool,
 ) -> Result<(), String> {
-    let mut readback = await_stage(
-        "open remote upload readback",
-        SFTP_CONTROL_TIMEOUT,
-        sftp.open(path),
-    )
-    .await?;
-    let mut remote_hash = Sha256::new();
-    let mut remote_bytes = 0_u64;
-    let mut buffer = vec![0_u8; 64 * 1024];
-    loop {
-        let count = await_stage(
-            "read remote upload readback",
-            SFTP_CHUNK_TIMEOUT,
-            readback.read(&mut buffer),
-        )
+    let handle = sftp
+        .open(path, OpenFlags::READ, FileAttributes::empty())
         .await?;
-        if count == 0 {
-            break;
-        }
-        remote_bytes = remote_bytes.saturating_add(count as u64);
-        if remote_bytes > expected_bytes {
-            return Err("remote upload readback exceeded expected size".into());
-        }
-        remote_hash.update(&buffer[..count]);
-    }
+    let (remote_bytes, remote_hash) = sftp.hash_remote(&handle, expected_bytes, cancelled).await?;
+    sftp.close(&handle).await?;
     if remote_bytes != expected_bytes || format!("{:x}", remote_hash.finalize()) != expected_hash {
         return Err("remote upload readback SHA-256 mismatch".into());
     }
@@ -359,17 +337,18 @@ pub(crate) async fn legacy_download_file(
     local_path: String,
 ) -> Result<u64, String> {
     let target = validate_download_target(&local_path)?;
-    let sftp = sftp_for(&state, id).await?;
+    let session = state.get(id).ok_or("no session")?;
+    let Session::Ssh(ssh) = session.as_ref() else {
+        return Err("not a remote session".into());
+    };
+    let sftp = ssh.transfer_sftp().await?;
 
     // Open both ends first. create_new makes the no-overwrite guarantee atomic,
     // closing the gap between validate_download_target's exists() check and this
     // write.
-    let mut remote = await_stage(
-        "open remote download",
-        SFTP_CONTROL_TIMEOUT,
-        sftp.open(&remote_path),
-    )
-    .await?;
+    let remote = sftp
+        .open(&remote_path, OpenFlags::READ, FileAttributes::empty())
+        .await?;
     let mut local = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -380,15 +359,7 @@ pub(crate) async fn legacy_download_file(
             _ => format!("write local file failed: {e}"),
         })?;
 
-    // Stream chunk-by-chunk so memory stays O(chunk), and enforce the cap with
-    // an authoritative byte COUNTER rather than the server-controlled stat size.
-    // The previous code gated on `metadata().size`, which a compromised server
-    // can under-report (or which is simply skipped when metadata() errors), and
-    // only checked the real length after the whole file was already resident —
-    // a remote-driven memory-exhaustion hole. The counter below is the only
-    // thing the size limit trusts.
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let mut buf = vec![0u8; 64 * 1024];
+    // Cap the actual bytes received, not the server's reported file size.
     let mut written: u64 = 0;
     // Any early exit from here on must delete the partial file: the local file
     // was already created with create_new, so a mid-stream failure (remote read
@@ -401,39 +372,38 @@ pub(crate) async fn legacy_download_file(
         drop(local);
         let _ = tokio::fs::remove_file(target).await;
     }
-    loop {
-        let n = match await_stage(
-            "read remote download chunk",
-            SFTP_CHUNK_TIMEOUT,
-            remote.read(&mut buf),
-        )
-        .await
-        {
-            Ok(n) => n,
-            Err(e) => {
-                cleanup_partial(local, &target).await;
-                return Err(e);
+    let result: Result<(), String> = async {
+        loop {
+            let chunks = sftp
+                .read_window(&remote, written, MAX_DOWNLOAD_BYTES - written + 1, || false)
+                .await?;
+            if chunks.is_empty() {
+                break;
             }
-        };
-        if n == 0 {
-            break;
+            for chunk in chunks {
+                written += chunk.len() as u64;
+                if written > MAX_DOWNLOAD_BYTES {
+                    return Err(format!(
+                        "remote file exceeds download limit ({} MiB)",
+                        MAX_DOWNLOAD_BYTES / (1024 * 1024)
+                    ));
+                }
+                local
+                    .write_all(&chunk)
+                    .await
+                    .map_err(|e| format!("write local file failed: {e}"))?;
+            }
         }
-        written += n as u64;
-        if written > MAX_DOWNLOAD_BYTES {
-            cleanup_partial(local, &target).await;
-            return Err(format!(
-                "remote file exceeds download limit ({} MiB)",
-                MAX_DOWNLOAD_BYTES / (1024 * 1024)
-            ));
-        }
-        if let Err(e) = local.write_all(&buf[..n]).await {
-            cleanup_partial(local, &target).await;
-            return Err(format!("write local file failed: {e}"));
-        }
+        local
+            .flush()
+            .await
+            .map_err(|e| format!("write local file failed: {e}"))?;
+        sftp.close(&remote).await
     }
-    if let Err(e) = local.flush().await {
+    .await;
+    if let Err(e) = result {
         cleanup_partial(local, &target).await;
-        return Err(format!("write local file failed: {e}"));
+        return Err(e);
     }
     Ok(written)
 }
@@ -592,8 +562,11 @@ pub(crate) async fn upload_file(
         }
     }
 
+    let bulk = ssh.transfer_sftp().await?;
+    if !validate_opened_source_here && !bulk.supports_fsync() {
+        return Err("remote SFTP server does not support durable upload checkpoints".into());
+    }
     let upload_path = if let Some((partial, offset)) = resume.clone() {
-        use tokio::io::AsyncSeekExt;
         if offset > total {
             return Err("upload resume offset exceeds source length".into());
         }
@@ -601,33 +574,24 @@ pub(crate) async fn upload_file(
             .seek(std::io::SeekFrom::Start(offset))
             .await
             .map_err(|error| format!("seek upload source for resume failed: {error}"))?;
-        let mut file = await_stage(
-            "open remote upload partial for resume",
-            SFTP_CONTROL_TIMEOUT,
-            sftp.open_with_flags(partial.clone(), OpenFlags::WRITE),
-        )
-        .await?;
-        file.seek(std::io::SeekFrom::Start(offset))
-            .await
-            .map_err(|error| format!("seek remote upload partial failed: {error}"))?;
+        let file = bulk
+            .open(&partial, OpenFlags::WRITE, FileAttributes::empty())
+            .await?;
         (partial, file)
     } else if overwrite || atomic_no_replace {
         let mut temporary = None;
         for attempt in 0..16 {
             let candidate = remote_sibling_temp_path(&remote_path, attempt)?;
-            match await_stage(
-                "create remote upload temporary file",
-                SFTP_CONTROL_TIMEOUT,
-                sftp.open_with_flags_and_attributes(
-                    candidate.clone(),
+            match bulk
+                .open(
+                    &candidate,
                     OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
                     FileAttributes {
                         permissions: Some(0o600),
                         ..FileAttributes::empty()
                     },
-                ),
-            )
-            .await
+                )
+                .await
             {
                 Ok(file) => {
                     temporary = Some((candidate, file));
@@ -651,29 +615,26 @@ pub(crate) async fn upload_file(
         {
             return Err("remote destination already exists".into());
         }
-        let file = await_stage(
-            "create remote upload destination",
-            SFTP_CONTROL_TIMEOUT,
-            sftp.open_with_flags_and_attributes(
-                remote_path.clone(),
+        let file = bulk
+            .open(
+                &remote_path,
                 OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
                 FileAttributes {
                     permissions: Some(0o600),
                     ..FileAttributes::empty()
                 },
-            ),
-        )
-        .await
-        .map_err(|error| {
-            if error.to_ascii_lowercase().contains("exist") {
-                "remote destination already exists".to_string()
-            } else {
-                error
-            }
-        })?;
+            )
+            .await
+            .map_err(|error| {
+                if error.to_ascii_lowercase().contains("exist") {
+                    "remote destination already exists".to_string()
+                } else {
+                    error
+                }
+            })?;
         (remote_path.clone(), file)
     };
-    let (partial_path, mut destination) = upload_path;
+    let (partial_path, destination) = upload_path;
     let resume_offset = resume.as_ref().map(|(_, offset)| *offset).unwrap_or(0);
     if let Err(error) = on_allocated(&partial_path, total) {
         return Err(encode_upload_error(
@@ -708,31 +669,25 @@ pub(crate) async fn upload_file(
         }
     }
     let mut buffer = vec![0_u8; 64 * 1024];
+    let cancelled = || {
+        registration.cancelled.load(Ordering::Acquire)
+            || external_cancel
+                .as_ref()
+                .is_some_and(|cancelled| cancelled.load(Ordering::Acquire))
+    };
 
     let transfer_result: Result<(), String> = async {
         loop {
-            if registration.cancelled.load(Ordering::Acquire)
-                || external_cancel
-                    .as_ref()
-                    .is_some_and(|cancelled| cancelled.load(Ordering::Acquire))
-            {
-                return Err("upload cancelled".into());
-            }
-            let count = source
-                .read(&mut buffer)
-                .await
-                .map_err(|error| format!("read upload source failed: {error}"))?;
-            if count == 0 {
+            let chunks = bulk
+                .write_window(&destination, transferred, &mut source, cancelled)
+                .await?;
+            if chunks.is_empty() {
                 break;
             }
-            await_stage(
-                "write remote upload chunk",
-                SFTP_CHUNK_TIMEOUT,
-                destination.write_all(&buffer[..count]),
-            )
-            .await?;
-            transferred = transferred.saturating_add(count as u64);
-            content_hash.update(&buffer[..count]);
+            for chunk in chunks {
+                transferred = transferred.saturating_add(chunk.len() as u64);
+                content_hash.update(chunk);
+            }
             on_checkpoint(
                 &partial_path,
                 transferred,
@@ -743,36 +698,28 @@ pub(crate) async fn upload_file(
         if let Some(initial_mode) = replacement_mode {
             let final_mode = validate_upload_replace_target(&sftp, &remote_path).await?;
             let preserved_mode = preserved_upload_mode(initial_mode, final_mode)?;
-            await_stage(
-                "preserve remote upload replacement permissions",
-                SFTP_CONTROL_TIMEOUT,
-                destination.set_metadata(FileAttributes {
+            bulk.set_metadata(
+                &destination,
+                FileAttributes {
                     permissions: Some(preserved_mode),
                     ..FileAttributes::empty()
-                }),
+                },
             )
             .await?;
-        }
-        await_stage(
-            "finish remote upload",
-            SFTP_CHUNK_TIMEOUT,
-            destination.shutdown(),
-        )
-        .await?;
-        if registration.cancelled.load(Ordering::Acquire)
-            || external_cancel
-                .as_ref()
-                .is_some_and(|cancelled| cancelled.load(Ordering::Acquire))
-        {
-            return Err("upload cancelled".into());
         }
         Ok(())
     }
     .await;
 
-    drop(destination);
-    if let Err(error) = transfer_result {
-        return Err(upload_residue_error(&partial_path, error));
+    transfer_result.map_err(|error| upload_residue_error(&partial_path, error))?;
+    bulk.close(&destination)
+        .await
+        .map_err(|error| upload_residue_error(&partial_path, error))?;
+    if cancelled() {
+        return Err(upload_residue_error(
+            &partial_path,
+            "upload cancelled".into(),
+        ));
     }
     let streamed_hash = format!("{:x}", content_hash.clone().finalize());
     if transferred != total {
@@ -830,9 +777,16 @@ pub(crate) async fn upload_file(
     // Mandatory full SFTP readback proves the server-side partial bytes before
     // any upload is committed. Exclusive creation does not stop another remote
     // process from mutating the new path.
-    verify_remote_upload_content(&sftp, &partial_path, transferred, &final_hash)
+    verify_remote_upload_content(&bulk, &partial_path, transferred, &final_hash, cancelled)
         .await
-        .map_err(|error| upload_residue_error(&partial_path, error))?;
+        .map_err(|error| {
+            let error = if cancelled() {
+                "upload cancelled".into()
+            } else {
+                error
+            };
+            upload_residue_error(&partial_path, error)
+        })?;
     if overwrite {
         let _commit_lease = on_commit(final_hash.clone())
             .map_err(|error| upload_residue_error(&partial_path, error))?;
@@ -848,7 +802,7 @@ pub(crate) async fn upload_file(
             // not unlink either pathname: SFTP cannot prove path ownership.
             return Err(uncertain_upload_error(&partial_path));
         }
-        if verify_remote_upload_content(&sftp, &remote_path, transferred, &final_hash)
+        if verify_remote_upload_content(&bulk, &remote_path, transferred, &final_hash, || false)
             .await
             .is_err()
         {
@@ -883,7 +837,7 @@ pub(crate) async fn upload_file(
                     return Err(uncertain_upload_error(&partial_path));
                 }
             }
-            if verify_remote_upload_content(&sftp, &remote_path, transferred, &final_hash)
+            if verify_remote_upload_content(&bulk, &remote_path, transferred, &final_hash, || false)
                 .await
                 .is_err()
             {
