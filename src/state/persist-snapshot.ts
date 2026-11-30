@@ -3,8 +3,8 @@ import {
   MAX_TERMINAL_SNAPSHOTS,
   MAX_TERMINAL_SNAPSHOT_SAFE_HISTORY_SIZE,
   MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE,
-} from "../modules/terminal/lib/terminal-snapshot-limits.ts";
-import { trimTerminalSnapshotSerialized } from "../modules/terminal/lib/terminal-snapshot-trim.ts";
+  trimTerminalSnapshotSerialized,
+} from "../modules/terminal/lib/terminal-snapshot-trim.ts";
 import { tailTerminalHistoryWithinUtf8Limit } from "../modules/terminal/lib/terminal-safe-history.ts";
 import { initialConnectionEvidence } from "../modules/terminal/lib/connection-state.ts";
 import { isSshAuthMethod, normalizePostConnectCommand, parseSshPort } from "../modules/ssh/hosts-model.ts";

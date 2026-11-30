@@ -7,6 +7,15 @@ import { t } from "@/modules/i18n";
 import { tryGetCurrentWindow } from "./lib/current-window";
 import { rememberBackgroundAttention } from "./lib/background-attention-state";
 
+let snapshotRestoreAnnounced = false;
+
+/** One toast per app launch when terminal snapshots are replayed, instead of a line in every terminal. */
+export function announceSnapshotRestored(): void {
+  if (snapshotRestoreAnnounced) return;
+  snapshotRestoreAnnounced = true;
+  useUIStore.getState().addToast({ title: t("terminal.restored_toast"), subtitle: "", variant: "success" });
+}
+
 /**
  * Dock bounce for a background event. Same `eventKey` never bounces twice.
  * Long commands, BEL and non-Agent OSC notifications share this bounce helper.

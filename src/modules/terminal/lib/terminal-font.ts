@@ -1,7 +1,3 @@
-/* 终端画布的字族回退与界面 --font-mono 保持一致：JetBrains Mono 内置，
-   其后按平台补系统级等宽字体，末尾用 Noto Sans Mono CJK SC 兜住 CJK，
-   避免中文字符落进非等宽字体破坏列对齐。 */
-export const TERMINAL_FONT_FAMILY = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Noto Sans Mono CJK SC", monospace';
 export const TERMINAL_FONT_LOAD_TIMEOUT_MS = 200;
 
 type FontLoader = (fontSpec: string) => Promise<unknown>;
@@ -23,6 +19,20 @@ export function buildTerminalFontFamily(fontFamily: string, nerdFontFallback: bo
     ? `"Symbols Nerd Font Mono", "Symbols Nerd Font", "MesloLGS NF", ${platformFallback}`
     : platformFallback;
   return `${base}, ${fallback}`;
+}
+
+/**
+ * addon-webgl 0.19 shares one TextureAtlas across every terminal whose render
+ * config matches (font, theme, DPR). Page merges then leave sibling panes
+ * drawing stale glyph UVs — the multi-split Codex/Grok garble that a resize
+ * "fixes" (xterm.js #6038 / #6014). Stable xterm 6.1 with the upstream fix
+ * has not shipped, so each session appends a unique, unused CSS font family.
+ * Browsers skip unknown families, so glyphs stay on JetBrains Mono; the string
+ * is only an atlas cache key.
+ */
+export function withAtlasIsolationFontFamily(fontFamily: string, sessionId?: string): string {
+  const token = sessionId?.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+  return token ? `${fontFamily}, "tunara-atlas-${token}"` : fontFamily;
 }
 
 function browserFontLoader(): FontLoader | undefined {

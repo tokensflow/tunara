@@ -3,8 +3,8 @@ import {
   MAX_TERMINAL_SNAPSHOT_SAFE_HISTORY_SIZE,
   MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE,
   MAX_TERMINAL_SNAPSHOTS,
-} from "./terminal-snapshot-limits.ts";
-import { trimTerminalSnapshotSerialized } from "./terminal-snapshot-trim.ts";
+  trimTerminalSnapshotSerialized,
+} from "./terminal-snapshot-trim.ts";
 import { tailTerminalHistoryWithinUtf8Limit } from "./terminal-safe-history.ts";
 
 const snapshots = new Map<string, PersistedTerminalSnapshot>();

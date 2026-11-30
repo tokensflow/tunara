@@ -6,8 +6,7 @@ import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "./types";
 import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity } from "@/styles/terminalTheme";
 import { requestGlobalTerminalAtlasRebuild } from "@/modules/terminal/lib/terminal-atlas-refresh";
-import { withAtlasIsolationFontFamily } from "@/modules/terminal/lib/terminal-atlas-isolation";
-import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
+import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { isTypingOutsidePane, issueFocusReturnToken, runBindingAwareContinuation, setLogicalActiveTerminalPane } from "@/modules/terminal/lib/binding-aware-async-action";
 import { isMac } from "./lib/platform";
 

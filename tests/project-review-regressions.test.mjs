@@ -512,7 +512,7 @@ test("session persistence keeps custom titles and rejects invalid stored payload
   const persist = read("src/state/persist.ts");
   const persistSnapshot = read("src/state/persist-snapshot.ts");
   const persistenceDoc = read("docs/STATE_AND_PERSISTENCE.md");
-  const terminalSnapshotLimits = read("src/modules/terminal/lib/terminal-snapshot-limits.ts");
+  const terminalSnapshotLimits = read("src/modules/terminal/lib/terminal-snapshot-trim.ts");
   const init = read("src/app/useInit.ts");
   const ui = read("src/state/ui.ts");
   const diffPanel = read("src/ui/DiffPanel.tsx");
@@ -583,7 +583,7 @@ test("session persistence keeps custom titles and rejects invalid stored payload
   assert.match(persistSnapshot, /function sanitizeTerminalSnapshot\(raw: unknown\): PersistedTerminalSnapshot \| null/);
   assert.match(terminalSnapshotLimits, /MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE = 256 \* 1024/);
   assert.match(terminalSnapshotLimits, /MAX_TERMINAL_SNAPSHOTS = 8/);
-  assert.match(persistSnapshot, /from "\.\.\/modules\/terminal\/lib\/terminal-snapshot-limits\.ts"/);
+  assert.match(persistSnapshot, /from "\.\.\/modules\/terminal\/lib\/terminal-snapshot-trim\.ts"/);
   assert.match(persistSnapshot, /Number\.isFinite\(raw\)/);
   assert.match(persistSnapshot, /trimTerminalSnapshotSerialized\(t\.serialized, MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE\)/);
   assert.match(persistSnapshot, /sort\(\(a, b\) => b\[1\]\.capturedAt - a\[1\]\.capturedAt\)/);
@@ -865,7 +865,7 @@ test("session persistence is debounced and still flushed on close", () => {
 test("terminal snapshot writes flip a dirty flag the persist backstop consumes", () => {
   const init = read("src/app/useInit.ts");
   const snap = read("src/modules/terminal/lib/terminal-snapshot.ts");
-  const terminalSnapshotLimits = read("src/modules/terminal/lib/terminal-snapshot-limits.ts");
+  const terminalSnapshotLimits = read("src/modules/terminal/lib/terminal-snapshot-trim.ts");
   const scheduler = read("src/modules/terminal/lib/terminal-snapshot-scheduler.ts");
   const terminalView = read("src/ui/TerminalView.tsx");
   const sessions = read("src/state/sessions.ts");
@@ -874,7 +874,7 @@ test("terminal snapshot writes flip a dirty flag the persist backstop consumes",
   // from disk) must NOT, since that data was just persisted.
   assert.match(terminalSnapshotLimits, /MAX_TERMINAL_SNAPSHOT_SERIALIZED_SIZE = 256 \* 1024/);
   assert.match(terminalSnapshotLimits, /MAX_TERMINAL_SNAPSHOTS = 8/);
-  assert.match(snap, /from "\.\/terminal-snapshot-limits\.ts"/);
+  assert.match(snap, /from "\.\/terminal-snapshot-trim\.ts"/);
   assert.match(scheduler, /from "\.\/terminal-snapshot\.ts"/);
   assert.match(snap, /export function consumeTerminalSnapshotDirty\(\): boolean \{/);
   assert.match(snap, /export function markTerminalSnapshotDirty\(\): void \{/);
@@ -1471,7 +1471,6 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   const terminalBlocksPure = read("src/modules/terminal/lib/terminal-blocks.ts");
   const terminalBufferRead = read("src/modules/terminal/lib/terminal-buffer-read.ts");
   const terminalPromptAgentState = read("src/modules/terminal/lib/terminal-prompt-agent-state.ts");
-  const terminalCommand = read("src/modules/terminal/lib/terminal-command.ts");
   const terminalFont = read("src/modules/terminal/lib/terminal-font.ts");
   const terminalHyperlinks = read("src/modules/terminal/lib/terminal-hyperlinks.ts");
   const terminalInstance = read("src/modules/terminal/lib/terminal-instance.ts");
@@ -1490,7 +1489,7 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   const sidebarHeader = read("src/ui/SidebarDirGroupHeader.tsx");
 
   assert.match(terminal, /import \{ TerminalViewChrome \} from "\.\/TerminalViewChrome"/);
-  assert.match(terminal, /import \{ createInputQueueFullWarner, emitTerminalNotification, reportTerminalInitializationFailure, requestInformationalAttention, safeDispose \} from "\.\/terminal-attention"/);
+  assert.match(terminal, /import \{ announceSnapshotRestored, createInputQueueFullWarner, emitTerminalNotification, reportTerminalInitializationFailure, requestInformationalAttention, safeDispose \} from "\.\/terminal-attention"/);
   assert.match(terminal, /registerTerminalClipboardHandler\(term/);
   assert.match(terminal, /registerTerminalDeviceAttributesHandler\(term/);
   assert.match(terminal, /terminalClipboardWrite/);
@@ -1527,11 +1526,10 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   assert.match(terminal, /import \{ useTerminalSearch \} from "\.\/useTerminalSearch"/);
   assert.doesNotMatch(terminal, /useTerminalQuickSelect/);
   assert.match(terminal, /import \{ [^}]*\buseTerminalRuntimeSync\b[^}]*\} from "\.\/useTerminalRuntimeSync"/);
-  assert.match(terminal, /import \{ extractCommandFromBuffer, resolveTerminalCommandText \} from "@\/modules\/terminal\/lib\/terminal-buffer-read"/);
+  assert.match(terminal, /import \{ extractCommandFromBuffer, isMeaningfulCommand, resolveTerminalCommandText \} from "@\/modules\/terminal\/lib\/terminal-buffer-read"/);
   assert.match(terminal, /pendingSubmittedShellCommand = trimmed/);
   assert.match(terminal, /resolveTerminalCommandText\([\s\S]*submittedCommand[\s\S]*extractCommandFromBuffer/);
   assert.match(terminal, /import \{ createPromptAgentScreenStateTracker \} from "@\/modules\/terminal\/lib\/terminal-prompt-agent-state"/);
-  assert.match(terminal, /import \{ isMeaningfulCommand \} from "@\/modules\/terminal\/lib\/terminal-command"/);
   assert.match(terminal, /import \{ waitForTerminalFontReady \} from "@\/modules\/terminal\/lib\/terminal-font"/);
   assert.match(terminal, /import \{ createTerminalHyperlinkHandler \} from "@\/modules\/terminal\/lib\/terminal-hyperlinks"/);
   assert.match(terminal, /import \{ createTerminalInstance \} from "@\/modules\/terminal\/lib\/terminal-instance"/);
@@ -1667,7 +1665,7 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   assert.doesNotMatch(terminalPromptAgentState, /CODEX_DATA_BURST_BUSY_THRESHOLD|dataBurstCount/);
   assert.match(terminalPromptAgentState, /PROMPT_AGENT_STATE_CHECK_DELAY_MS/);
   assert.match(terminalPromptAgentState, /detectPromptAgentScreenState\(current\.agent, tail\)/);
-  assert.match(terminalCommand, /export function isMeaningfulCommand/);
+  assert.match(terminalBufferRead, /export function isMeaningfulCommand/);
   assert.match(terminalFont, /export const TERMINAL_FONT_LOAD_TIMEOUT_MS = 200/);
   assert.match(terminalFont, /export function buildTerminalFontFamily/);
   assert.match(terminalFont, /export async function waitForTerminalFontReady/);

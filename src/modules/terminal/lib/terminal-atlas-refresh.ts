@@ -32,7 +32,7 @@ export function createWebglAtlasRebuilder(
  * glyphs (colored CJK at retina DPR), addon-webgl 0.19 corrupts a shared
  * texture atlas — page merges run mid-frame and mutate glyph page/UV state
  * already baked into vertex buffers. Split panes now isolate atlases (see
- * terminal-atlas-isolation.ts); this pressure path still covers the single-
+ * withAtlasIsolationFontFamily); this pressure path still covers the single-
  * pane CJK churn case and idle GPU reclaim. The buffer content stays
  * correct; only rendering garbles, which is why a resize (which clears the
  * atlas) always fixed it.

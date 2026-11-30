@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isMeaningfulCommand } from "../src/modules/terminal/lib/terminal-command.ts";
+import { isMeaningfulCommand } from "../src/modules/terminal/lib/terminal-buffer-read.ts";
 import { terminalFileViewerCommand } from "../src/modules/terminal/lib/shell-command.ts";
 
 test("isMeaningfulCommand treats common noise commands as not meaningful", () => {

@@ -2,8 +2,7 @@ import { Terminal, type ILinkHandler } from "@xterm/xterm";
 import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "@/ui/types";
 import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity } from "@/styles/terminalTheme";
-import { withAtlasIsolationFontFamily } from "./terminal-atlas-isolation.ts";
-import { buildTerminalFontFamily } from "./terminal-font.ts";
+import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "./terminal-font.ts";
 
 interface TerminalInstanceOptions {
   fontSize: number;
