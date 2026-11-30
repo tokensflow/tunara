@@ -1,0 +1,118 @@
+.terminal-search-toggle.hover-bg {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--r-badge-sm);
+  flex-shrink: 0;
+  color: var(--c-text-5);
+  background: transparent;
+}
+
+.terminal-search-toggle.hover-bg[aria-pressed="true"] {
+  color: var(--c-accent-text);
+  background: var(--c-accent-bg-light);
+  border-color: var(--c-accent-border);
+}
+
+.terminal-search-status {
+  padding: 6px 16px;
+  font-size: var(--fs-meta);
+  color: var(--c-text-5);
+}
+
+.terminal-search-status[data-empty="true"] { padding: 0; }
+.terminal-search-status[data-error="true"] { color: var(--c-error); }
+.terminal-search-status[data-results="true"] { border-bottom: 1px solid var(--c-border-1); }
+
+.terminal-search-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px 4px;
+  font-size: var(--fs-meta);
+  color: var(--c-text-4);
+  font-weight: 700;
+  min-width: 0;
+}
+
+.terminal-search-group > span:not(.terminal-search-count),
+.terminal-search-command,
+.terminal-search-snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-search-session-detail,
+.terminal-search-count {
+  font-weight: 400;
+  color: var(--c-text-5);
+}
+
+.terminal-search-session-detail {
+  font-family: var(--font-mono);
+  min-width: 0;
+}
+
+.terminal-search-count {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.terminal-search-option {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 14px;
+  margin: 0 6px;
+  cursor: pointer;
+  border-radius: var(--r-btn);
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+  min-width: 0;
+}
+
+.terminal-search-option[aria-selected="true"],
+.terminal-search-snippet mark {
+  background: var(--c-accent-bg-light);
+}
+
+.terminal-search-row {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.terminal-search-line,
+.terminal-search-command {
+  font-size: var(--fs-meta);
+  color: var(--c-text-5);
+  font-family: var(--font-mono);
+}
+
+.terminal-search-line {
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: right;
+}
+
+.terminal-search-command { padding-left: 54px; }
+
+.terminal-search-snippet {
+  font-size: var(--fs-secondary);
+  font-family: var(--font-mono);
+  color: var(--c-text-2);
+  white-space: pre;
+  min-width: 0;
+}
+
+.terminal-search-snippet mark {
+  color: var(--c-accent-text);
+  border-radius: 2px;
+  font-weight: 600;
+}

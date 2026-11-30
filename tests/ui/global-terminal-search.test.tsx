@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Terminal } from "@xterm/xterm";
+import { Terminal } from "@xterm/xterm";
 import { useSessionsStore } from "@/state/sessions";
 import { registerTerminalActions } from "@/modules/terminal/lib/terminal-action-registry";
 import type { TerminalCommandBlock } from "@/modules/terminal/lib/terminal-blocks";
@@ -43,6 +43,27 @@ function fakeTerminal(lines: string[]) {
 const cleanups: Array<() => void> = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
+});
+
+test("incremental search reuses scrollback and sees writes to the live screen", async () => {
+  useSessionsStore.setState({ sessions: [local], activeSessionId: local.id });
+  const terminal = new Terminal({ cols: 80, rows: 8, scrollback: 256 });
+  const write = (text: string) => new Promise<void>((resolve) => terminal.write(text, resolve));
+  cleanups.push(() => terminal.dispose());
+  await write("NEEDLE archive\r\n" + "unchanged\r\n".repeat(135) + "NEEDLE old");
+  const getLine = vi.spyOn(terminal.buffer.normal, "getLine");
+  cleanups.push(registerTerminalActions(local.id, { terminal, openSearch: vi.fn() }));
+  render(<GlobalTerminalSearch onClose={vi.fn()} />);
+
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "needle" } });
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("2 matches in 1 terminals"));
+  getLine.mockClear();
+  await write("\r\x1b[2KNEEDLE new");
+  fireEvent.change(input, { target: { value: "needle n" } });
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1 matches in 1 terminals"));
+  expect(screen.getByRole("option").textContent).toContain("NEEDLE new");
+  expect(getLine.mock.calls.length).toBeLessThan(64);
 });
 
 test("searches every open terminal, groups by session and reveals the chosen match", async () => {

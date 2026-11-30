@@ -9,7 +9,7 @@ import { bindingAwareAsyncAction, issueFocusReturnToken, recordTerminalFocusInte
 import { findKeybindingConflict, matchesKeybinding, TERMINAL_KEYBINDING_ACTIONS, type TerminalKeybindingAction } from "@/modules/config/keybindings";
 import { isMac } from "@/ui/lib/platform";
 import type { TerminalCommandBlock } from "./terminal-blocks";
-import { stringOffsetToCellColumn, type TerminalSearchSource } from "./cross-session-search";
+import { createTerminalSearchCache, stringOffsetToCellColumn, type TerminalSearchCache, type TerminalSearchSource } from "./cross-session-search";
 
 interface TerminalActions {
   terminal: Terminal;
@@ -17,15 +17,18 @@ interface TerminalActions {
   isAtFreshShellPrompt?: () => boolean;
   revealAttention?: () => void;
   getBlocks?: () => readonly TerminalCommandBlock[];
+  searchCache?: TerminalSearchCache;
 }
 
 const actions = new Map<string, TerminalActions>();
 const menuActions = new Map<string, () => void>();
 
 export function registerTerminalActions(sessionId: string, value: TerminalActions): () => void {
-  actions.set(sessionId, value);
+  const registration = { ...value };
+  actions.set(sessionId, registration);
   return () => {
-    if (actions.get(sessionId) === value) actions.delete(sessionId);
+    registration.searchCache?.dispose();
+    if (actions.get(sessionId) === registration) actions.delete(sessionId);
   };
 }
 
@@ -81,10 +84,12 @@ export function searchActiveTerminal(sessionId: string): void {
 export function listTerminalSearchSources(): TerminalSearchSource[] {
   return [...actions.entries()].map(([sessionId, registration]) => {
     const buffer = registration.terminal.buffer.normal;
+    if (buffer.baseY > 0) registration.searchCache ??= createTerminalSearchCache(registration.terminal);
     return {
       sessionId,
       lineCount: buffer.length,
       readLine: (row: number) => buffer.getLine(row)?.translateToString(true),
+      cache: registration.searchCache,
       blocks: registration.getBlocks?.() ?? [],
     };
   });

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import xterm from "@xterm/xterm";
 
 import {
   buildTerminalSearchSnippet,
   compileTerminalSearch,
   createLatestSearchRunner,
+  createTerminalSearchCache,
   groupTerminalSearchMatches,
   searchTerminalSources,
   stringOffsetToCellColumn,
@@ -37,6 +39,8 @@ test("plain case-insensitive search maps lowercase expansions to source offsets"
     ["i", "İX", { start: 0, end: 1 }],
     ["\u0307", "İX", { start: 0, end: 1 }],
     ["x", "😀İX", { start: 3, end: 4 }],
+    ["k", "KKk", { start: 0, end: 1 }],
+    ["error_code", "bad_code ERROR_CODE error_code", { start: 9, end: 19 }],
     ["😀x", "İ😀Xz", { start: 1, end: 4 }],
     ["ος", "İΟΣ", { start: 1, end: 3 }],
     ["missing", "İX", null],
@@ -114,6 +118,68 @@ test("searchTerminalSources yields in slices and stops when superseded", async (
   assert.ok(outcome.scannedLines < lines.length);
   assert.ok(progress.length >= 1);
   assert.ok(progress.every((snapshot) => !snapshot.done));
+});
+
+test("cached search follows real xterm scrollback and re-reads only dirty ranges", async (t) => {
+  const terminal = new xterm.Terminal({ cols: 80, rows: 8, scrollback: 256 });
+  const cache = createTerminalSearchCache(terminal);
+  t.after(() => { cache.dispose(); terminal.dispose(); });
+  const write = (text) => new Promise((resolve) => terminal.write(text, resolve));
+  await write(Array.from({ length: 270 }, (_, i) =>
+    `BUILD ${i} ${i % 31 === 0 ? "😀İ ERROR" : "ok"}\r\n`).join("") + "ERROR old");
+
+  async function verify(query, options = { regex: false, caseSensitive: false }, limits = {}) {
+    const buffer = terminal.buffer.normal;
+    const readLine = (row) => buffer.getLine(row)?.translateToString(true);
+    const source = { sessionId: "real", lineCount: buffer.length, readLine };
+    const { find } = compileTerminalSearch(query, options);
+    const expected = await searchTerminalSources([source], find, { ...limits, yieldToHost: immediate });
+    let reads = 0;
+    const actual = await searchTerminalSources([{
+      ...source,
+      cache,
+      readLine: (row) => { reads++; return readLine(row); },
+    }], find, { ...limits, yieldToHost: immediate });
+    assert.deepEqual(actual, expected);
+    return { reads, ...actual };
+  }
+
+  assert.equal((await verify("err")).reads, 264);
+  assert.equal((await verify("err")).reads, 8);
+  assert.equal((await verify("error")).reads, 8);
+  const limited = await verify("error", undefined, { maxResultsPerSession: 2 });
+  assert.equal(limited.matches.length, 2);
+  assert.equal(limited.truncated, true);
+
+  await write("\r\x1b[2KERROR changed");
+  assert.equal((await verify("error")).matches[0].text, "ERROR changed");
+  const beforeScroll = (await verify("error")).matches.find(({ text }) => text.includes("BUILD 248"));
+  await write("\r\nERROR appended");
+  const afterScroll = await verify("error");
+  assert.ok(afterScroll.reads < 264);
+  assert.equal(afterScroll.matches.find(({ text }) => text === beforeScroll.text).row, beforeScroll.row - 1);
+  assert.equal(afterScroll.matches[0].text, "ERROR appended");
+
+  await write("\x1b[?1049hERROR alt");
+  assert.equal((await verify("error alt")).matches.length, 0);
+  await write("\x1b[?1049l");
+  const regex = { regex: true, caseSensitive: false };
+  await verify("error|^", regex);
+  assert.ok((await verify("error|^", regex)).reads < 264);
+
+  terminal.resize(9, 8);
+  assert.ok((await verify("error")).reads > 132);
+  terminal.clear();
+  assert.equal((await verify("build")).matches.length, 0);
+  await write("fresh\r\n".repeat(270));
+  await verify("fresh");
+  await write("\x1b[3J");
+  assert.ok((await verify("fresh")).scannedLines <= 8);
+  await write("old-tag\r\n".repeat(270));
+  assert.ok((await verify("old-tag")).matches.length > 0);
+  terminal.reset();
+  await write("new-tag\r\n".repeat(270));
+  assert.equal((await verify("old-tag")).matches.length, 0);
 });
 
 test("createLatestSearchRunner cancels every earlier run", () => {
