@@ -7,16 +7,18 @@ use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::{
-    content_fingerprint, remote_sibling_temp_path, validate_remote_edit_path,
-    MAX_TEXT_PREVIEW_BYTES, SFTP_CONTROL_TIMEOUT, SFTP_PREVIEW_TIMEOUT,
+    content_fingerprint, validate_remote_edit_path, MAX_TEXT_PREVIEW_BYTES, SFTP_CONTROL_TIMEOUT,
+    SFTP_PREVIEW_TIMEOUT,
 };
 use crate::modules::pty::{PtyState, Session};
 use crate::modules::ssh::connection::await_stage;
 use crate::modules::ssh::diagnostics::SessionBindingV1;
 use crate::modules::ssh::safe_write::{
-    write_text_transaction, IoError, RemoteFile, RemoteFileKind, RemoteWriteIo, ReplaceError,
-    TransactionOutcome, TransactionStage, WriteRequest,
+    write_remote_text, IoError, RemoteFile, RemoteFileKind, RemoteWriteIo, ReplaceError,
+    TransactionOutcome,
 };
+#[cfg(test)]
+use crate::modules::ssh::safe_write::{write_text_transaction, WriteRequest};
 const SFTP_WRITE_TIMEOUT: Duration = Duration::from_secs(60);
 
 const REPLACE_LOCK_STALE_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -204,36 +206,9 @@ pub async fn ssh_fs_write_text_file(
         &binding,
         binding.physical_pty_id,
     );
-    let mut outcome = None;
-    for attempt in 0..16 {
-        let temporary = remote_sibling_temp_path(&path, attempt)?;
-        match write_text_transaction(
-            &adapter,
-            write_lock.as_ref(),
-            WriteRequest {
-                target: &path,
-                temporary: &temporary,
-                content: content.as_bytes(),
-                expected_fingerprint: &expected_fingerprint,
-            },
-        )
-        .await
-        {
-            Err(error)
-                if error.stage == TransactionStage::Create
-                    && error.source.to_ascii_lowercase().contains("exist") =>
-            {
-                continue;
-            }
-            result => {
-                outcome = Some(result);
-                break;
-            }
-        }
-    }
-    let outcome = outcome
-        .ok_or_else(|| "could not allocate remote temporary file after 16 attempts".to_string())?
-        .map_err(|error| error.to_string())?;
+    let outcome = write_remote_text(
+        &adapter, write_lock.as_ref(), &path, &expected_fingerprint, content.as_bytes(),
+    ).await?;
     match outcome {
         TransactionOutcome::Saved { fingerprint, size } => {
             Ok(crate::modules::fs::file::WriteResult::Saved { fingerprint, size })

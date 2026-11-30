@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use proptest::prelude::*;
 
-use crate::modules::ssh::transfer::wire::validate_download_target;
+use crate::modules::ssh::transfer::download_target::validate_download_target;
 
 const RC_FILES: [&str; 6] = [
     ".zshrc", ".zshenv", ".bashrc", ".profile", ".inputrc", ".login",

@@ -1,8 +1,8 @@
+pub(crate) mod download_target;
 pub mod engine;
 pub mod legacy;
 pub mod manifest;
 pub mod upload_plan;
-pub(crate) mod wire;
 
 use crate::modules::ssh::remote_fs::RemotePathKindV1;
 
@@ -23,6 +23,14 @@ pub(crate) fn remote_kind_from_unix_mode(mode: u32) -> Option<RemotePathKindV1> 
         S_IFDIR => Some(RemotePathKindV1::Directory),
         S_IFLNK => Some(RemotePathKindV1::Symlink),
         _ => None,
+    }
+}
+
+fn join_remote(parent: &str, name: &str) -> String {
+    if parent == "/" {
+        format!("/{name}")
+    } else {
+        format!("{parent}/{name}")
     }
 }
 

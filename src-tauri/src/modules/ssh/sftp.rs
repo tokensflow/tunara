@@ -25,7 +25,7 @@ mod read;
 mod sandbox_proptests;
 mod write;
 
-pub(crate) use super::transfer::wire::{
+pub(crate) use super::transfer::engine::{
     cancel_upload, legacy_download_file, legacy_upload_file, UploadProgress,
 };
 pub(crate) use browse::resolve_remote_file_jump;
@@ -224,8 +224,7 @@ pub(super) fn remote_sibling_temp_path(path: &str, attempt: u32) -> Result<Strin
     // Unpredictability is part of cleanup safety: a remote process must not be
     // able to guess this pathname and substitute an unrelated file before a
     // failed/cancelled transaction removes its residue.
-    let mut random = [0_u8; 16];
-    getrandom::fill(&mut random)
+    let random = super::safe_write::temporary_nonce()
         .map_err(|_| "could not generate a secure remote temporary name".to_string())?;
     let nonce: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
     Ok(parent

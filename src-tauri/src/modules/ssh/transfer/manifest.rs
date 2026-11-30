@@ -14,6 +14,8 @@ use crate::modules::ssh::remote_fs::commands::{lstat_identity_bounded, validate_
 use crate::modules::ssh::remote_fs::RemotePathKindV1;
 use crate::modules::ssh::sftp_common;
 
+use super::join_remote;
+
 pub const MAX_DEPTH: u32 = 32;
 pub const MAX_ENTRIES: u32 = 10_000;
 pub const MAX_PATH_BYTES: u32 = 4_096;
@@ -410,7 +412,7 @@ fn local_manifest(root: &Path, limits: Limits) -> Result<FolderManifest, String>
 }
 
 #[cfg(unix)]
-fn same_identity(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+pub(super) fn same_identity(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
     a.dev() == b.dev() && a.ino() == b.ino()
 }
@@ -568,14 +570,6 @@ fn remaining(deadline: tokio::time::Instant) -> Result<Duration, String> {
         .checked_duration_since(tokio::time::Instant::now())
         .filter(|duration| !duration.is_zero())
         .ok_or_else(|| "remote directory traversal timed out after 30s".to_string())
-}
-
-fn join_remote(parent: &str, name: &str) -> String {
-    if parent == "/" {
-        format!("/{name}")
-    } else {
-        format!("{parent}/{name}")
-    }
 }
 
 fn hinted_kind(mode: Option<u32>) -> Option<RemotePathKindV1> {

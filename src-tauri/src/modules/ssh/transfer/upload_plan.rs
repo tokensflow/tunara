@@ -6,6 +6,7 @@
 //! never retried after an uncertain outcome; the reconcile command only
 //! observes requests already issued by materialization.
 
+use super::join_remote;
 use super::manifest::{
     local_upload_manifest, ManifestEntryKind, ManifestLimits, MAX_ENTRIES, MAX_PATH_BYTES,
 };
@@ -284,14 +285,6 @@ fn opaque_token() -> Result<String, String> {
 
 fn safe(error: String) -> String {
     crate::modules::ssh::safe_ipc_error(crate::modules::ssh::SshIpcErrorKind::Manifest, error)
-}
-
-fn join_remote(root: &str, relative: &str) -> String {
-    if root == "/" {
-        format!("/{relative}")
-    } else {
-        format!("{root}/{relative}")
-    }
 }
 
 fn relative_parent(path: &str) -> &str {

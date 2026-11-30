@@ -3,7 +3,8 @@
 //! `resolve_session` validates A0's stable `SessionBindingV1` before returning
 //! an SFTP channel, keeping session ownership out of queue and recovery code.
 
-use serde::{Deserialize, Serialize};
+use russh_sftp::protocol::{FileAttributes, OpenFlags};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom};
@@ -12,20 +13,25 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::Notify;
 
 use super::super::connection::await_stage;
 use super::super::diagnostics::SessionBindingV1;
+use super::super::safe_write::{allocate_remote_temporary, remote_creation_collision};
+use super::super::sftp::{sftp_for, validate_remote_edit_path};
 use super::super::sftp_common;
 use super::super::transfer_journal::{
     self, PartialIdentity, RecoveryObservation, RecoveryPreparation, SourceIdentity,
     TransferJournalRecord,
 };
-use super::wire::{self, CONTROL_TIMEOUT};
+use super::download_target::{ensure_download_parents, validate_download_target};
 use crate::modules::pty::{PtyState, Session};
 
 const EVENT_INTERVAL: Duration = Duration::from_millis(100);
+const CONTROL_TIMEOUT: Duration = Duration::from_secs(15);
+const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_DOWNLOAD_BYTES: u64 = 100 * 1024 * 1024;
 const REGISTRY_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 const MAX_REGISTRY_TOMBSTONES: usize = 256;
 
@@ -44,6 +50,7 @@ enum AttemptStatus {
 #[derive(Default)]
 struct Registry {
     active: HashMap<TransferKey, (AttemptStatus, Arc<AtomicBool>)>,
+    uploads: HashMap<String, Arc<AtomicBool>>,
     pending_cancels: VecDeque<(Instant, TransferKey)>,
     completed: VecDeque<(Instant, TransferKey)>,
 }
@@ -359,8 +366,6 @@ pub fn ssh_transfer_cancel(transfer_id: String, attempt: u32) -> CancelResult {
         }
         cancelled.store(true, Ordering::Release);
         permits().changed.notify_waiters();
-        // The compatibility upload loop also has a legacy cancellation flag.
-        let _ = wire::cancel_upload(key.transfer_id);
         return CancelResult::Accepted;
     }
     if registry
@@ -595,10 +600,8 @@ impl OpenedUploadSource {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            if path_metadata.dev() != metadata.dev()
-                || path_metadata.ino() != metadata.ino()
-                || snapshot_metadata.dev() != metadata.dev()
-                || snapshot_metadata.ino() != metadata.ino()
+            if !super::manifest::same_identity(&path_metadata, &metadata)
+                || !super::manifest::same_identity(&snapshot_metadata, &metadata)
             {
                 return Err("upload source changed while it was being opened".into());
             }
@@ -750,9 +753,9 @@ pub async fn ssh_transfer_download(
         };
 
         if create_parents == Some(true) {
-            wire::ensure_download_parents(&local_path)?;
+            ensure_download_parents(&local_path)?;
         }
-        let target = wire::validate_download_target(&local_path)?;
+        let target = validate_download_target(&local_path)?;
         let resume_record = match recovery_id.as_deref() {
             Some(recovery_id) => Some(validated_resume_record(
                 transfer_journal::ssh_transfer_recovery_prepare(
@@ -796,34 +799,7 @@ pub async fn ssh_transfer_download(
             Session::Ssh(ssh) => ssh.transfer_identity(),
             Session::Local(_) => return Err("not a remote session".into()),
         };
-        let mut remote = await_stage(
-            "open remote download",
-            CONTROL_TIMEOUT,
-            sftp.open(&remote_path),
-        )
-        .await?;
-        if resume_offset > 0 {
-            use tokio::io::AsyncSeekExt;
-            remote
-                .seek(std::io::SeekFrom::Start(resume_offset))
-                .await
-                .map_err(|error| format!("seek remote download failed: {error}"))?;
-        }
-        let mut local = if resume_offset > 0 {
-            tokio::fs::OpenOptions::new()
-                .write(true)
-                .append(true)
-                .open(&partial)
-                .await
-                .map_err(|error| format!("open local download partial failed: {error}"))?
-        } else {
-            tokio::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&partial)
-                .await
-                .map_err(|error| format!("create local download partial failed: {error}"))?
-        };
+        let (mut remote, mut local) = open_download(&sftp, &remote_path, &partial, resume_offset, false).await?;
 
         let initial_identity = local_identity(&partial, resume_offset)?;
         if resume_record
@@ -919,7 +895,7 @@ pub async fn ssh_transfer_download(
             true,
         );
         let transfer_result: Result<(), String> = async {
-            wire::stream_download(
+            stream_download(
                 &mut remote,
                 &mut local,
                 &mut bytes_transferred,
@@ -962,7 +938,7 @@ pub async fn ssh_transfer_download(
                 .seek(std::io::SeekFrom::Start(0))
                 .await
                 .map_err(|error| format!("rewind remote download for readback failed: {error}"))?;
-            wire::verify_remote_content(
+            verify_remote_content(
                 &mut remote,
                 bytes_transferred,
                 &format!("{:x}", hasher.clone().finalize()),
@@ -1178,27 +1154,793 @@ pub async fn ssh_transfer_download(
     })
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LegacyUploadError {
-    kind: String,
+struct UploadRegistration<'a> {
+    id: &'a str,
+    attempt: Option<&'a Registration>,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl<'a> UploadRegistration<'a> {
+    fn register(id: &'a str, attempt: Option<&'a Registration>) -> Result<Self, String> {
+        if id.is_empty() || id.len() > 128 {
+            return Err("invalid upload transfer id".into());
+        }
+        let mut registry = registry().lock().unwrap_or_else(|p| p.into_inner());
+        if registry.uploads.contains_key(id) {
+            return Err("upload transfer id is already active".into());
+        }
+        let cancelled = attempt.map_or_else(Arc::<AtomicBool>::default, |attempt| {
+            Arc::clone(&attempt.cancelled)
+        });
+        registry.uploads.insert(id.into(), Arc::clone(&cancelled));
+        Ok(Self {
+            id,
+            attempt,
+            cancelled,
+        })
+    }
+
+    fn begin_commit(&self) -> Result<(), String> {
+        let mut registry = registry().lock().unwrap_or_else(|p| p.into_inner());
+        if self.cancelled.load(Ordering::Acquire) {
+            return Err("upload cancelled".into());
+        }
+        if let Some(attempt) = self.attempt {
+            let (status, _) = registry
+                .active
+                .get_mut(&attempt.key)
+                .ok_or("upload attempt no longer active")?;
+            *status = AttemptStatus::Committing;
+        }
+        registry.uploads.remove(self.id);
+        Ok(())
+    }
+}
+
+impl Drop for UploadRegistration<'_> {
+    fn drop(&mut self) {
+        let mut registry = registry().lock().unwrap_or_else(|p| p.into_inner());
+        if registry
+            .uploads
+            .get(self.id)
+            .is_some_and(|flag| Arc::ptr_eq(flag, &self.cancelled))
+        {
+            registry.uploads.remove(self.id);
+        }
+    }
+}
+
+pub(crate) fn cancel_upload(transfer_id: String) -> bool {
+    let registry = registry().lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(cancelled) = registry.uploads.get(&transfer_id) {
+        cancelled.store(true, Ordering::Release);
+        true
+    } else {
+        false
+    }
+}
+
+#[derive(Clone, Serialize)]
+pub struct UploadProgress {
+    pub(crate) transferred: u64,
+    pub(crate) total: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UploadFailureKind {
+    Failed,
+    Partial,
+    Cancelled,
+    Changed,
+    Uncertain,
+}
+
+struct UploadFailure {
+    kind: UploadFailureKind,
+    message: String,
     residue_path: Option<String>,
 }
 
-fn parse_upload_error(error: String, bytes_transferred: u64) -> TransferOutcome {
-    let parsed = error
-        .strip_prefix("tunaraUploadError:")
-        .and_then(|json| serde_json::from_str::<LegacyUploadError>(json).ok());
-    let Some(parsed) = parsed else {
-        return failed_outcome(bytes_transferred, error, None);
+impl From<String> for UploadFailure {
+    fn from(message: String) -> Self {
+        Self {
+            kind: UploadFailureKind::Failed,
+            message,
+            residue_path: None,
+        }
+    }
+}
+
+impl From<&str> for UploadFailure {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
+impl UploadFailure {
+    fn legacy_message(self) -> String {
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct LegacyUploadError<'a> {
+            kind: &'static str,
+            message: &'a str,
+            residue_path: &'a str,
+        }
+        let Some(residue_path) = self.residue_path.as_deref() else {
+            return self.message;
+        };
+        let kind = match self.kind {
+            UploadFailureKind::Failed => "failed",
+            UploadFailureKind::Partial => "partial",
+            UploadFailureKind::Cancelled => "cancelled",
+            UploadFailureKind::Changed => "changed",
+            UploadFailureKind::Uncertain => "uncertain",
+        };
+        serde_json::to_string(&LegacyUploadError {
+            kind,
+            message: &self.message,
+            residue_path,
+        })
+        .map_or_else(|_| self.message, |json| format!("tunaraUploadError:{json}"))
+    }
+
+    fn into_outcome(self, bytes_transferred: u64) -> TransferOutcome {
+        match self.kind {
+            UploadFailureKind::Uncertain => {
+                unknown_outcome(bytes_transferred, self.message, self.residue_path)
+            }
+            UploadFailureKind::Cancelled => TransferOutcome::Cancelled {
+                bytes_transferred,
+                residue_path: self.residue_path,
+            },
+            _ => failed_outcome(bytes_transferred, self.message, self.residue_path),
+        }
+    }
+}
+
+fn upload_residue_error(partial_path: &str, message: String) -> UploadFailure {
+    // SFTP cannot conditionally unlink the inode we originally opened.
+    let kind = if message == "upload cancelled" {
+        UploadFailureKind::Cancelled
+    } else if message.contains("permissions changed during upload") {
+        UploadFailureKind::Changed
+    } else {
+        UploadFailureKind::Partial
     };
-    match parsed.kind.as_str() {
-        "uncertain" => unknown_outcome(bytes_transferred, error, parsed.residue_path),
-        "cancelled" => TransferOutcome::Cancelled {
-            bytes_transferred,
-            residue_path: parsed.residue_path,
+    UploadFailure {
+        kind,
+        message,
+        residue_path: Some(partial_path.into()),
+    }
+}
+
+fn uncertain_upload_error(partial_path: &str) -> UploadFailure {
+    UploadFailure {
+        kind: UploadFailureKind::Uncertain,
+        message:
+            "upload outcome unknown after replacement; refresh the remote directory before retrying"
+                .into(),
+        residue_path: Some(partial_path.into()),
+    }
+}
+
+/// Download a remote file to a local path. The destination is validated to a
+/// safe location (see `validate_download_target`) because the bytes are
+/// remote-controlled. Streamed chunk-by-chunk (O(chunk) memory) and aborted
+/// once a byte counter exceeds MAX_DOWNLOAD_BYTES.
+pub(crate) async fn legacy_download_file(
+    state: tauri::State<'_, PtyState>,
+    id: u32,
+    remote_path: String,
+    local_path: String,
+) -> Result<u64, String> {
+    let target = validate_download_target(&local_path)?;
+    let sftp = sftp_for(&state, id).await?;
+
+    let (mut remote, mut local) = open_download(&sftp, &remote_path, &target, 0, true).await?;
+
+    let mut written = 0;
+    let result = async {
+        stream_download(
+            &mut remote,
+            &mut local,
+            &mut written,
+            None,
+            "write local file failed",
+            None,
+        )
+        .await?;
+        local
+            .flush()
+            .await
+            .map_err(|e| format!("write local file failed: {e}"))
+    }
+    .await;
+    if result.is_err() {
+        drop(local);
+        let _ = tokio::fs::remove_file(&target).await;
+    }
+    result.map(|()| written)
+}
+
+async fn open_download(
+    sftp: &russh_sftp::client::SftpSession,
+    remote_path: &str,
+    local_path: &Path,
+    offset: u64,
+    legacy: bool,
+) -> Result<(russh_sftp::client::fs::File, tokio::fs::File), String> {
+    let mut remote = await_stage(
+        "open remote download",
+        CONTROL_TIMEOUT,
+        sftp.open(remote_path),
+    )
+    .await?;
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true);
+    let label = if offset > 0 {
+        remote
+            .seek(SeekFrom::Start(offset))
+            .await
+            .map_err(|error| format!("seek remote download failed: {error}"))?;
+        options.append(true);
+        "open local download partial failed"
+    } else {
+        options.create_new(true);
+        if legacy {
+            "write local file failed"
+        } else {
+            "create local download partial failed"
+        }
+    };
+    let local = options.open(local_path).await.map_err(|error| {
+        if legacy && error.kind() == std::io::ErrorKind::AlreadyExists {
+            "destination already exists".into()
+        } else {
+            format!("{label}: {error}")
+        }
+    })?;
+    Ok((remote, local))
+}
+
+async fn stream_download(
+    remote: &mut (impl AsyncRead + Unpin),
+    local: &mut tokio::fs::File,
+    written: &mut u64,
+    cancelled: Option<&AtomicBool>,
+    write_error: &str,
+    mut checkpoint: Option<&mut DownloadCheckpoint<'_>>,
+) -> Result<(), String> {
+    let mut buffer = vec![0_u8; 64 * 1024];
+    loop {
+        if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            return Err("transfer cancelled".into());
+        }
+        let count = await_stage(
+            "read remote download chunk",
+            CHUNK_TIMEOUT,
+            remote.read(&mut buffer),
+        )
+        .await?;
+        if count == 0 {
+            return Ok(());
+        }
+        let next = written.saturating_add(count as u64);
+        if next > MAX_DOWNLOAD_BYTES {
+            return Err(format!(
+                "remote file exceeds download limit ({} MiB)",
+                MAX_DOWNLOAD_BYTES / (1024 * 1024)
+            ));
+        }
+        let chunk = &buffer[..count];
+        local
+            .write_all(chunk)
+            .await
+            .map_err(|e| format!("{write_error}: {e}"))?;
+        *written = next;
+        if let Some(checkpoint) = checkpoint.as_deref_mut() {
+            checkpoint.record(local, chunk, next).await?;
+        }
+    }
+}
+
+async fn validate_upload_replace_target(
+    sftp: &russh_sftp::client::SftpSession,
+    remote_path: &str,
+) -> Result<u32, String> {
+    let metadata = await_stage(
+        "validate remote upload replacement target",
+        CONTROL_TIMEOUT,
+        sftp.symlink_metadata(remote_path),
+    )
+    .await
+    .map_err(|_| "remote destination changed before replacement".to_string())?;
+    if metadata.is_symlink() || !metadata.is_regular() {
+        return Err("remote upload replacement target must be a regular non-symlink file".into());
+    }
+    metadata
+        .permissions
+        .map(|mode| mode & 0o7777)
+        .ok_or_else(|| "remote server did not report replacement file permissions".to_string())
+}
+
+async fn verify_remote_upload_content(
+    sftp: &russh_sftp::client::SftpSession,
+    path: &str,
+    expected_bytes: u64,
+    expected_hash: &str,
+) -> Result<(), String> {
+    let mut readback = await_stage(
+        "open remote upload readback",
+        CONTROL_TIMEOUT,
+        sftp.open(path),
+    )
+    .await?;
+    verify_remote_content(
+        &mut readback,
+        expected_bytes,
+        expected_hash,
+        "remote upload readback",
+    )
+    .await
+}
+
+pub(super) async fn verify_remote_content(
+    file: &mut russh_sftp::client::fs::File,
+    expected_bytes: u64,
+    expected_hash: &str,
+    operation: &str,
+) -> Result<(), String> {
+    let label = format!("read {operation}");
+    let mut remote_hash = Sha256::new();
+    let mut remote_bytes = 0_u64;
+    let mut buffer = vec![0_u8; 64 * 1024];
+    loop {
+        let count = await_stage(&label, CHUNK_TIMEOUT, file.read(&mut buffer)).await?;
+        if count == 0 {
+            break;
+        }
+        remote_bytes = remote_bytes.saturating_add(count as u64);
+        if remote_bytes > expected_bytes {
+            return Err(format!("{operation} exceeded expected size"));
+        }
+        remote_hash.update(&buffer[..count]);
+    }
+    if remote_bytes != expected_bytes || format!("{:x}", remote_hash.finalize()) != expected_hash {
+        return Err(format!("{operation} SHA-256 mismatch"));
+    }
+    Ok(())
+}
+
+fn preserved_upload_mode(initial_mode: u32, final_mode: u32) -> Result<u32, String> {
+    if final_mode != initial_mode {
+        return Err(
+            "remote destination permissions changed during upload; retry after reviewing the file"
+                .into(),
+        );
+    }
+    Ok(final_mode & 0o7777)
+}
+
+/// Upload one user-selected regular local file to an absolute remote path.
+/// New files and replacements are streamed to a hidden sibling.
+/// New files are atomically published with OpenSSH's hardlink extension, whose
+/// create-if-absent semantics cannot replace a racing destination. Replacements
+/// use posix-rename. We fail before transfer when the required safe primitive is
+/// unavailable. Cancellation and I/O failures never expose partial bytes at the
+/// final pathname or truncate an existing destination.
+#[allow(clippy::too_many_arguments)]
+async fn upload_file(
+    state: tauri::State<'_, PtyState>,
+    session: UploadSession<'_>,
+    registration: &UploadRegistration<'_>,
+    upload_source: UploadSource,
+    remote_path: String,
+    overwrite: bool,
+    mut on_progress: impl FnMut(UploadProgress),
+    mut on_allocated: impl FnMut(&str, u64) -> Result<(), String>,
+    mut on_checkpoint: impl FnMut(&str, u64, String) -> Result<(), String>,
+    mut on_commit: impl FnMut(String) -> Result<Option<crate::modules::pty::CommitLease>, String>,
+    resume: Option<(String, u64)>,
+) -> Result<u64, UploadFailure> {
+    validate_remote_edit_path(&remote_path)?;
+    let mut opened_source = match upload_source {
+        UploadSource::Opened(source) => source,
+        UploadSource::Path(path) => {
+            tokio::task::spawn_blocking(move || OpenedUploadSource::open(Path::new(&path)))
+                .await
+                .map_err(|error| format!("snapshot upload source task failed: {error}"))??
+        }
+    };
+    let total = opened_source.length;
+    let mut source = tokio::fs::File::from_std(
+        opened_source
+            .file
+            .try_clone()
+            .map_err(|error| format!("duplicate opened upload source failed: {error}"))?,
+    );
+
+    let session = match session {
+        UploadSession::Bound(binding) => state
+            .get_for_ssh_binding(binding)
+            .ok_or("stale or invalid SSH session binding")?,
+        UploadSession::Legacy(id) => state.get(id).ok_or("no session")?,
+    };
+    let ssh = match session.as_ref() {
+        Session::Ssh(ssh) => ssh,
+        Session::Local(_) => return Err("not a remote session".into()),
+    };
+    let sftp = ssh.sftp().await?;
+
+    let replacement_mode = if overwrite {
+        if !ssh.supports_sftp_posix_rename().await? {
+            return Err(
+                "remote SFTP server does not support safe atomic overwrite; upload with a new name"
+                    .into(),
+            );
+        }
+        Some(validate_upload_replace_target(&sftp, &remote_path).await?)
+    } else {
+        None
+    };
+    let resumed_direct_destination = resume
+        .as_ref()
+        .is_some_and(|(partial, _)| partial == &remote_path);
+    let atomic_no_replace = !overwrite && !resumed_direct_destination;
+    if atomic_no_replace {
+        match await_stage(
+            "check remote upload destination",
+            CONTROL_TIMEOUT,
+            sftp.symlink_metadata(&remote_path),
+        )
+        .await
+        {
+            Ok(_) => return Err("remote destination already exists".into()),
+            Err(error) if error.to_ascii_lowercase().contains("no such") => {}
+            Err(error) => return Err(error.into()),
+        }
+        if !ssh.supports_sftp_hardlink().await? {
+            return Err("remote SFTP server does not support safe atomic new-file upload".into());
+        }
+    }
+
+    let upload_path = if let Some((partial, offset)) = resume.clone() {
+        if offset > total {
+            return Err("upload resume offset exceeds source length".into());
+        }
+        let mut file = await_stage(
+            "open remote upload partial for resume",
+            CONTROL_TIMEOUT,
+            sftp.open_with_flags(partial.clone(), OpenFlags::WRITE),
+        )
+        .await?;
+        file.seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(|error| format!("seek remote upload partial failed: {error}"))?;
+        (partial, file)
+    } else {
+        let sftp = &sftp;
+        allocate_remote_temporary(
+            &remote_path,
+            "could not allocate remote upload temporary file after 16 attempts",
+            |candidate| async move {
+                let file = await_stage(
+                    "create remote upload temporary file",
+                    CONTROL_TIMEOUT,
+                    sftp.open_with_flags_and_attributes(
+                        candidate.clone(),
+                        OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
+                        FileAttributes {
+                            permissions: Some(0o600),
+                            ..FileAttributes::empty()
+                        },
+                    ),
+                )
+                .await
+                .map_err(|message| {
+                    let collision = remote_creation_collision(&message);
+                    (message, collision)
+                })?;
+                Ok((candidate, file))
+            },
+        )
+        .await?
+    };
+    let (partial_path, mut destination) = upload_path;
+    let resume_offset = resume.as_ref().map(|(_, offset)| *offset).unwrap_or(0);
+    if let Err(error) = on_allocated(&partial_path, total) {
+        return Err(UploadFailure {
+            kind: UploadFailureKind::Failed,
+            message: format!("upload journal allocation failed: {error}"),
+            residue_path: Some(partial_path),
+        });
+    }
+    on_progress(UploadProgress {
+        transferred: resume_offset,
+        total,
+    });
+    let mut transferred = resume_offset;
+    let mut content_hash = Sha256::new();
+    let mut buffer = vec![0_u8; 64 * 1024];
+    if resume_offset > 0 {
+        let mut hashed = 0_u64;
+        while hashed < resume_offset {
+            let want = std::cmp::min(buffer.len() as u64, resume_offset - hashed) as usize;
+            let count = source
+                .read(&mut buffer[..want])
+                .await
+                .map_err(|error| format!("rehash upload prefix failed: {error}"))?;
+            if count == 0 {
+                return Err("upload source ended before resume offset".into());
+            }
+            content_hash.update(&buffer[..count]);
+            hashed += count as u64;
+        }
+    }
+
+    let transfer_result: Result<(), String> = async {
+        loop {
+            if registration.cancelled.load(Ordering::Acquire) {
+                return Err("upload cancelled".into());
+            }
+            let count = source
+                .read(&mut buffer)
+                .await
+                .map_err(|error| format!("read upload source failed: {error}"))?;
+            if count == 0 {
+                break;
+            }
+            await_stage(
+                "write remote upload chunk",
+                CHUNK_TIMEOUT,
+                destination.write_all(&buffer[..count]),
+            )
+            .await?;
+            transferred = transferred.saturating_add(count as u64);
+            content_hash.update(&buffer[..count]);
+            on_checkpoint(
+                &partial_path,
+                transferred,
+                format!("{:x}", content_hash.clone().finalize()),
+            )?;
+            on_progress(UploadProgress { transferred, total });
+        }
+        if let Some(initial_mode) = replacement_mode {
+            let final_mode = validate_upload_replace_target(&sftp, &remote_path).await?;
+            let preserved_mode = preserved_upload_mode(initial_mode, final_mode)?;
+            await_stage(
+                "preserve remote upload replacement permissions",
+                CONTROL_TIMEOUT,
+                destination.set_metadata(FileAttributes {
+                    permissions: Some(preserved_mode),
+                    ..FileAttributes::empty()
+                }),
+            )
+            .await?;
+        }
+        await_stage(
+            "finish remote upload",
+            CHUNK_TIMEOUT,
+            destination.shutdown(),
+        )
+        .await?;
+        if registration.cancelled.load(Ordering::Acquire) {
+            return Err("upload cancelled".into());
+        }
+        Ok(())
+    }
+    .await;
+
+    drop(destination);
+    if let Err(error) = transfer_result {
+        return Err(upload_residue_error(&partial_path, error));
+    }
+    drop(source);
+    let final_hash = format!("{:x}", content_hash.finalize());
+    // Mandatory full SFTP readback proves the server-side partial bytes before
+    // any upload is committed. Exclusive creation does not stop another remote
+    // process from mutating the new path.
+    verify_remote_upload_content(&sftp, &partial_path, transferred, &final_hash)
+        .await
+        .map_err(|error| upload_residue_error(&partial_path, error))?;
+    let streamed_hash = final_hash.clone();
+    tokio::task::spawn_blocking(move || {
+        opened_source.validate_before_commit(transferred, &streamed_hash)
+    })
+    .await
+    .map_err(|error| format!("validate upload source task failed: {error}"))
+    .and_then(|result| result)
+    .map_err(|error| upload_residue_error(&partial_path, error))?;
+    let _commit_lease = on_commit(final_hash.clone())
+        .map_err(|error| upload_residue_error(&partial_path, error))?;
+    let publish_link = !overwrite && partial_path != remote_path;
+    if overwrite {
+        if ssh
+            .sftp_posix_rename(&partial_path, &remote_path)
+            .await
+            .is_err()
+        {
+            // The server may have committed before its response was lost. Do
+            // not unlink either pathname: SFTP cannot prove path ownership.
+            return Err(uncertain_upload_error(&partial_path));
+        }
+    } else if publish_link {
+        match await_stage(
+            "publish remote upload without replacement",
+            CONTROL_TIMEOUT,
+            sftp.hardlink(&partial_path, &remote_path),
+        )
+        .await
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err(upload_residue_error(
+                    &partial_path,
+                    "remote SFTP hardlink support disappeared before publish".into(),
+                ));
+            }
+            Err(_) => {
+                // A lost response cannot prove whether the final hard link
+                // was created. Keep both paths and require reconciliation.
+                return Err(uncertain_upload_error(&partial_path));
+            }
+        }
+    }
+    if (overwrite || publish_link)
+        && verify_remote_upload_content(&sftp, &remote_path, transferred, &final_hash)
+            .await
+            .is_err()
+    {
+        return Err(uncertain_upload_error(&remote_path));
+    }
+    if publish_link
+        && await_stage(
+            "remove published remote upload temporary file",
+            CONTROL_TIMEOUT,
+            sftp.remove_file(&partial_path),
+        )
+        .await
+        .is_err()
+    {
+        return Err(uncertain_upload_error(&partial_path));
+    }
+    Ok(transferred)
+}
+
+enum UploadSource {
+    Path(String),
+    Opened(OpenedUploadSource),
+}
+
+enum UploadSession<'a> {
+    Bound(&'a SessionBindingV1),
+    Legacy(u32),
+}
+
+/// Legacy single-file upload IPC adapter. New callers should use
+/// `ssh_transfer_upload`, which adds attempts and typed terminal outcomes.
+pub(crate) async fn legacy_upload_file(
+    state: tauri::State<'_, PtyState>,
+    id: u32,
+    transfer_id: String,
+    local_path: String,
+    remote_path: String,
+    overwrite: bool,
+    on_progress: Channel<UploadProgress>,
+) -> Result<u64, String> {
+    let registration = UploadRegistration::register(&transfer_id, None)?;
+    upload_file(
+        state,
+        UploadSession::Legacy(id),
+        &registration,
+        UploadSource::Path(local_path),
+        remote_path,
+        overwrite,
+        |progress| {
+            let _ = on_progress.send(progress);
         },
-        _ => failed_outcome(bytes_transferred, error, parsed.residue_path),
+        |_, _| Ok(()),
+        |_, _, _| Ok(()),
+        |_| registration.begin_commit().map(|()| None),
+        None,
+    )
+    .await
+    .map_err(UploadFailure::legacy_message)
+}
+
+#[cfg(test)]
+mod compatibility_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn download_stream_limits_resumed_bytes_before_writing() {
+        let mut local = tokio::fs::File::from_std(
+            std::fs::File::open(std::env::current_exe().unwrap()).unwrap(),
+        );
+        let mut remote = &[42_u8][..];
+        let mut written = MAX_DOWNLOAD_BYTES;
+        let error = stream_download(
+            &mut remote,
+            &mut local,
+            &mut written,
+            None,
+            "must not write",
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.contains("exceeds download limit"));
+        assert_eq!(written, MAX_DOWNLOAD_BYTES);
+    }
+    #[test]
+    fn upload_cancellation_registry_distinguishes_cancel_from_commit() {
+        let cancelled = UploadRegistration::register("test-upload-cancel", None).unwrap();
+        assert!(cancel_upload("test-upload-cancel".into()));
+        assert_eq!(cancelled.begin_commit().unwrap_err(), "upload cancelled");
+        drop(cancelled);
+        assert!(!cancel_upload("test-upload-cancel".into()));
+
+        let committed = UploadRegistration::register("test-upload-commit", None).unwrap();
+        committed.begin_commit().unwrap();
+        assert!(!cancel_upload("test-upload-commit".into()));
+    }
+
+    #[test]
+    fn failed_uploads_fail_closed_without_claiming_residue_was_removed() {
+        let failed = upload_residue_error("/srv/.file.random.tmp", "upload cancelled".into());
+        let failed = failed.legacy_message();
+        let payload: serde_json::Value = serde_json::from_str(
+            failed
+                .strip_prefix("tunaraUploadError:")
+                .expect("structured error prefix"),
+        )
+        .expect("structured error JSON");
+        assert_eq!(payload["kind"], "cancelled");
+        assert_eq!(payload["message"], "upload cancelled");
+        assert_eq!(payload["residuePath"], "/srv/.file.random.tmp");
+        let uncertain = uncertain_upload_error("/srv/.file.random.tmp");
+        let uncertain = uncertain.legacy_message();
+        let payload: serde_json::Value = serde_json::from_str(
+            uncertain
+                .strip_prefix("tunaraUploadError:")
+                .expect("structured error prefix"),
+        )
+        .expect("structured error JSON");
+        assert_eq!(payload["kind"], "uncertain");
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("outcome unknown"));
+        assert_eq!(payload["residuePath"], "/srv/.file.random.tmp");
+    }
+
+    #[test]
+    fn upload_attempt_and_compatibility_cancel_share_the_commit_window() {
+        let id = "test-upload-shared-cancel";
+        let attempt = Registration::register(transfer_key(id.into(), 1)).unwrap();
+        let upload = UploadRegistration::register(id, Some(&attempt)).unwrap();
+        assert!(cancel_upload(id.into()));
+        assert!(attempt.cancelled.load(Ordering::Acquire));
+        assert_eq!(upload.begin_commit().unwrap_err(), "upload cancelled");
+        drop(upload);
+
+        let attempt = Registration::register(transfer_key(id.into(), 2)).unwrap();
+        let upload = UploadRegistration::register(id, Some(&attempt)).unwrap();
+        upload.begin_commit().unwrap();
+        assert!(!cancel_upload(id.into()));
+        assert!(matches!(
+            ssh_transfer_cancel(id.into(), 2),
+            CancelResult::TooLate
+        ));
+    }
+
+    #[test]
+    fn overwrite_preserves_the_observed_mode_and_rejects_concurrent_chmod() {
+        assert_eq!(preserved_upload_mode(0o755, 0o755), Ok(0o755));
+        assert_eq!(preserved_upload_mode(0o104755, 0o104755), Ok(0o4755));
+        assert!(preserved_upload_mode(0o644, 0o600)
+            .unwrap_err()
+            .contains("permissions changed"));
     }
 }
 
@@ -1307,11 +2049,13 @@ pub async fn ssh_transfer_upload(
             last: Instant::now(),
         });
         let resume_snapshot = resume_record.clone();
-        let result = wire::upload_file(
+        let result = async {
+        let upload_registration = UploadRegistration::register(&transfer_id, Some(&registration))?;
+        upload_file(
             state.clone(),
-            wire::UploadSession::Bound(&binding),
-            transfer_id,
-            wire::UploadSource::Opened(opened_source),
+            UploadSession::Bound(&binding),
+            &upload_registration,
+            UploadSource::Opened(opened_source),
             remote_path.clone(),
             overwrite,
             |progress| {
@@ -1327,7 +2071,6 @@ pub async fn ssh_transfer_upload(
                         progress.transferred == 0,
                     );
             },
-            Some(Arc::clone(&registration.cancelled)),
             |partial, _| {
                 let (id, bytes, hash) = if let Some(record) = &resume_snapshot {
                     if !matches!(&record.partial, PartialIdentity::Remote { path, endpoint: record_endpoint, .. }
@@ -1435,29 +2178,27 @@ pub async fn ssh_transfer_upload(
                 {
                     return Err("could not durably record upload commit intent".into());
                 }
-                if registration.begin_commit() {
-                    let total = total.load(Ordering::Acquire);
-                    emitter
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner())
-                        .emit(
-                            TransferPhase::Committing,
-                            bytes_transferred.load(Ordering::Acquire),
-                            (total != u64::MAX).then_some(total),
-                            true,
-                        );
-                    state.acquire_commit_lease(&binding).map(Some)
-                } else {
-                    Err("upload cancelled".into())
-                }
+                upload_registration.begin_commit()?;
+                let total = total.load(Ordering::Acquire);
+                emitter
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .emit(
+                        TransferPhase::Committing,
+                        bytes_transferred.load(Ordering::Acquire),
+                        (total != u64::MAX).then_some(total),
+                        true,
+                    );
+                state.acquire_commit_lease(&binding).map(Some)
             },
             resume,
         )
-        .await;
+        .await
+        }.await;
 
         let mut outcome = match result {
             Ok(bytes_transferred) => TransferOutcome::Completed { bytes_transferred },
-            Err(error) => parse_upload_error(error, bytes_transferred.load(Ordering::Acquire)),
+            Err(error) => error.into_outcome(bytes_transferred.load(Ordering::Acquire)),
         };
         let journal_snapshot = {
             let journal = journal.lock().unwrap_or_else(|p| p.into_inner());
@@ -1767,10 +2508,7 @@ mod tests {
 
     #[test]
     fn lost_commit_ack_requires_reconciliation() {
-        let outcome = parse_upload_error(
-            r#"tunaraUploadError:{"kind":"uncertain","message":"rename acknowledgement lost","residuePath":"/.tunara-partial"}"#.into(),
-            7,
-        );
+        let outcome = uncertain_upload_error("/.tunara-partial").into_outcome(7);
         assert!(matches!(outcome, TransferOutcome::OutcomeUnknown { .. }));
     }
 
@@ -1778,14 +2516,11 @@ mod tests {
     fn ok_transfer_response_serialization_redacts_every_private_message_canary() {
         const PRIVATE: &str = "/home/alice/.ssh/id_ed25519 /run/user/1000/agent.sock \
 passphrase=correct-horse-battery-staple SSH_FX_PERMISSION_DENIED server=/srv/private";
-        let legacy = format!(
-            "tunaraUploadError:{}",
-            serde_json::json!({
-                "kind": "uncertain",
-                "message": PRIVATE,
-                "residuePath": "/safe-recovery-partial"
-            })
-        );
+        let upload = UploadFailure {
+            kind: UploadFailureKind::Uncertain,
+            message: PRIVATE.into(),
+            residue_path: Some("/safe-recovery-partial".into()),
+        };
         let command_results: [Result<TransferResponse, String>; 3] = [
             Ok(TransferResponse {
                 outcome: failed_outcome(3, PRIVATE, Some("/safe-recovery-partial".into())),
@@ -1794,7 +2529,7 @@ passphrase=correct-horse-battery-staple SSH_FX_PERMISSION_DENIED server=/srv/pri
                 outcome: unknown_outcome(4, format!("await_stage: {PRIVATE}"), None),
             }),
             Ok(TransferResponse {
-                outcome: parse_upload_error(legacy, 5),
+                outcome: upload.into_outcome(5),
             }),
         ];
         for result in command_results {

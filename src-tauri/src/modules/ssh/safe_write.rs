@@ -97,11 +97,32 @@ pub(super) enum Publication<T> {
     Retained(T),
 }
 
+pub(super) enum Prepare<'a> {
+    SetMode(u32),
+    Write(&'a [u8]),
+    Flush,
+    Sync,
+    Finish,
+}
+
+impl Prepare<'_> {
+    fn stage(&self) -> TransactionStage {
+        match self {
+            Self::SetMode(_) => TransactionStage::SetMode,
+            Self::Write(_) => TransactionStage::Write,
+            Self::Flush => TransactionStage::Flush,
+            Self::Sync => TransactionStage::Sync,
+            Self::Finish => TransactionStage::Close,
+        }
+    }
+}
+
 pub(super) trait SafeWriteIo {
-    type Revision;
+    type Revision: PartialEq;
     type Temp;
     type Outcome;
     type Error;
+    const SET_MODE_BEFORE_WRITE: bool;
 
     async fn inspect(
         &self,
@@ -109,11 +130,10 @@ pub(super) trait SafeWriteIo {
     ) -> Result<Snapshot<Self::Revision>, Self::Error>;
     fn conflict(&self, current: Self::Revision) -> Result<Self::Outcome, Self::Error>;
     async fn create(&self, mode: u32) -> Result<Self::Temp, Self::Error>;
-    async fn stage(
+    async fn prepare(
         &self,
         temporary: &mut Self::Temp,
-        mode: u32,
-        bytes: &[u8],
+        operation: Prepare<'_>,
     ) -> Result<(), Self::Error>;
     async fn lock(&self) -> Result<(), Self::Error> {
         Ok(())
@@ -149,7 +169,16 @@ pub(super) async fn safe_write<IO: SafeWriteIo>(
     let mode = original.mode;
     let mut temporary = io.create(mode).await?;
     if let Err(error) = async {
-        io.stage(&mut temporary, mode, bytes).await?;
+        if IO::SET_MODE_BEFORE_WRITE {
+            io.prepare(&mut temporary, Prepare::SetMode(mode)).await?;
+        }
+        io.prepare(&mut temporary, Prepare::Write(bytes)).await?;
+        io.prepare(&mut temporary, Prepare::Flush).await?;
+        if !IO::SET_MODE_BEFORE_WRITE {
+            io.prepare(&mut temporary, Prepare::SetMode(mode)).await?;
+        }
+        io.prepare(&mut temporary, Prepare::Sync).await?;
+        io.prepare(&mut temporary, Prepare::Finish).await?;
         io.lock().await
     }
     .await
@@ -159,7 +188,7 @@ pub(super) async fn safe_write<IO: SafeWriteIo>(
         return result;
     }
     let mut result = match io.inspect(TransactionStage::PreReplaceRead).await {
-        Ok(current) if matches_expected(&current.revision) => {
+        Ok(current) if current.revision == original.revision => {
             match io.publish(&mut temporary, original).await {
                 Publication::Consumed(result) => return io.unlock(mode, result).await,
                 Publication::Retained(result) => result,
@@ -192,6 +221,27 @@ pub(crate) fn fingerprint(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+pub(super) fn temporary_nonce() -> Result<[u8; 16], getrandom::Error> {
+    let mut random = [0; 16];
+    getrandom::fill(&mut random)?;
+    Ok(random)
+}
+
+pub(super) async fn allocate_temporary<T, E, F: std::future::Future<Output = Result<T, E>>>(
+    attempts: u32,
+    mut try_once: impl FnMut(u32) -> F,
+    collision: impl Fn(&E) -> bool,
+    exhausted: impl FnOnce() -> E,
+) -> Result<T, E> {
+    for attempt in 0..attempts {
+        match try_once(attempt).await {
+            Err(error) if collision(&error) => continue,
+            result => return result,
+        }
+    }
+    Err(exhausted())
+}
+
 fn regular(file: RemoteFile) -> Result<RemoteFile, IoError> {
     if file.kind != RemoteFileKind::Regular {
         return Err(IoError("editable path must be a regular file".into()));
@@ -208,6 +258,67 @@ fn error(stage: TransactionStage, source: IoError) -> TransactionError {
 }
 
 type RemoteResult = Result<TransactionOutcome, TransactionError>;
+
+pub(super) async fn allocate_remote_temporary<T, F>(
+    target: &str,
+    exhausted: &'static str,
+    try_once: impl Fn(String) -> F,
+) -> Result<T, String>
+where
+    F: std::future::Future<Output = Result<T, (String, bool)>>,
+{
+    allocate_temporary(
+        16,
+        |attempt| {
+            let try_once = &try_once;
+            async move {
+                let candidate = super::sftp::remote_sibling_temp_path(target, attempt)
+                    .map_err(|message| (message, false))?;
+                try_once(candidate).await
+            }
+        },
+        |(_, collision)| *collision,
+        || (exhausted.into(), false),
+    )
+    .await
+    .map_err(|(message, _)| message)
+}
+
+pub(super) fn remote_creation_collision(message: &str) -> bool {
+    message.to_ascii_lowercase().contains("exist")
+}
+
+pub(super) async fn write_remote_text<IO: RemoteWriteIo>(
+    io: &IO,
+    path_lock: &Mutex<()>,
+    target: &str,
+    expected_fingerprint: &str,
+    content: &[u8],
+) -> Result<TransactionOutcome, String> {
+    allocate_remote_temporary(
+        target,
+        "could not allocate remote temporary file after 16 attempts",
+        |temporary| async move {
+            write_text_transaction(
+                io,
+                path_lock,
+                WriteRequest {
+                    target,
+                    temporary: &temporary,
+                    content,
+                    expected_fingerprint,
+                },
+            )
+            .await
+            .map_err(|error| {
+                let collision = error.stage == TransactionStage::Create
+                    && remote_creation_collision(&error.source);
+                (error.to_string(), collision)
+            })
+        },
+    )
+    .await
+}
 
 pub(crate) async fn write_text_transaction<IO: RemoteWriteIo>(
     io: &IO,
@@ -262,6 +373,7 @@ impl<IO: RemoteWriteIo> SafeWriteIo for RemoteWrite<'_, IO> {
     type Temp = Option<IO::Temp>;
     type Outcome = TransactionOutcome;
     type Error = TransactionError;
+    const SET_MODE_BEFORE_WRITE: bool = false;
 
     async fn inspect(&self, stage: TransactionStage) -> Result<Snapshot<String>, TransactionError> {
         let file = self
@@ -291,26 +403,21 @@ impl<IO: RemoteWriteIo> SafeWriteIo for RemoteWrite<'_, IO> {
             .map_err(|source| error(TransactionStage::Create, source))
     }
 
-    async fn stage(
+    async fn prepare(
         &self,
         temporary: &mut Self::Temp,
-        mode: u32,
-        bytes: &[u8],
+        operation: Prepare<'_>,
     ) -> Result<(), TransactionError> {
-        let mut file = temporary.take().expect("new temporary file");
-        macro_rules! prepare {
-            ($operation:expr, $stage:ident) => {
-                $operation
-                    .await
-                    .map_err(|source| error(TransactionStage::$stage, source))?
-            };
+        let stage = operation.stage();
+        let file = temporary.as_mut().expect("staging file");
+        match operation {
+            Prepare::Write(bytes) => self.io.write_all(file, bytes).await,
+            Prepare::Flush => self.io.flush(file).await,
+            Prepare::SetMode(mode) => self.io.set_mode(file, mode).await,
+            Prepare::Sync => self.io.sync(file).await,
+            Prepare::Finish => self.io.close(temporary.take().expect("staging file")).await,
         }
-        prepare!(self.io.write_all(&mut file, bytes), Write);
-        prepare!(self.io.flush(&mut file), Flush);
-        prepare!(self.io.set_mode(&mut file, mode), SetMode);
-        prepare!(self.io.sync(&mut file), Sync);
-        prepare!(self.io.close(file), Close);
-        Ok(())
+        .map_err(|source| error(stage, source))
     }
 
     async fn lock(&self) -> Result<(), TransactionError> {
@@ -366,7 +473,8 @@ impl<IO: RemoteWriteIo> SafeWriteIo for RemoteWrite<'_, IO> {
         }
     }
 
-    async fn cleanup(&self, _: &mut Self::Temp, result: &mut RemoteResult) {
+    async fn cleanup(&self, temporary: &mut Self::Temp, result: &mut RemoteResult) {
+        drop(temporary.take());
         if self.io.remove_temp(self.request.temporary).await.is_err() {
             mark_cleanup_pending(result);
         }

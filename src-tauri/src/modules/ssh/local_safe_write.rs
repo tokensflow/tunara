@@ -54,7 +54,6 @@ pub fn revision(bytes: &[u8]) -> Revision {
 #[cfg(unix)]
 mod unix {
     use super::*;
-    use getrandom::fill;
     use std::ffi::{CStr, CString};
     use std::fs::{self, File, OpenOptions};
     use std::io::{Read, Write};
@@ -64,7 +63,8 @@ mod unix {
     use std::path::Component;
 
     use super::super::safe_write::{
-        safe_write, Publication, SafeWriteIo, Snapshot, TransactionStage,
+        allocate_temporary, safe_write, temporary_nonce, Prepare, Publication, SafeWriteIo,
+        Snapshot, TransactionStage,
     };
 
     fn owner_controlled(meta: &fs::Metadata) -> bool {
@@ -255,6 +255,7 @@ mod unix {
         type Temp = (CString, File);
         type Outcome = ();
         type Error = Error;
+        const SET_MODE_BEFORE_WRITE: bool = true;
 
         async fn inspect(&self, _: TransactionStage) -> Result<Snapshot<Revision>, Error> {
             Ok(Snapshot {
@@ -268,43 +269,49 @@ mod unix {
         }
 
         async fn create(&self, _: u32) -> Result<Self::Temp, Error> {
-            let mut random = [0u8; 16];
-            for _ in 0..32 {
-                fill(&mut random).map_err(|e| {
-                    Error::Io(std::io::Error::other(format!("secure random failed: {e}")))
-                })?;
-                let name = format!(".tunara-{:x}.tmp", u128::from_ne_bytes(random));
-                let name = CString::new(name).expect("generated temp name contains no NUL");
-                match create_temp_at(&self.dir, &name) {
-                    Ok(file) => return Ok((name, file)),
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(e) => return Err(e.into()),
-                }
-            }
-            Err(std::io::Error::new(
-                std::io::ErrorKind::AlreadyExists,
-                "could not allocate random temporary file",
+            allocate_temporary(
+                32,
+                |_| async {
+                    let random = temporary_nonce()
+                        .map_err(|e| std::io::Error::other(format!("secure random failed: {e}")))?;
+                    let name = format!(".tunara-{:x}.tmp", u128::from_ne_bytes(random));
+                    let name = CString::new(name).expect("generated temp name contains no NUL");
+                    let file = create_temp_at(&self.dir, &name)?;
+                    Ok((name, file))
+                },
+                |error: &std::io::Error| error.kind() == std::io::ErrorKind::AlreadyExists,
+                || {
+                    std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        "could not allocate random temporary file",
+                    )
+                },
             )
-            .into())
+            .await
+            .map_err(Error::Io)
         }
 
-        async fn stage(
+        async fn prepare(
             &self,
             (_, file): &mut Self::Temp,
-            mode: u32,
-            bytes: &[u8],
+            operation: Prepare<'_>,
         ) -> Result<(), Error> {
-            let metadata = file.metadata()?;
-            if !metadata.file_type().is_file() || !owner_controlled(&metadata) {
-                return Err(Error::Unsafe(
-                    "temporary file ownership/type changed".into(),
-                ));
+            match operation {
+                Prepare::SetMode(mode) => {
+                    let metadata = file.metadata()?;
+                    if !metadata.file_type().is_file() || !owner_controlled(&metadata) {
+                        return Err(Error::Unsafe(
+                            "temporary file ownership/type changed".into(),
+                        ));
+                    }
+                    file.set_permissions(fs::Permissions::from_mode(mode))
+                }
+                Prepare::Write(bytes) => file.write_all(bytes),
+                Prepare::Flush => file.flush(),
+                Prepare::Sync => file.sync_all(),
+                Prepare::Finish => Ok(()),
             }
-            file.set_permissions(fs::Permissions::from_mode(mode))?;
-            file.write_all(bytes)?;
-            file.flush()?;
-            file.sync_all()?;
-            Ok(())
+            .map_err(Error::Io)
         }
 
         async fn publish(
