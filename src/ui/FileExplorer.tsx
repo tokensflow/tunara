@@ -1586,12 +1586,12 @@ export function FileExplorer({
               {selectionMode && (
                 <input
                   type="checkbox"
-                  className="ui-choice"
+                  className="ui-choice file-explorer-input"
                   aria-label={t("explorer.download.select_all")}
                   checked={selectableDownloadNodes.length > 0 && selectableDownloadNodes.every(({ path }) => selectedDownloads.has(path))}
                   disabled={selectableDownloadNodes.length === 0}
                   onChange={toggleAllVisibleDownloads}
-                  style={{ margin: 0 }}
+                  
                 />
               )}
               {(["name", "modified"] as const).map((key) => {

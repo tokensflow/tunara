@@ -306,7 +306,7 @@ export function ContextMenu({
             >
               {item.icon ? <MenuIcon name={item.icon} /> : null}
             </span>
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>
+            <span className="context-menu-span">{item.label}</span>
             {item.shortcut && (
               <span
                 aria-hidden="true"

@@ -66,7 +66,7 @@ export function Toggle({ checked, onChange, ariaLabel }: { checked: boolean; onC
 /** A titled row with a Toggle on the right and an optional hint below. */
 export function ToggleRow({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div style={{ marginBottom: 24 }}>
+    <div className="toggle-row-div">
       <div style={TOGGLE_ROW}>
         <span style={SECTION_LABEL_INLINE}>{label}</span>
         <Toggle checked={checked} onChange={onChange} ariaLabel={label} />
@@ -79,7 +79,7 @@ export function ToggleRow({ label, hint, checked, onChange }: { label: string; h
 /** Pill-style single-select segments (cursor style, external editor, language). */
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; ariaLabel?: string }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} onKeyDown={handleRadioGroupKeyDown} style={{ display: "flex", background: "var(--c-bg-3)", borderRadius: "var(--r-btn)", padding: 2, gap: 0 }}>
+    <div role="radiogroup" aria-label={ariaLabel} onKeyDown={handleRadioGroupKeyDown} className="segmented-div">
       {options.map((opt) => (
         <button
           key={opt.id} type="button" onClick={() => onChange(opt.id)}
@@ -101,7 +101,7 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
 export function Stepper({ display, valueMinWidth, onDecrement, onIncrement, decrementLabel, incrementLabel }: { display: string; valueMinWidth: number; onDecrement: () => void; onIncrement: () => void; decrementLabel: string; incrementLabel: string }) {
   const btn: React.CSSProperties = { width: 32, height: 30, border: "none", background: "var(--c-bg-white)", color: "var(--c-text-2)", fontSize: "var(--fs-title)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
   return (
-    <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--c-border-2)", borderRadius: "var(--r-btn)", overflow: "hidden" }}>
+    <div className="stepper-div">
       <button type="button" onClick={onDecrement} aria-label={decrementLabel} className="hover-bg" style={{ ...btn, borderRight: "1px solid var(--c-border-2)" }}>−</button>
       <span style={{ minWidth: valueMinWidth, textAlign: "center", fontSize: "var(--fs-body)", fontFamily: "var(--font-mono)", color: "var(--c-text-primary)", padding: "0 4px" }}>{display}</span>
       <button type="button" onClick={onIncrement} aria-label={incrementLabel} className="hover-bg" style={{ ...btn, borderLeft: "1px solid var(--c-border-2)" }}>+</button>

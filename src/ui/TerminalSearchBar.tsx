@@ -62,28 +62,11 @@ export function TerminalSearchBar({
 
   return (
     <div
-      style={{
-        position: "absolute",
-        top: 38,
-        right: 12,
-        left: 12,
-        maxWidth: "max-content",
-        zIndex: "var(--z-sticky)",
-        background: "var(--c-bg-white)",
-        border: "1px solid var(--c-control-border)",
-        borderRadius: "var(--r-input)",
-        padding: "5px 6px 5px 10px",
-        display: "flex",
-        alignItems: "center",
-        gap: 3,
-        flexWrap: "wrap",
-        boxShadow: "var(--shadow-menu)",
-        animation: "fadeIn var(--dur-fast) var(--ease-out)",
-      }}
+      className="terminal-search-bar-div"
     >
       <SearchIcon size={13} color={hasResults ? "var(--c-accent)" : noMatch ? "var(--c-error)" : "var(--c-text-5)"} />
       <input
-        className="ui-native-control"
+        className="ui-native-control terminal-search-bar-input"
         ref={inputRef}
         type="text"
         value={query}
@@ -100,20 +83,10 @@ export function TerminalSearchBar({
         }}
         aria-label={t("term.search.placeholder")}
         placeholder={t("term.search.placeholder")}
-        style={{
-          border: "none",
-          background: "transparent",
-          fontSize: "var(--fs-body)",
-          lineHeight: "20px",
-          color: "var(--c-text-primary)",
-          fontFamily: "var(--font-ui)",
-          width: 180,
-          minWidth: 72,
-          flex: "1 1 120px",
-        }}
+        
       />
 
-      <div style={{ width: 1, height: 16, background: "var(--c-border-2)", flexShrink: 0, margin: "0 2px" }} />
+      <div className="terminal-search-bar-div-2" />
 
       <button
         type="button"
@@ -170,7 +143,7 @@ export function TerminalSearchBar({
         {!count ? "0" : count.total === 0 ? "0" : `${count.current}/${count.total}`}
       </span>
 
-      <div style={{ width: 1, height: 16, background: "var(--c-border-2)", flexShrink: 0, margin: "0 2px" }} />
+      <div className="terminal-search-bar-div-2" />
 
       <button type="button" onClick={onPrev} title={`${t("term.search.prev")} ${prevShortcut}`} aria-label={`${t("term.search.prev")} ${prevShortcut}`} className="hover-bg" style={SEARCH_BUTTON_STYLE} disabled={!hasResults}>
         <Icon icon={CaretUp} size={12} weight="bold" />

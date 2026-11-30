@@ -29,13 +29,13 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
   };
 
   return (
-    <div style={{ color: "var(--c-text-4)", fontSize: "var(--fs-body)" }}>
-      <div style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-4)", marginBottom: 14 }}>{t("settings.cli.changes_hint")}</div>
-      {overrideError && <div role="alert" style={{ color: "var(--c-error)", marginBottom: 12 }}>{t("settings.cli.override_error")}</div>}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
-        <div style={{ minWidth: 0 }}>
+    <div className="cli-settings-div">
+      <div className="cli-settings-div-2">{t("settings.cli.changes_hint")}</div>
+      {overrideError && <div role="alert" className="cli-settings-div-3">{t("settings.cli.override_error")}</div>}
+      <div className="cli-settings-div-4">
+        <div className="cli-settings-div-5">
           <div style={{ ...SECTION_LABEL, marginBottom: 4 }}>{t("settings.cli.path_label")}</div>
-          <div style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)" }}>
+          <div className="cli-settings-div-6">
             {resolvedClis === null ? t("settings.cli.scanning") : t("settings.cli.found", { count: installedCliCount, total: AGENT_REGISTRY.length })}
           </div>
         </div>
@@ -63,15 +63,15 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
         </button>
       </div>
       {resolvedClis === null && (
-        <div style={{ fontSize: "var(--fs-body)", color: "var(--c-text-5)" }}>{t("settings.cli.detecting")}</div>
+        <div className="cli-settings-div-7">{t("settings.cli.detecting")}</div>
       )}
       {cliError && (
-        <div style={{ fontSize: "var(--fs-body)", color: "var(--c-error)", marginBottom: 10 }}>
+        <div className="cli-settings-div-8">
           {t("settings.cli.error")}
         </div>
       )}
       {resolvedClis !== null && (
-        <div style={{ display: "flex", flexDirection: "column" }}>
+        <div className="cli-settings-div-9">
           {AGENT_REGISTRY.map(({ code, name, cliBin }) => {
             const cli = resolvedByCode.get(code);
             const installed = !!cli?.path;
@@ -79,19 +79,19 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
             const pf = preflights[code];
             const isEditing = editingOverride === code;
             return (
-              <div key={code} style={{ padding: "8px 0", borderBottom: "1px solid var(--c-border-1)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div key={code} className="cli-settings-div-10">
+                <div className="cli-settings-div-11">
                   <AgentBadge agent={code} size={28} disabled={!installed} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: "var(--fs-body)", fontWeight: 600, color: "var(--c-text-2)" }}>{name}</span>
+                  <div className="cli-settings-div-12">
+                    <div className="cli-settings-div-13">
+                      <span className="cli-settings-span">{name}</span>
                       {installed && pf && !pf.loggedIn && (
-                        <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-warning)", fontWeight: 600, flexShrink: 0 }}>
+                        <span className="cli-settings-span-2">
                           {t("settings.cli.not_logged_in")}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-4)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
+                    <div className="cli-settings-div-14">
                       {installed ? cli?.path : t("settings.cli.not_on_path")}
                     </div>
                   </div>
@@ -112,7 +112,7 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
                   </button>
                 </div>
                 {isEditing && (
-                  <div style={{ display: "flex", gap: 6, marginTop: 8, paddingLeft: 38 }}>
+                  <div className="cli-settings-div-15">
                     <input
                       value={overrideDraft}
                       onChange={(e) => setOverrideDraft(e.target.value)}
@@ -125,12 +125,12 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
                       spellCheck={false}
                       data-modal-escape="local"
                       placeholder={t("settings.cli.override_placeholder")}
-                      style={{ flex: 1, minWidth: 0, height: 30, border: "1px solid var(--c-border-2)", borderRadius: "var(--r-btn)", background: "var(--c-bg-white)", color: "var(--c-text-primary)", padding: "0 10px", fontFamily: "var(--font-mono)", fontSize: "var(--fs-secondary)" }}
+                      className="cli-settings-input"
                     />
                     <button
                       onClick={() => saveOverride(code, cliBin, overrideDraft)}
-                      className="hover-bg"
-                      style={{ padding: "0 12px", height: 30, borderRadius: "var(--r-btn)", border: "1px solid var(--c-accent-border)", background: "var(--c-accent-bg-light)", color: "var(--c-accent-text)", fontSize: "var(--fs-secondary)", fontWeight: 600, cursor: "pointer", flexShrink: 0 }}
+                      className="hover-bg cli-settings-button"
+                      
                     >
                       {t("settings.cli.override_save")}
                     </button>

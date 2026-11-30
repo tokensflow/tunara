@@ -36,7 +36,7 @@ export function KnownHostsPanel() {
   }, []);
 
   return (
-    <section role="region" aria-labelledby="known-hosts-title" style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+    <section role="region" aria-labelledby="known-hosts-title" className="known-hosts-panel-section">
       <PanelToolbar
         titleId="known-hosts-title"
         title={snapshot ? t("known_hosts.count", { count: snapshot.entries.length }) : t("known_hosts.title")}
@@ -58,11 +58,11 @@ export function KnownHostsPanel() {
           {error && <PanelState state={{ kind: "error", label: t("known_hosts.failed"), detail: t("known_hosts.failed_hint") }} />}
           {snapshot?.entries.length === 0 && <PanelEmptyState label={t("known_hosts.empty")} sublabel={t("known_hosts.empty_hint")} />}
           {snapshot && snapshot.entries.length > 0 && (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            <ul className="known-hosts-panel-ul">
               {snapshot.entries.map((entry) => (
-                <li key={entry.entryId} style={{ padding: 9, border: "1px solid var(--c-border-1)", borderRadius: "var(--r-card)", background: "var(--c-bg-1)", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-                  <div style={{ color: "var(--c-text-3)", fontSize: "var(--fs-secondary)", overflowWrap: "anywhere" }}><strong>{entry.patternDisplay}</strong> · {entry.keyType}</div>
-                  <code style={{ maxWidth: "100%", color: "var(--c-text-5)", fontSize: "var(--fs-meta)", overflowWrap: "anywhere" }}>{entry.fingerprint}</code>
+                <li key={entry.entryId} className="known-hosts-panel-li">
+                  <div className="known-hosts-panel-div"><strong>{entry.patternDisplay}</strong> · {entry.keyType}</div>
+                  <code className="known-hosts-panel-code">{entry.fingerprint}</code>
                   <PanelActionButton
                     disabled={!entry.manageable}
                     aria-label={pendingRemove === entry.entryId

@@ -34,7 +34,7 @@ const TerminalPane = memo(function TerminalPane({
   isActive: boolean;
 }) {
   return (
-    <div data-terminal-session-id={session.id} style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+    <div data-terminal-session-id={session.id} className="terminal-pane-div">
       <TerminalView
         key={`${session.id}:${session.terminalMountNonce ?? session.reconnectNonce ?? 0}`}
         sessionId={session.id}
@@ -179,9 +179,9 @@ export function MainArea({ sessions, activeSessionId, onTogglePanel }: MainAreaP
   return (
     <div
       data-terminal-canvas="workspace"
-      style={{ flex: 1, display: "flex", flexDirection: "column", background: "var(--c-workspace-canvas)", overflow: "hidden", minWidth: 0 }}
+      className="main-area-div"
     >
-      <div ref={splitContainerRef} style={{ flex: 1, position: "relative", minHeight: 0 }}>
+      <div ref={splitContainerRef} className="main-area-div-2">
         {mountedSessions.map((s) => (
           <div
             key={s.id}
@@ -230,44 +230,37 @@ export function MainArea({ sessions, activeSessionId, onTogglePanel }: MainAreaP
       </div>
 
       <div
-        className="tunara-statusbar"
-        style={{
-          height: "var(--h-statusbar)",
-          display: "flex",
-          alignItems: "center",
-          padding: "0 var(--sp-5)",
-          gap: 10,
-          flexShrink: 0,
-        }}
+        className="tunara-statusbar main-area-div-3"
+        
       >
-        <span style={{ fontSize: "var(--fs-meta)", lineHeight: "16px", color: "var(--c-text-4)", fontFamily: "var(--font-mono)", fontWeight: 500, flex: "0 1 auto", minWidth: 48, maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={active?.dir ?? ""}>
+        <span className="main-area-span" title={active?.dir ?? ""}>
           {compactPath(active?.dir ?? "")}
         </span>
 
         {active?.branch && (
           <>
-        <span aria-hidden="true" style={{ width: 1, height: 12, background: "var(--c-border-2)", flexShrink: 0 }} />
+        <span aria-hidden="true" className="main-area-span-2" />
 
-        <span style={{ fontSize: "var(--fs-meta)", lineHeight: "16px", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 1, minWidth: 0 }}>
+        <span className="main-area-span-3">
           ⎇ {active.branch}
         </span>
           </>
         )}
 
         {remote?.state === "ok" && (remote.ahead > 0 || remote.behind > 0) && (
-          <span style={{ fontSize: "var(--fs-meta)", lineHeight: "16px", fontWeight: 500, fontFamily: "var(--font-mono)", flexShrink: 0, display: "inline-flex", gap: 3 }}>
+          <span className="main-area-span-4">
             {remote.ahead > 0 && (
-              <span style={{ color: "var(--c-success)" }}>↑{remote.ahead}</span>
+              <span className="main-area-span-5">↑{remote.ahead}</span>
             )}
             {remote.behind > 0 && (
-              <span style={{ color: "var(--c-warning)" }}>↓{remote.behind}</span>
+              <span className="main-area-span-6">↓{remote.behind}</span>
             )}
           </span>
         )}
 
-        <span style={{ flex: 1 }} />
+        <span className="main-area-span-7" />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <div className="main-area-div-4">
             <>
               <button
                 type="button"
@@ -321,25 +314,15 @@ export function MainArea({ sessions, activeSessionId, onTogglePanel }: MainAreaP
                 onClick={onTogglePanel}
                 title={`${t("titlebar.panel.show")} ${formatShortcut(togglePanelShortcut)}`}
                 aria-label={t("titlebar.panel.show")}
-                style={{
-                  width: 28,
-                  height: "var(--h-btn-sm)",
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: "var(--r-btn)",
-                }}
-                className="hover-bg"
+                
+                className="hover-bg main-area-button"
               >
                 <Icon icon={SidebarSimple} size={16} style={{ transform: "scaleX(-1)" }} />
               </button>
             )}
             {isSplit && (
               <>
-              <span aria-hidden="true" style={{ width: 1, height: 12, margin: "0 4px", background: "var(--c-border-2)", flexShrink: 0 }} />
+              <span aria-hidden="true" className="main-area-span-8" />
             <button
               type="button"
               onClick={() => {
@@ -350,18 +333,8 @@ export function MainArea({ sessions, activeSessionId, onTogglePanel }: MainAreaP
               }}
               title={t("split.close")}
               aria-label={t("split.close")}
-              style={{
-                width: 28,
-                height: "var(--h-btn-sm)",
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "var(--r-btn)",
-              }}
-              className="hover-bg"
+              
+              className="hover-bg main-area-button"
             >
               <SplitIcon direction="single" />
             </button>

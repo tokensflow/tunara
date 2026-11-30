@@ -57,12 +57,7 @@ function renderHighlighted(line: string, query: string): React.ReactNode {
     parts.push(
       <mark
         key={`m${segIdx++}`}
-        style={{
-          background: "var(--c-accent-bg-light)",
-          color: "var(--c-accent-text)",
-          borderRadius: 2,
-          padding: "0 1px",
-        }}
+        className="diff-panel-mark"
       >
         {line.slice(found, found + needle.length)}
       </mark>,
@@ -168,27 +163,27 @@ export function MiniDiff({
 
   if (error) {
     return (
-      <div style={{ padding: "8px 10px", display: "flex", alignItems: "center", gap: 8, color: "var(--c-error)" }}>
-        <span style={{ minWidth: 0, flex: 1, fontSize: "var(--fs-meta)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={error}>
+      <div className="mini-diff-div">
+        <span className="mini-diff-span" title={error}>
           {t("diff.mini.load_failed")}
         </span>
-        <button type="button" onClick={onRetry} className="hover-accent-bg" style={{ border: "1px solid var(--c-accent-border)", borderRadius: "var(--r-btn)", background: "var(--c-accent-bg-soft)", color: "var(--c-accent-text)", cursor: "pointer", fontSize: "var(--fs-meta)", padding: "2px 7px" }}>
+        <button type="button" onClick={onRetry} className="hover-accent-bg mini-diff-button" >
           {t("common.retry")}
         </button>
       </div>
     );
   }
   if (!diff) {
-    return <div style={{ padding: "8px 10px", fontSize: "var(--fs-meta)", color: "var(--c-text-5)" }}>{t("diff.mini.loading")}</div>;
+    return <div className="mini-diff-div-2">{t("diff.mini.loading")}</div>;
   }
   if (diff.kind === "binary") {
-    return <div style={{ padding: "8px 10px", fontSize: "var(--fs-meta)", color: "var(--c-text-5)" }}>{t("diff.mini.binary")}</div>;
+    return <div className="mini-diff-div-2">{t("diff.mini.binary")}</div>;
   }
   if (diff.kind === "tooLarge") {
-    return <div style={{ padding: "8px 10px", fontSize: "var(--fs-meta)", color: "var(--c-text-5)" }}>{t("diff.mini.too_large", { size: formatSize(diff.bytes) })}</div>;
+    return <div className="mini-diff-div-2">{t("diff.mini.too_large", { size: formatSize(diff.bytes) })}</div>;
   }
   if (diff.kind === "metadataOnly") {
-    return <div style={{ padding: "8px 10px", fontSize: "var(--fs-meta)", color: "var(--c-text-5)" }}>{t("diff.mini.metadata_only", { change: diff.change })}</div>;
+    return <div className="mini-diff-div-2">{t("diff.mini.metadata_only", { change: diff.change })}</div>;
   }
   const noMatch = rows.length === 0;
 
@@ -208,9 +203,9 @@ export function MiniDiff({
           absolutely positioned + invisible so it participates in layout (and
           thus reports offsetHeight = font + padding + line-box) without
           shifting the scroll viewport. */}
-      <div ref={measureRef} aria-hidden style={{ position: "absolute", visibility: "hidden", left: 0, top: 0, padding: "1px 8px", whiteSpace: "pre", fontSize: "var(--fs-meta)" }}>M</div>
+      <div ref={measureRef} aria-hidden className="mini-diff-div-3">M</div>
       {noMatch && (
-        <div style={{ padding: "8px 10px", fontSize: "var(--fs-meta)", color: "var(--c-text-5)" }}>{t("diff.mini.no_match", { query: q })}</div>
+        <div className="mini-diff-div-2">{t("diff.mini.no_match", { query: q })}</div>
       )}
       <div style={{ height: slice.topPad }} />
       {visibleRows.map((row) => {
@@ -219,18 +214,13 @@ export function MiniDiff({
           return (
             <div
               key={key}
-              className="diff-hunk-row"
-              style={{
-                position: "relative",
-                padding: "1px 8px",
-                color: "var(--c-text-5)",
-                whiteSpace: "pre",
-              }}
+              className="diff-hunk-row mini-diff-div-4"
+              
             >
               {renderHighlighted(line, q)}
               <button
                 type="button"
-                className="diff-hunk-copy hover-bg"
+                className="diff-hunk-copy hover-bg mini-diff-button-2"
                 title={t("diff.hunk.copy")}
                 aria-label={t("diff.hunk.copy")}
                 onClick={(e) => {
@@ -238,22 +228,7 @@ export function MiniDiff({
                   const text = hunkTexts[hunkIndex];
                   if (text) onCopyHunk(text);
                 }}
-                style={{
-                  position: "absolute",
-                  right: 4,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  border: "none",
-                  background: "var(--c-bg-2)",
-                  color: "var(--c-text-5)",
-                  cursor: "pointer",
-                  padding: "2px 4px",
-                  borderRadius: 3,
-                  // 保持 display:flex 留在 tab 序里，可见性只由 CSS opacity 控制，
-                  // 否则键盘用户永远摸不到这个按钮
-                  display: "flex",
-                  alignItems: "center",
-                }}
+                
               >
                 <Icon icon={CopySimple} size={11} />
               </button>
@@ -281,7 +256,7 @@ export function MiniDiff({
         );
       })}
       <div style={{ height: slice.bottomPad }} />
-      {diff.truncated && <div style={{ padding: "4px 8px", color: "var(--c-text-5)" }}>{t("diff.mini.truncated")}</div>}
+      {diff.truncated && <div className="mini-diff-div-5">{t("diff.mini.truncated")}</div>}
     </div>
   );
 }
@@ -349,12 +324,12 @@ export function ReaderDiff({ session, diffRef, findRequest }: {
     });
   };
 
-  if (disconnected) return <div role="status" style={{ padding: 16, color: "var(--c-warning-text)", fontSize: "var(--fs-secondary)" }}>{t("reader.disconnected")}</div>;
+  if (disconnected) return <div role="status" className="reader-diff-div">{t("reader.disconnected")}</div>;
   return (
-    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+    <div className="reader-diff-div-2">
       <input
         ref={searchRef}
-        className="ui-native-control"
+        className="ui-native-control reader-diff-input"
         aria-label={t("diff.search.placeholder")}
         placeholder={t("diff.search.placeholder")}
         value={draftQuery}
@@ -365,7 +340,7 @@ export function ReaderDiff({ session, diffRef, findRequest }: {
           if (!isComposingRef.current && !(event.nativeEvent as InputEvent).isComposing) setQuery(event.target.value);
         }}
         onKeyDown={(event) => { if (!event.nativeEvent.isComposing && !isComposingRef.current && event.key === "Escape") { event.stopPropagation(); setDraftQuery(""); setQuery(""); } }}
-        style={{ margin: 8, padding: "6px 8px", border: "1px solid var(--c-control-border)", borderRadius: "var(--r-btn)", background: "var(--c-bg-1)", color: "var(--c-text-primary)", fontFamily: "var(--font-mono)", fontSize: "var(--fs-secondary)" }}
+        
       />
       <MiniDiff diff={diff} error={error} searchQuery={query} filePath={diffRef.relativePath} onRetry={() => setRetry((value) => value + 1)} onCopyHunk={(text) => { void copyHunk(text); }} />
     </div>
@@ -417,19 +392,13 @@ function SectionHeader({ title, count, expanded, onToggle, titleColor, accentBor
       aria-expanded={expanded}
       onClick={onToggle}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
-      className="hover-bg"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "4px 8px",
-        cursor: "pointer",
-      }}
+      className="hover-bg section-header-div"
+      
     >
       {chevronIcon(expanded)}
-      {accentBorder && <span style={{ width: 4, height: 4, borderRadius: "50%", background: "var(--c-success)", flexShrink: 0 }} />}
+      {accentBorder && <span className="section-header-span" />}
       <span style={{ fontSize: "var(--fs-meta)", lineHeight: "16px", fontWeight: 600, color: titleColor ?? "var(--c-text-4)" }}>{title}</span>
-      <span style={{ fontSize: "var(--fs-meta)", lineHeight: "16px", color: "var(--c-text-5)", background: "var(--c-bg-3)", borderRadius: "var(--r-pill)", padding: "0 6px", fontFamily: "var(--font-mono)", flexShrink: 0, minWidth: 18, textAlign: "center" }}>
+      <span className="section-header-span-2">
         {count}
       </span>
     </div>
@@ -467,24 +436,24 @@ function DiffFileRow({
 }: DiffFileRowProps) {
   const key = fileRowKey(file);
   return (
-    <div key={key} className="diff-file-row" style={{ background: "transparent", borderBottom: "1px solid var(--c-border-3)", overflow: "hidden" }}>
+    <div key={key} className="diff-file-row diff-file-row-div" >
       <div
         role="button"
         tabIndex={0}
         aria-label={file.path}
         onClick={() => onOpen(file)}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(file); } }}
-        className="hover-bg"
-        style={{ width: "100%", display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", border: "none", background: "transparent", cursor: "pointer", textAlign: "left" }}
+        className="hover-bg diff-file-row-div-2"
+        
       >
         <FileStatusBadge status={file.status} />
-        <span style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-2)", fontFamily: "var(--font-mono)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file.path}>
+        <span className="diff-file-row-span" title={file.path}>
           {(() => { const parts = file.path.split("/"); return parts.length > 1 ? parts.slice(-2).join("/") : file.path; })()}
         </span>
         {repoPath && !isRemote && (
           <button
             type="button"
-            className="diff-file-open hover-bg"
+            className="diff-file-open hover-bg diff-file-row-button"
             title={t("diff.open_in_editor")}
             aria-label={t("diff.open_in_editor")}
             onClick={(e) => {
@@ -496,25 +465,12 @@ function DiffFileRow({
                 return openInEditorWithToast(editor, `${root.replace(/\/$/, "")}/${file.path}`, { sessionId });
               }).catch((error: unknown) => useUIStore.getState().addToast(errorToast({ sessionId, title: t("diff.mini.load_failed"), next: t("common.retry"), error })));
             }}
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 4,
-              border: "none",
-              background: "transparent",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: "var(--c-text-5)",
-              flexShrink: 0,
-              padding: 0,
-            }}
+            
           >
             <Icon icon={ArrowSquareOut} size={12} />
           </button>
         )}
-        <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", flexShrink: 0 }}>
+        <span className="diff-file-row-span-2">
           +{file.added} −{file.removed}
         </span>
         {chevronIcon(false)}
@@ -613,11 +569,11 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
   return (
     <div style={outerStyle}>
       {!embedded && (
-        <div style={{ height: "var(--h-titlebar)", borderBottom: "1px solid var(--c-border-1)", display: "flex", alignItems: "center", padding: "0 12px", gap: 4, flexShrink: 0 }}>
-          <span style={{ fontSize: "var(--fs-secondary)", fontWeight: 600, color: "var(--c-text-primary)" }}>{t("diff.title")}</span>
-          <span style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-4)", fontFamily: "var(--font-mono)" }}>⎇ {branch || "-"}</span>
+        <div className="diff-panel-div">
+          <span className="diff-panel-span">{t("diff.title")}</span>
+          <span className="diff-panel-span-2">⎇ {branch || "-"}</span>
           {hasChanges && summary && (
-            <span style={{ marginLeft: "auto", fontSize: "var(--fs-meta)", fontWeight: 600, color: "var(--c-text-3)", fontFamily: "var(--font-mono)", flexShrink: 0 }}>{summary}</span>
+            <span className="diff-panel-span-3">{summary}</span>
           )}
           <PanelIconButton
             onClick={refresh}
@@ -641,12 +597,12 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
       )}
 
       {embedded && hasChanges && summary && (
-        <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--c-border-1)", flexShrink: 0, display: "flex", alignItems: "center" }}>
-          <span style={{ fontSize: "var(--fs-meta)", fontWeight: 600, color: "var(--c-text-3)", fontFamily: "var(--font-mono)" }}>{summary}</span>
+        <div className="diff-panel-div-2">
+          <span className="diff-panel-span-4">{summary}</span>
         </div>
       )}
 
-      <div data-diff-scroll-root style={{ flex: 1, overflowY: "auto" }} className="scroll-fade-y">
+      <div data-diff-scroll-root  className="scroll-fade-y diff-panel-div-3">
         {statusIncomplete && <PanelEmptyState label={t("diff.mini.truncated")} />}
         {remoteDisconnected ? (
           <PanelEmptyState label={t("diff.empty.remote_unavailable")} sublabel={t("diff.empty.remote_unavailable_hint")} />
@@ -657,7 +613,7 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
         ) : !hasChanges ? (
           !statusIncomplete && <PanelEmptyState icon={checkIcon} label={t("diff.empty.clean")} />
         ) : (
-          <div style={{ padding: "6px" }}>
+          <div className="diff-panel-div-4">
             {(() => {
               const sections = [
                 { key: "staged", title: t("diff.section.staged"), files: stagedFiles, titleColor: "var(--c-success)", accentBorder: true },
@@ -667,7 +623,7 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
               return sections.map((section) => {
                 const collapsed = hasTrueRecordKey(collapsedSections, section.key);
                 return (
-                  <div key={section.key} style={{ marginBottom: 6 }}>
+                  <div key={section.key} className="diff-panel-div-5">
                     <SectionHeader
                       title={section.title}
                       count={section.files.length}
@@ -698,8 +654,8 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
       </div>
 
       {!remoteDisconnected && !notGit && !loading && (
-        <div style={{ borderTop: "1px solid var(--c-border-1)", padding: "6px 12px", flexShrink: 0, display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-5)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
+        <div className="diff-panel-div-6">
+          <div className="diff-panel-div-7">
             {remoteLabel(remote) || "Git"}
           </div>
         </div>

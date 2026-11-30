@@ -13,14 +13,14 @@ export function AppSettings({ appVersion, updateStatus, updateVersion, updatePro
   const updateBusy = updateStatus === "checking" || updateStatus === "downloading" || updateStatus === "restarting";
 
   return (
-    <div style={{ color: "var(--c-text-3)", fontSize: "var(--fs-body)" }}>
-      <div style={{ paddingBottom: 20, borderBottom: "1px solid var(--c-border-1)" }}>
+    <div className="app-settings-div">
+      <div className="app-settings-div-2">
         <div style={SECTION_LABEL}>{t("settings.app.version")}</div>
-        <div style={{ fontFamily: "var(--font-mono)", color: "var(--c-text-primary)", fontSize: "var(--fs-title)", fontWeight: 600 }}>
+        <div className="app-settings-div-3">
           Tunara {appVersion ? `v${appVersion}` : ""}
         </div>
       </div>
-      <div style={{ paddingTop: 20 }}>
+      <div className="app-settings-div-4">
         <div style={SECTION_LABEL}>{t("settings.app.updates")}</div>
         <div style={{ ...SECTION_HINT, marginBottom: 14 }}>{t("settings.app.updates.hint")}</div>
         <div
@@ -35,7 +35,7 @@ export function AppSettings({ appVersion, updateStatus, updateVersion, updatePro
             background: updateStatus === "error" ? "var(--c-error-bg)" : "transparent",
           }}
         >
-          <div style={{ minWidth: 0 }}>
+          <div className="app-settings-div-5">
             <div style={{ color: updateStatus === "error" ? "var(--c-error)" : "var(--c-text-primary)", fontWeight: 600, marginBottom: 3 }}>
               {updateStatus === "checking" ? t("settings.app.updates.checking")
                 : updateStatus === "current" ? t("settings.app.updates.current")
@@ -44,7 +44,7 @@ export function AppSettings({ appVersion, updateStatus, updateVersion, updatePro
                 : t("settings.app.updates.ready")}
             </div>
             {(updateStatus === "downloading" || updateStatus === "restartReady" || updateStatus === "restarting") && (
-              <div style={{ color: "var(--c-text-4)", fontSize: "var(--fs-meta)" }}>
+              <div className="app-settings-div-6">
                 {updateStatus === "restartReady"
                   ? t("settings.app.updates.restart_ready")
                   : updateStatus === "restarting"
@@ -55,12 +55,12 @@ export function AppSettings({ appVersion, updateStatus, updateVersion, updatePro
               </div>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }}>
+          <div className="app-settings-div-7">
             {updateStatus === "error" && (
               <button
                 onClick={() => { void openUrl("https://github.com/24kHandsome1201/tunara/releases/latest"); }}
-                className="hover-bg"
-                style={{ padding: "7px 10px", borderRadius: "var(--r-btn)", border: "1px solid var(--c-border-2)", background: "var(--c-bg-white)", color: "var(--c-text-3)", fontSize: "var(--fs-secondary)", fontWeight: 600, cursor: "pointer" }}
+                className="hover-bg app-settings-button"
+                
               >
                 {t("settings.app.updates.open_releases")}
               </button>

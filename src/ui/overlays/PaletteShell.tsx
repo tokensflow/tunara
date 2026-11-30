@@ -29,13 +29,8 @@ export function PaletteShell({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="overlay-backdrop"
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: "var(--z-palette)",
-          background: "var(--backdrop-color)",
-        }}
+        className="overlay-backdrop palette-shell-div"
+        
       />
       <div
         ref={dialogRef}
@@ -96,7 +91,7 @@ export function PaletteInput({
 }: PaletteInputProps) {
   return (
     <input
-      className="ui-control"
+      className="ui-control palette-input-input"
       ref={inputRef}
       type="text"
       role="combobox"
@@ -117,14 +112,7 @@ export function PaletteInput({
       aria-label={ariaLabel}
       placeholder={placeholder}
       spellCheck={spellCheck}
-      style={{
-        flex: 1,
-        border: "none",
-        background: "transparent",
-        fontSize: "var(--fs-body)",
-        color: "var(--c-text-primary)",
-        fontFamily: "var(--font-ui)",
-      }}
+      
     />
   );
 }
@@ -132,13 +120,7 @@ export function PaletteInput({
 export function PaletteHeader({ children }: { children: ReactNode }) {
   return (
     <div
-      style={{
-        padding: "12px 16px",
-        borderBottom: "1px solid var(--c-border-1)",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-      }}
+      className="palette-header-div"
     >
       {children}
     </div>
@@ -180,12 +162,7 @@ export function PaletteList({
 export function PaletteEmpty({ children }: { children: ReactNode }) {
   return (
     <div
-      style={{
-        padding: "20px 16px",
-        textAlign: "center",
-        fontSize: "var(--fs-meta)",
-        color: "var(--c-text-5)",
-      }}
+      className="palette-empty-div"
     >
       {children}
     </div>
@@ -203,18 +180,10 @@ interface PaletteFooterHint {
 export function PaletteFooter({ hints }: { hints: PaletteFooterHint[] }) {
   return (
     <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-        padding: "8px 16px",
-        borderTop: "1px solid var(--c-border-1)",
-        fontSize: "var(--fs-meta)",
-        color: "var(--c-text-5)",
-      }}
+      className="palette-footer-div"
     >
       {hints.map((hint) => (
-        <span key={hint.keys + hint.label} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+        <span key={hint.keys + hint.label} className="palette-footer-span">
           {hint.keys.split(/\s+/).map((keyDef) => (
             <kbd key={keyDef} className="ui-kbd">{formatShortcut(keyDef)}</kbd>
           ))}

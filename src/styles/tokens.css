@@ -1,5 +1,5 @@
 /* Tunara Clear tokens: cool-neutral glass surfaces, quiet separators. Components consume this layer through CSS
-   variables; geometry stays in React styles so there is one styling strategy. */
+   variables; static component geometry lives in components.css and only prop/state-driven values stay inline. */
 
 :root {
   /* ── 强调色 Clear slate blue ── */

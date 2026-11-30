@@ -10,7 +10,7 @@ export function WorkspaceSourceChip({ session }: { session: Session }) {
   if (!workspace || !worktree) {
     if (session.workspaceState !== "unavailable") return null;
     return (
-      <span title={t("workspace.unavailable_hint")} style={{ height: 22, display: "inline-flex", alignItems: "center", gap: 5, border: "1px solid var(--c-border-1)", borderRadius: "var(--r-pill)", background: "var(--c-bg-white)", color: "var(--c-error)", padding: "0 7px", fontSize: "var(--fs-meta)", whiteSpace: "nowrap" }}>
+      <span title={t("workspace.unavailable_hint")} className="workspace-source-chip-span">
         <span aria-hidden="true">!</span>
         {t("workspace.unavailable")}
       </span>
@@ -30,23 +30,7 @@ export function WorkspaceSourceChip({ session }: { session: Session }) {
   return (
     <span
       title={title}
-      style={{
-        minWidth: 0,
-        maxWidth: 190,
-        height: 22,
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        border: "1px solid var(--c-border-1)",
-        borderRadius: "var(--r-pill)",
-        background: "var(--c-bg-white)",
-        color: "var(--c-text-4)",
-        padding: "0 7px",
-        fontFamily: "var(--font-mono)",
-        fontSize: "var(--fs-meta)",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-      }}
+      className="workspace-source-chip-span-2"
     >
       <span
         aria-hidden="true"
@@ -64,7 +48,7 @@ export function WorkspaceSourceChip({ session }: { session: Session }) {
           flexShrink: 0,
         }}
       />
-      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+      <span className="workspace-source-chip-span-3">
         {workspace.repository.name}/{worktree.name}
       </span>
     </span>

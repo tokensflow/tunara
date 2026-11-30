@@ -59,8 +59,8 @@ function AdvancedSettings() {
               setResetOverridesError(true);
             }
           }}
-          className="settings-action-button settings-row-action hover-bg"
-          style={{ marginTop: 12 }}
+          className="settings-action-button settings-row-action hover-bg advanced-settings-button"
+          
         >
           {t("settings.cli.reset_overrides")}
         </button>

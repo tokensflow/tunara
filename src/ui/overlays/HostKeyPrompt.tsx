@@ -70,27 +70,18 @@ export function HostKeyPromptDialog() {
 
       <ModalBody>
         <strong id="ssh-host-key-hop">{t(`ssh.hop.${prompt.hopRole}`)}</strong>
-        <p id="ssh-host-key-body" style={{ margin: 0, fontSize: "var(--fs-body)", color: "var(--c-text-primary)", lineHeight: 1.5 }}>
+        <p id="ssh-host-key-body" className="host-key-prompt-dialog-p">
           {t(bodyKey, { host: hostLabel })}
         </p>
         <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--r-btn)",
-            background: "var(--c-bg-1)",
-            border: "1px solid var(--c-border-2)",
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--fs-meta)",
-            color: "var(--c-text-primary)",
-            wordBreak: "break-all",
-          }}
+          className="host-key-prompt-dialog-div"
         >
-          <div style={{ color: "var(--c-text-4)", marginBottom: 4 }}>
+          <div className="host-key-prompt-dialog-div-2">
             {prompt.keyType}
           </div>
           {prompt.fingerprint}
         </div>
-        <p id="ssh-host-key-hint" style={{ margin: 0, fontSize: "var(--fs-meta)", color: "var(--c-text-4)", lineHeight: 1.5 }}>
+        <p id="ssh-host-key-hint" className="host-key-prompt-dialog-p-2">
           {t(hintKey)}
         </p>
       </ModalBody>
@@ -100,11 +91,8 @@ export function HostKeyPromptDialog() {
           ref={rejectRef}
           onClick={() => { void decide(false); }}
           disabled={submitting}
-          className="ui-button"
-          style={{
-            padding: "6px 16px",
-            fontSize: "var(--fs-body)",
-          }}
+          className="ui-button host-key-prompt-dialog-button"
+          
         >
           {t("common.cancel")}
         </button>

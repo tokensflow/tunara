@@ -65,7 +65,7 @@ export function SessionRemediationNotice({ session, compact = false, showAction 
         fontSize: "var(--fs-meta)",
       }}
     >
-      <div style={{ minWidth: 0, flex: 1 }} title={compact ? `${title} · ${remediation.endpoint}` : undefined}>
+      <div className="session-remediation-notice-div" title={compact ? `${title} · ${remediation.endpoint}` : undefined}>
         <strong style={{ display: "block", ...clip }}>{title}</strong>
         <div style={{ fontFamily: "var(--font-mono)", ...clip }}>
           {compact

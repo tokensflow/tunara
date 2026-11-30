@@ -45,7 +45,7 @@ export function AppearanceSettings() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
+      <div className="appearance-settings-div">
         <div style={SECTION_LABEL}>{t("settings.appearance.language")}</div>
         <Segmented
           ariaLabel={t("settings.appearance.language")}
@@ -57,8 +57,8 @@ export function AppearanceSettings() {
           onChange={setLanguage}
         />
       </div>
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+      <div className="appearance-settings-div">
+        <div className="appearance-settings-div-2">
           <button
             type="button"
             aria-pressed={nerdFontFallback}
@@ -87,21 +87,21 @@ export function AppearanceSettings() {
           </button>
         </div>
       </div>
-      <div style={{ marginBottom: 8 }}>
+      <div className="appearance-settings-div-3">
         <div style={TOGGLE_ROW}>
           <span style={SECTION_LABEL_INLINE}>{t("settings.appearance.cursor_style")}</span>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-            <span style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-4)" }}>{t("settings.appearance.cursor_blink")}</span>
+          <label className="appearance-settings-label">
+            <span className="appearance-settings-span">{t("settings.appearance.cursor_blink")}</span>
             <Toggle checked={cursorBlink} onChange={setCursorBlink} ariaLabel={t("settings.appearance.cursor_blink")} />
           </label>
         </div>
         <CursorStylePicker value={cursorStyle} onChange={setCursorStyle} />
       </div>
       {IS_MAC && (
-        <div style={{ marginTop: 24 }}>
+        <div className="appearance-settings-div-4">
           <div style={TOGGLE_ROW}>
             <label htmlFor="settings-background-opacity" style={SECTION_LABEL_INLINE}>{t("settings.appearance.background_opacity")}</label>
-            <span style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-4)", fontVariantNumeric: "tabular-nums" }}>{Math.round(backgroundOpacity * 100)}%</span>
+            <span className="appearance-settings-span-2">{Math.round(backgroundOpacity * 100)}%</span>
           </div>
           <input
             id="settings-background-opacity"
@@ -111,7 +111,7 @@ export function AppearanceSettings() {
             step={5}
             value={Math.round(backgroundOpacity * 100)}
             onChange={(e) => setBackgroundOpacity(Number(e.target.value) / 100)}
-            style={{ width: "100%", accentColor: "var(--c-accent)" }}
+            className="appearance-settings-input"
           />
           <div style={{ ...TOGGLE_ROW, marginTop: 10 }}>
             <span style={SECTION_LABEL_INLINE}>{t("settings.appearance.background_blur")}</span>
@@ -126,8 +126,8 @@ export function AppearanceSettings() {
           const { confirm } = await import("@tauri-apps/plugin-dialog");
           if (await confirm(t("settings.appearance.reset_confirm"), { kind: "warning" })) useUIStore.getState().resetAppearance();
         }}
-        className="hover-bg settings-action-button"
-        style={{ marginTop: 18, padding: "6px 12px", borderRadius: "var(--r-btn)", border: "1px solid var(--c-border-2)", background: "transparent", color: "var(--c-text-4)", cursor: "pointer" }}
+        className="hover-bg settings-action-button appearance-settings-button"
+        
       >
         {t("settings.appearance.reset_defaults")}
       </button>

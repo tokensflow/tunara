@@ -236,7 +236,7 @@ export function TerminalViewChrome({
 
   return (
     <div
-      style={{ flex: 1, position: "relative", minHeight: 0, display: "flex", flexDirection: "column" }}
+      className="terminal-view-chrome-div"
       onContextMenu={handleContextMenu}
       onContextMenuCapture={handleContextMenuCapture}
       onMouseDownCapture={captureRightGesture("mouse-down")}
@@ -244,7 +244,7 @@ export function TerminalViewChrome({
       onKeyDown={handleMenuKeyDown}
     >
       {/* Search stays anchored to the terminal surface. */}
-      <div style={{ flex: 1, position: "relative", minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div className="terminal-view-chrome-div">
         {search.searchOpen && (
           <TerminalSearchBar
             inputRef={search.searchInputRef}
@@ -260,8 +260,8 @@ export function TerminalViewChrome({
             onToggleCaseSensitive={search.toggleCaseSensitive}
           />
         )}
-        <div data-terminal-canvas ref={canvasRef} style={{ flex: 1, display: "flex", padding: "var(--sp-4) var(--sp-5)", minHeight: 0 }}>
-          <div ref={containerRef} style={{ flex: 1, minWidth: 0 }} />
+        <div data-terminal-canvas ref={canvasRef} className="terminal-view-chrome-div-2">
+          <div ref={containerRef} className="terminal-view-chrome-div-3" />
         </div>
       </div>
       {menu && (

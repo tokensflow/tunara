@@ -184,30 +184,30 @@ function SourceCard({ source, session }: { source: PreviewSource; session: Sessi
   };
 
   const row = (label: string, value: string) => (
-    <div style={{ display: "grid", gridTemplateColumns: "116px minmax(0, 1fr)", gap: 8, minWidth: 0 }}>
-      <span style={{ color: "var(--c-text-5)", whiteSpace: "nowrap" }}>{label}</span>
-      <span title={value} style={{ fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
+    <div className="source-card-div">
+      <span className="source-card-span">{label}</span>
+      <span title={value} className="source-card-span-2">{value}</span>
     </div>
   );
 
   return (
-    <section className="preview-source-card" style={{ padding: 10, border: "1px solid var(--c-border-1)", borderRadius: "var(--r-card)", background: "var(--c-bg-1)", display: "flex", flexDirection: "column", gap: 7, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontWeight: 650, color: "var(--c-text-primary)" }}>{t(isRemote ? "inspector.preview.remote_source" : "inspector.preview.source")}</span>
+    <section className="preview-source-card source-card-section" >
+      <div className="source-card-div-2">
+        <span className="source-card-span-3">{t(isRemote ? "inspector.preview.remote_source" : "inspector.preview.source")}</span>
         <span role="status" style={{ marginLeft: "auto", color: displayStatus === "failed" ? "var(--c-error)" : blocked || displayStatus === "stale" ? "var(--c-warning)" : displayStatus === "ready" ? "var(--c-success)" : "var(--c-text-4)", fontSize: "var(--fs-meta)" }}>
           {t(`inspector.preview.status.${displayStatus}`)}
         </span>
       </div>
-      {isOpen && <form className="preview-toolbar" aria-label={t("inspector.preview.address_form")} onSubmit={(event) => { event.preventDefault(); addressEditingRef.current = false; void run(() => previewNavigate(effectiveSource, previewAddressForRuntime(source, effectiveSource, address)), "loading"); }} style={{ display: "flex", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
+      {isOpen && <form className="preview-toolbar source-card-form" aria-label={t("inspector.preview.address_form")} onSubmit={(event) => { event.preventDefault(); addressEditingRef.current = false; void run(() => previewNavigate(effectiveSource, previewAddressForRuntime(source, effectiveSource, address)), "loading"); }} >
         <button className="preview-control" type="button" aria-label={t("common.back")} disabled={busy || !!blocked || !runtimeState.canGoBack || runtimeStatus !== "ready"} onClick={() => void run(() => previewGoBack(effectiveSource), "loading")}><Icon icon={ArrowLeft} size={13} weight="bold" /></button>
         <button className="preview-control" type="button" aria-label={t("inspector.preview.forward")} disabled={busy || !!blocked || !runtimeState.canGoForward || runtimeStatus !== "ready"} onClick={() => void run(() => previewGoForward(effectiveSource), "loading")}><Icon icon={ArrowRight} size={13} weight="bold" /></button>
-        <input className="preview-control ui-native-control" aria-label={t("inspector.preview.address")} value={address} disabled={busy || !!blocked || runtimeStatus !== "ready"} onFocus={() => { addressEditingRef.current = true; }} onBlur={() => { addressEditingRef.current = false; }} onChange={(event) => setAddress(event.target.value)} style={{ minWidth: 0, flex: "1 1 180px", fontFamily: "var(--font-mono)" }} />
+        <input className="preview-control ui-native-control source-card-input" aria-label={t("inspector.preview.address")} value={address} disabled={busy || !!blocked || runtimeStatus !== "ready"} onFocus={() => { addressEditingRef.current = true; }} onBlur={() => { addressEditingRef.current = false; }} onChange={(event) => setAddress(event.target.value)}  />
         <button className="preview-control" type="submit" disabled={busy || !!blocked || runtimeStatus !== "ready"}>{t("inspector.preview.go")}</button>
       </form>}
       {row(isRemote ? t("inspector.preview.remote_url") : t("inspector.preview.url"), previewDisplayUrl(previewAddressForDisplay(source, source.sourceUrl)))}
       {isRemote && row(t("inspector.preview.local_endpoint"), tunnelState?.localEndpoint ?? t("inspector.preview.local_endpoint_missing"))}
       {isRemote && row(t("inspector.preview.connection"), tunnelState ? t(`inspector.preview.tunnel.${tunnelState.status}`) : t("inspector.preview.tunnel.closed"))}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div className="source-card-div-3">
         <button data-preview-action="view-source-terminal" disabled={busy} onClick={viewSourceTerminal}>{t("inspector.preview.view_terminal")}</button>
         {isRemote ? (
           <button className="preview-action-primary" data-preview-action="open-tunnel" disabled={busy || source.state !== "active" || source.workspaceResolution !== "resolved" || tunnelState?.status === "opening"} onClick={() => void run(establishTunnelAndOpen, "opening", false)}>{t("inspector.preview.tunnel.open")}</button>
@@ -216,20 +216,20 @@ function SourceCard({ source, session }: { source: PreviewSource; session: Sessi
         <button data-preview-action={isRemote ? "close-tunnel" : "close-preview"} disabled={busy || (!isOpen && !tunnelState)} onClick={() => void run(isRemote ? closeTunnelAndPreview : () => previewClose(effectiveSource), undefined, !isRemote)}>{isRemote ? t("inspector.preview.tunnel.close") : t("common.close")}</button>
         <button disabled={busy || !externalUrl} onClick={() => { if (externalUrl) void run(() => openUrl(externalUrl)); }}>{t("inspector.preview.external")}</button>
       </div>
-      {displayStatus === "failed" && runtimeState && <section aria-label={t("inspector.preview.restart.title")} style={{ borderTop: "1px solid var(--c-border-1)", paddingTop: 7, display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 650 }}>{t("inspector.preview.restart.title")}</span>
+      {displayStatus === "failed" && runtimeState && <section aria-label={t("inspector.preview.restart.title")} className="source-card-section-2">
+        <div className="source-card-div-4">
+          <span className="source-card-span-4">{t("inspector.preview.restart.title")}</span>
           <button data-preview-action="prepare-restart" disabled={busy || !restartUiEligible} title={t(`inspector.preview.restart.reason.${restartUiReason}`)} onClick={() => void run(() => previewRestartPrepare(effectiveSource))}>{t("inspector.preview.restart.prepare")}</button>
         </div>
-        {runtimeState.restart.command && <code style={{ fontSize: "var(--fs-meta)", overflowWrap: "anywhere" }}>{runtimeState.restart.command}</code>}
+        {runtimeState.restart.command && <code className="source-card-code">{runtimeState.restart.command}</code>}
         <div role="status" style={{ color: restartUiEligible ? "var(--c-text-4)" : "var(--c-warning)", fontSize: "var(--fs-meta)" }}>
           {t(`inspector.preview.restart.reason.${restartUiReason}`)}
         </div>
       </section>}
-      {displayStatus === "failed" && <div role="alert" style={{ fontSize: "var(--fs-meta)", color: "var(--c-error)" }}>{t("inspector.preview.failed_help")}</div>}
-      {isRemote && tunnelState?.status === "failed" && <div role="alert" style={{ fontSize: "var(--fs-meta)", color: "var(--c-error)" }}>{tunnelState.reason ?? t("inspector.preview.tunnel.failed")}</div>}
-      {displayStatus === "stale" && <div role="alert" style={{ fontSize: "var(--fs-meta)", color: "var(--c-warning)" }}>{t("inspector.preview.stale_help")}</div>}
-      {error && <div role="alert" style={{ fontSize: "var(--fs-meta)", color: "var(--c-error)" }}>{error}</div>}
+      {displayStatus === "failed" && <div role="alert" className="source-card-div-5">{t("inspector.preview.failed_help")}</div>}
+      {isRemote && tunnelState?.status === "failed" && <div role="alert" className="source-card-div-5">{tunnelState.reason ?? t("inspector.preview.tunnel.failed")}</div>}
+      {displayStatus === "stale" && <div role="alert" className="source-card-div-6">{t("inspector.preview.stale_help")}</div>}
+      {error && <div role="alert" className="source-card-div-5">{error}</div>}
     </section>
   );
 }
@@ -238,7 +238,7 @@ export function PreviewPanel({ session }: { session: Session }) {
   const t = useT();
   const sources = session.previewSources ?? [];
   return (
-    <div style={{ padding: 10, overflow: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="preview-panel-div">
       {sources.length === 0 ? (
         <PanelEmptyState label={t("inspector.preview.empty")} />
       ) : sources.map((source) => <SourceCard key={[source.workspaceId, source.sessionId, source.terminalId, source.sourceUrl].join("\0")} source={source} session={session} />)}

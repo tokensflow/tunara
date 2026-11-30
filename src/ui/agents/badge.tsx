@@ -44,7 +44,7 @@ export function AgentBadge({ agent, size = 22, disabled }: { agent?: string; siz
         color: palette.color,
       }}
     >
-      {Icon ? <Icon size={size} /> : <span style={{ fontSize: "var(--fs-badge)", fontWeight: 700, fontFamily: "var(--font-mono)" }}>{agent}</span>}
+      {Icon ? <Icon size={size} /> : <span className="agent-badge-span">{agent}</span>}
     </div>
   );
 }

@@ -211,14 +211,7 @@ export function Sidebar({
 
   return (
     <div
-      style={{
-        width: "100%",
-        background: "var(--c-workspace-rail)",
-        display: "flex",
-        flexDirection: "column",
-        flexShrink: 0,
-        overflow: "hidden",
-      }}
+      className="sidebar-div"
       aria-label={t("sidebar.aria_label")}
       role="navigation"
     >
@@ -229,51 +222,31 @@ export function Sidebar({
         />
       )}
       {hasSessions && <SidebarHosts sessions={sessions} activeSessionId={activeSessionId} onSelectSession={onSelectSession} />}
-      {hasSessions && <div style={{ padding: "6px 12px" }}>
+      {hasSessions && <div className="sidebar-div-2">
         <div className="sidebar-search">
           <SidebarSearchIcon />
-          <input className="ui-native-control"
+          <input className="ui-native-control sidebar-input"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("sidebar.search.placeholder")}
             aria-label={t("sidebar.search.aria_label")}
-            style={{
-              flex: 1,
-              border: "none",
-              background: "transparent",
-              fontSize: "var(--fs-body)",
-              color: "var(--c-text-primary)",
-              fontFamily: "var(--font-ui)",
-              minWidth: 0,
-            }}
+            
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="hover-bg"
+              className="hover-bg sidebar-button"
               title={t("common.clear_search")}
               aria-label={t("common.clear_search")}
-              style={{
-                width: 18,
-                height: 18,
-                borderRadius: "var(--r-btn)",
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--c-text-5)",
-                flexShrink: 0,
-              }}
+              
             >
               <CloseIcon size={11} strokeWidth={2.4} />
             </button>
           )}
         </div>
-        {q && <div style={{ fontSize: "var(--fs-meta)", color: "var(--c-text-6)", padding: "2px 12px 0", lineHeight: 1.4 }}>{t("sidebar.search.no_drag")}</div>}
+        {q && <div className="sidebar-div-3">{t("sidebar.search.no_drag")}</div>}
       </div>}
 
       <AttentionRow sessions={sessions} onSelectSession={onSelectSession} />

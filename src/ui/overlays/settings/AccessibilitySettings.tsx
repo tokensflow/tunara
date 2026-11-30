@@ -24,19 +24,14 @@ export function AccessibilitySettings() {
         onChange={setTerminalScreenReaderMode}
       />
       {IS_MAC && (
-        <div style={{ marginBottom: 24 }}>
+        <div className="accessibility-settings-div">
           <div style={TOGGLE_ROW}>
             <span style={SECTION_LABEL_INLINE}>{t("settings.privacy.title")}</span>
             <button
               onClick={() => {
                 openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_Files").catch(() => {});
               }}
-              style={{
-                height: 28, padding: "0 12px", borderRadius: "var(--r-btn)",
-                border: "1px solid var(--c-border-2)", background: "var(--c-bg-white)",
-                color: "var(--c-text-2)", fontSize: "var(--fs-secondary)",
-                fontWeight: 500, cursor: "pointer", flexShrink: 0,
-              }}
+              className="accessibility-settings-button"
             >
               {t("settings.privacy.open_system")}
             </button>

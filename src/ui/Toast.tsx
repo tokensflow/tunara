@@ -163,7 +163,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         />
       )}
 
-      <div style={{ display: "contents", pointerEvents: "none" }}>
+      <div className="toast-item-div">
       {toast.agentCode ? (
         <AgentBadge agent={toast.agentCode} size={22} />
       ) : toast.variant === "success" ? (
@@ -174,21 +174,12 @@ function ToastItem({ toast }: { toast: Toast }) {
         <CloseIcon size={14} strokeWidth={2.5} color={accentColor} />
       )}
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="toast-title" style={{
-          fontSize: "var(--fs-secondary)",
-          fontWeight: 600,
-          color: "var(--c-text-primary)",
-          fontFamily: "var(--font-ui)",
-        }}>
+      <div className="toast-item-div-2">
+        <div className="toast-title toast-item-div-3" >
           {toast.title}
         </div>
         {toast.subtitle ? (
-          <div className="toast-subtitle" style={{
-            fontSize: "var(--fs-meta)",
-            color: "var(--c-text-5)",
-            marginTop: 1,
-          }}>
+          <div className="toast-subtitle toast-item-div-4" >
             {toast.subtitle}
           </div>
         ) : null}
@@ -202,21 +193,8 @@ function ToastItem({ toast }: { toast: Toast }) {
             e.stopPropagation();
             handleClick();
           }}
-          className="hover-accent-bg"
-          style={{
-            position: "relative",
-            zIndex: 1,
-            height: "var(--h-btn-sm)",
-            padding: "0 9px",
-            borderRadius: "var(--r-btn)",
-            border: "1px solid var(--c-accent-border)",
-            background: "var(--c-accent-bg-soft)",
-            color: "var(--c-accent-text)",
-            fontSize: "var(--fs-meta)",
-            fontWeight: 700,
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
+          className="hover-accent-bg toast-item-button"
+          
         >
           {toast.action.label}
         </button>
@@ -257,22 +235,8 @@ function ToastItem({ toast }: { toast: Toast }) {
         type="button"
         onClick={(e) => { e.stopPropagation(); dismiss(); }}
         aria-label={t("common.close")}
-        style={{
-          position: "relative",
-          zIndex: 1,
-          width: 18,
-          height: 18,
-          borderRadius: "var(--r-badge-sm)",
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-          color: "var(--c-text-5)",
-        }}
-        className="hover-close"
+        
+        className="hover-close toast-item-button-2"
       >
         <CloseIcon size={10} strokeWidth={2.5} />
       </button>
@@ -289,16 +253,7 @@ export function ToastContainer() {
     <div
       role="region"
       aria-label={t("toast.region")}
-      style={{
-      position: "fixed",
-      top: "calc(var(--h-titlebar) + 8px)",
-      right: 12,
-      zIndex: "var(--z-toast)",
-      display: "flex",
-      flexDirection: "column",
-      gap: 8,
-      pointerEvents: "auto",
-    }}>
+      className="toast-container-div">
       {toasts.map((toastItem) => (
         <ToastItem key={toastItem.id} toast={toastItem} />
       ))}
