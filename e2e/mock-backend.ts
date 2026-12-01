@@ -243,6 +243,7 @@ export function installMockBackend(): TunaraE2EHandle {
     "plugin:window|is_fullscreen": () => false,
     "plugin:window|is_maximized": () => false,
     "plugin:window|theme": () => "light",
+    "plugin:window|set_theme": () => null,
   };
 
   mockWindows("main");

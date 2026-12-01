@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useUIStore } from "@/state/ui";
 import { applyBootShellTint } from "@/styles/shell-tint-boot";
 import { getTerminalTheme } from "@/styles/terminalTheme";
+import { tryGetCurrentWindow } from "@/ui/lib/current-window";
 import { isMac } from "@/ui/lib/platform";
 
 export function useTheme() {
@@ -31,6 +32,13 @@ export function useTheme() {
     }
     apply(theme === "dark");
   }, [theme, accent]);
+
+  // The native window appearance drives the vibrancy material and traffic
+  // lights, so it follows the app theme instead of the system appearance.
+  useEffect(() => {
+    if (!isMac) return;
+    tryGetCurrentWindow()?.setTheme(theme === "system" ? null : theme).catch(() => {});
+  }, [theme]);
 
   // Single reduced-motion source: the system media query writes
   // html[data-reduce-motion], and tokens.css zeroes the motion scale under it.
