@@ -50,12 +50,16 @@
   --c-workspace-rail: var(--c-workspace-rail-solid);
   --c-workspace-tools: var(--c-workspace-tools-solid);
   --c-workspace-field: color-mix(in oklch, var(--c-bg-white-solid) 55%, transparent);
-  --c-workspace-selection: color-mix(in oklch, var(--c-bg-white-solid) 82%, var(--c-workspace-rail-solid));
+  --c-workspace-selection-solid: color-mix(in oklch, var(--c-bg-white-solid) 82%, var(--c-workspace-rail-solid));
+  --c-workspace-selection: var(--c-workspace-selection-solid);
 
   /* ── 线/边框 ── */
   --c-border-1: oklch(90.5% 0.006 250);
+  --c-border-1-solid: oklch(90.5% 0.006 250);
   --c-border-2: oklch(86.5% 0.007 250);
+  --c-border-2-solid: oklch(86.5% 0.007 250);
   --c-border-3: oklch(93.5% 0.005 250);
+  --c-border-3-solid: oklch(93.5% 0.005 250);
   /* Interactive control boundary: >= 3:1 against every neutral surface. */
   --c-control-border: oklch(60% 0.01 250);
 
@@ -331,11 +335,14 @@ html[data-reduce-motion] {
   --c-workspace-rail-solid: oklch(25.5% 0.016 255);
   --c-workspace-tools-solid: oklch(24% 0.015 255);
   --c-workspace-canvas: var(--terminal-canvas-bg, #191e25);
-  --c-workspace-selection: color-mix(in oklch, var(--c-text-primary) 9%, var(--c-workspace-rail-solid));
+  --c-workspace-selection-solid: color-mix(in oklch, var(--c-text-primary) 9%, var(--c-workspace-rail-solid));
 
   --c-border-1: oklch(29% 0.014 255);
+  --c-border-1-solid: oklch(29% 0.014 255);
   --c-border-2: oklch(34% 0.015 255);
+  --c-border-2-solid: oklch(34% 0.015 255);
   --c-border-3: oklch(26.5% 0.013 255);
+  --c-border-3-solid: oklch(26.5% 0.013 255);
   --c-control-border: oklch(60% 0.012 255);
 
   --c-success: #4ade80;

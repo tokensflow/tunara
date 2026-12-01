@@ -2685,9 +2685,27 @@ html[data-window-translucent] {
   --c-workspace-rail: color-mix(in srgb, var(--c-workspace-rail-solid) var(--window-bg-opacity), transparent);
   --c-workspace-tools: color-mix(in srgb, var(--c-workspace-tools-solid) var(--window-bg-opacity), transparent);
   --c-workspace-canvas: transparent;
+  --c-border-1: color-mix(in srgb, var(--c-border-1-solid) var(--window-bg-opacity), transparent);
+  --c-border-2: color-mix(in srgb, var(--c-border-2-solid) var(--window-bg-opacity), transparent);
+  --c-border-3: color-mix(in srgb, var(--c-border-3-solid) var(--window-bg-opacity), transparent);
+  /* Fields and selections stay a fixed step above the rail instead of keeping solid fills. */
+  --c-workspace-field: color-mix(in srgb, var(--c-bg-white-solid) min(100%, var(--window-bg-opacity) + 20%), transparent);
+  --c-workspace-selection: color-mix(in srgb, var(--c-bg-white-solid) min(100%, var(--window-bg-opacity) + 40%), transparent);
 }
 
-html[data-window-translucent] [data-terminal-canvas="true"] {
+/* Dark glass lifts fields and selections with a light veil, as macOS dark vibrancy
+   does, and raises secondary text because a bright wallpaper shows through. */
+html.dark[data-window-translucent] {
+  --c-text-3: oklch(86% 0.009 250);
+  --c-text-4: oklch(84% 0.009 250);
+  --c-text-5: oklch(83% 0.009 250);
+  --c-text-6: oklch(82% 0.009 250);
+  --c-workspace-field: color-mix(in srgb, var(--c-text-primary) 8%, transparent);
+  --c-workspace-selection: color-mix(in srgb, var(--c-text-primary) 13%, transparent);
+}
+
+html[data-window-translucent] [data-terminal-canvas="true"],
+html[data-window-translucent] .tunara-statusbar {
   background: rgba(var(--terminal-canvas-rgb), var(--window-bg-alpha));
 }
 
@@ -2703,6 +2721,10 @@ html[data-window-translucent] [role="listbox"] {
   --c-bg-2: var(--c-bg-2-solid);
   --c-bg-3: var(--c-bg-3-solid);
   --c-bg-hover: var(--c-bg-hover-solid);
+  --c-border-1: var(--c-border-1-solid);
+  --c-border-2: var(--c-border-2-solid);
+  --c-border-3: var(--c-border-3-solid);
+  --c-workspace-selection: var(--c-workspace-selection-solid);
 }
 
 /* Elements whose content must stay clean (text, canvas, gutter) punch transparent holes. */
@@ -2714,7 +2736,6 @@ html[data-window-translucent] .explorer-nav,
 html[data-window-translucent] .explorer-search-row,
 html[data-window-translucent] .explorer-search-notice,
 html[data-window-translucent] .explorer-tools,
-html[data-window-translucent] .tunara-statusbar,
 html[data-window-translucent] .xterm .xterm-viewport,
 html[data-window-translucent] .xterm .xterm-scrollable-element {
   background: transparent !important;

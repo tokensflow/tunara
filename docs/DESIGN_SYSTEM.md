@@ -15,6 +15,7 @@ Tunara 采用 Clear 视觉：冷中性、连续、安静的玻璃质感开发工
 - 主按钮是深石墨实色（`--c-btn-primary-bg` 与强调色混合），次级控件是浅透明底加细边。
 - 绿色、黄色、红色只表示完成、等待、失败等语义状态。
 - 半透明按“层”而不是按“组件白名单”启用：开启窗口透明度时（macOS，`html[data-window-translucent]`），`--c-bg-*` 面底令牌整体带 `--window-bg-opacity` alpha，外壳与面板（标题栏、侧栏、检查面板、SSH 主机面板、文件预览）因此统一半透明；覆盖层（`.overlay-sheet`、`.overlay-palette`、`.settings-dialog`、`.toast-item`、`[role="menu"]`、`[role="listbox"]`）把令牌重新钉回 `-solid` 值保持不透明；文本、终端画布与文件正文中保留透明洞。新增界面只需使用 `--c-bg-*` 令牌即自动符合规则，不要再为某个类名单独写 color-mix。Diff 增删行底色用 `color-mix` 从 `--c-success`/`--c-error` 派生为透明染色，随面板一起叠色。
+- 低透明度下边框（`--c-border-*`）同样按窗口透明度带 alpha，覆盖层钉回 `-solid`；输入框与选中态（`--c-workspace-field` / `--c-workspace-selection`）不再是实色块：浅色主题是随透明度加深的白色薄层，深色主题是浅色薄纱（与 macOS 深色毛玻璃一致），深色下次级文字 `--c-text-3`~`--c-text-6` 同时提亮，避免亮壁纸透出时丢失对比。状态栏与终端画布共用 `--terminal-canvas-rgb` 染色，不再是透明洞。macOS 窗口外观（毛玻璃材质与红绿灯）跟随应用主题而不是系统外观。
 
 ## 3. 字体
 

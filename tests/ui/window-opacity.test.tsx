@@ -1,4 +1,4 @@
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { act, renderHook } from "@testing-library/react";
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
@@ -104,4 +104,17 @@ test("dragging within the translucent range does not change the glyph palette or
   } finally {
     unregister();
   }
+});
+
+test("keeps the native window appearance in step with the app theme", () => {
+  const appearances: unknown[] = [];
+  mockWindows("main");
+  mockIPC((command, args) => {
+    if (command === "plugin:window|set_theme") appearances.push((args as { value: unknown }).value);
+  });
+  renderHook(() => useTheme());
+
+  act(() => useUIStore.getState().setTheme("dark"));
+  act(() => useUIStore.getState().setTheme("system"));
+  expect(appearances).toEqual(["light", "dark", null]);
 });
