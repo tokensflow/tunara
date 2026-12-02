@@ -803,6 +803,7 @@ select.ui-control {
 .ssh-connect-advanced-fields .ui-control { width: 100%; min-height: 38px; padding: 9px 11px; border-color: var(--c-border-2); border-radius: 9px; background: var(--c-workspace-field); font-size: var(--fs-body); }
 .ssh-connect-control-label { display: block; font-size: var(--fs-secondary); color: var(--c-text-4); margin-bottom: 8px; }
 .ssh-connect-file-field { display: flex; gap: 6px; }
+.ssh-connect-file-field > .ui-control { min-width: 0; }
 .ssh-connect-file-field > .ui-button { flex-shrink: 0; padding: 0 11px; font-size: var(--fs-secondary); }
 .ssh-connect-delete-notice { padding: 0 8px 6px; }
 .ssh-connect-key-fields { display: flex; flex-direction: column; gap: 9px; }
@@ -858,6 +859,9 @@ select.ui-control {
 .ssh-connect-option:hover .ssh-profile-delete,
 .ssh-connect-option:focus-within .ssh-profile-delete,
 .ssh-connect-option .ssh-profile-delete[data-pending="true"] { opacity: 1; }
+@media (hover: none) {
+  .ssh-connect-option .ssh-profile-delete { opacity: 1; }
+}
 .ssh-connect-fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
 .ssh-connect-fieldset--boxed { padding: 10px; border: 1px solid var(--c-border-2); border-radius: var(--r-btn); }
 .ssh-connect-choice-grid { display: flex; flex-wrap: wrap; gap: 6px; }
