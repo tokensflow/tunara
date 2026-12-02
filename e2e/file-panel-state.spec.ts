@@ -140,7 +140,7 @@ test("a long current folder keeps its parent clickable at minimum Files width", 
   await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", "/home/e2e");
 });
 
-for (const width of [320, 240]) {
+for (const width of [320, 316, 312, 304, 240]) {
   for (const path of ["/opt/a", "/opt/a/another-very-long-current-directory-name"]) {
     test(`every breadcrumb ancestor is clickable at ${width}px for ${path}`, async ({ page }) => {
       await page.goto("/");
@@ -150,6 +150,13 @@ for (const width of [320, 240]) {
       await page.getByRole("tab", { name: "Files", exact: true }).click();
       const resize = page.getByRole("separator", { name: /Resize inspector/ });
       await resize.press(width === 240 ? "End" : "Enter");
+      if (width !== 240 && width !== 320) {
+        const handle = (await resize.boundingBox())!;
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(handle.x + handle.width / 2 + 320 - width, handle.y + handle.height / 2);
+        await page.mouse.up();
+      }
       await expect(resize).toHaveAttribute("aria-valuenow", String(width));
       const nav = page.getByRole("navigation", { name: "Directory" });
       const parents = ["/", "/opt", ...(path === "/opt/a" ? [] : ["/opt/a"])];
@@ -160,6 +167,9 @@ for (const width of [320, 240]) {
         await address.fill(path);
         await address.press("Enter");
         await nav.hover();
+        const trailBounds = (await nav.locator(".explorer-breadcrumbs").boundingBox())!;
+        const currentBounds = (await nav.locator(".explorer-breadcrumb-current").boundingBox())!;
+        expect(currentBounds.x + currentBounds.width).toBeLessThanOrEqual(trailBounds.x + trailBounds.width);
         const target = nav.locator(`.explorer-breadcrumb button[title="${parent}"]`);
         expect((await target.locator("..").boundingBox())!.width).toBeGreaterThanOrEqual(24);
         await target.click();
