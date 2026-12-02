@@ -266,7 +266,6 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           onKeyDown={handleKeyDown}
           className="session-card-select"
           // cursor 继承外层 wrapper（grab / grabbing / pointer），不再固定 pointer 盖掉拖拽光标
-          style={{ position: "absolute", inset: 0, zIndex: 1, padding: 0, border: "none", borderRadius: "var(--r-card)", background: "transparent", cursor: "inherit" }}
         />
       )}
 
@@ -289,26 +288,14 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           }}
           className="session-card-close hover-close"
           data-confirm={confirmClose ? "true" : undefined}
-          style={{
-            width: "var(--h-btn-sm)",
-            height: "var(--h-btn-sm)",
-            borderRadius: "var(--r-badge-sm)",
-            border: "none",
-            background: "transparent",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: confirmClose ? "var(--c-error)" : "var(--c-text-5)",
-            cursor: "pointer",
-            padding: 0,
-          }}
+          style={{ color: confirmClose ? "var(--c-error)" : "var(--c-text-5)" }}
         >
           <CloseIcon size={11} strokeWidth={2.5} />
         </button>
         </Tooltip>
       )}
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, position: "relative", zIndex: 1, pointerEvents: editing ? "auto" : "none" }}>
+      <div className="session-card-content" style={{ pointerEvents: editing ? "auto" : "none" }}>
         <SessionIcon session={session} />
 
         <div className="session-card-impl-div-2">
@@ -344,15 +331,10 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
             ) : (
               <span
                 onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
+                className="session-card-title"
                 style={{
-                  fontSize: "var(--fs-body)",
                   fontWeight: session.unread ? 700 : 550,
-                  color: "var(--c-text-primary)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
                   fontFamily: isCommand ? "var(--font-mono)" : "var(--font-ui)",
-                  lineHeight: 1.3,
                 }}
               >
                 {primary}
@@ -372,13 +354,8 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 data-multiplexer={multiplexer}
                 data-herdr-blocked={paneSummary?.blocked ? "true" : undefined}
                 title={multiplexerHint}
+                className="session-card-meta-badge"
                 style={{
-                  flexShrink: 0,
-                  borderRadius: "var(--r-badge-sm)",
-                  padding: "0 5px",
-                  fontSize: "var(--fs-meta)",
-                  fontWeight: 600,
-                  lineHeight: "16px",
                   color: paneSummary?.blocked ? "var(--c-warning-text)" : "var(--c-text-4)",
                   background: paneSummary?.blocked ? "var(--c-warning-bg)" : "var(--c-bg-3)",
                 }}
@@ -388,13 +365,8 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
             )}
             {connectionPhase && connectionTone && (
               <span
+                className="session-card-meta-badge session-card-connection"
                 style={{
-                  flexShrink: 0,
-                  borderRadius: "var(--r-badge-sm)",
-                  padding: "0 5px",
-                  fontSize: "var(--fs-meta)",
-                  fontWeight: 700,
-                  lineHeight: "16px",
                   ...CONNECTION_TONE_COLORS[connectionTone],
                 }}
               >

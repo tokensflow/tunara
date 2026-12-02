@@ -155,24 +155,11 @@ export function DirGroupHeader({
         <Tooltip label={closeAllTitle}>
         <button
           type="button"
-          className="dir-group-close hover-close"
+          className="dir-group-close hover-close dir-group-header-button-2"
           data-confirm={confirmClose || undefined}
           onClick={(e) => { e.stopPropagation(); onCloseAll(); }}
           aria-label={closeAllTitle}
-          style={{
-            width: 24,
-            height: 24,
-            margin: -3,
-            borderRadius: "var(--r-badge-sm)",
-            border: "none",
-            background: "transparent",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            color: confirmClose ? "var(--c-error)" : "var(--c-text-5)",
-            padding: 0,
-          }}
+          style={{ color: confirmClose ? "var(--c-error)" : "var(--c-text-5)" }}
         >
           <CloseIcon size={12} strokeWidth={2.5} />
         </button>

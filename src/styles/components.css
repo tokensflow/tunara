@@ -924,6 +924,52 @@
   place-items: center;
   color: var(--c-text-4);
 }
+.session-card-select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-card);
+  background: transparent;
+  cursor: inherit;
+}
+.session-card-close {
+  width: var(--h-btn-sm);
+  height: var(--h-btn-sm);
+  border-radius: var(--r-badge-sm);
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.session-card-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+}
+.session-card-title {
+  font-size: var(--fs-body);
+  color: var(--c-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.session-card-meta-badge {
+  flex-shrink: 0;
+  border-radius: var(--r-badge-sm);
+  padding: 0 5px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 16px;
+}
+.session-card-connection { font-weight: 700; }
 .session-card:has([aria-current="page"]) .session-terminal-icon {
   color: var(--c-accent-text);
 }
