@@ -110,6 +110,35 @@ for (const target of ["directory", "file"] as const) {
   });
 }
 
+test("a long current folder keeps its parent clickable at minimum Files width", async ({ page }) => {
+  await page.goto("/");
+  const folder = "a-very-long-current-directory-name-that-must-not-hide-its-parent";
+  await page.evaluate((name) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke as (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+    window.__TAURI_INTERNALS__.invoke = (command: string, args?: Record<string, unknown>) => {
+      if (command === "fs_resolve_dir" && args?.path === "~") return Promise.resolve("/home/e2e");
+      if (command === "fs_read_dir") {
+        return Promise.resolve(args?.path === "/home/e2e" ? [{ name, kind: "dir", mtime: 0, size: 0 }] : []);
+      }
+      return invoke(command, args);
+    };
+  }, folder);
+  await page.getByRole("button", { name: "Local terminal" }).click();
+  await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: folder, exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Directory" });
+  await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", `/home/e2e/${folder}`);
+  const resize = page.getByRole("separator", { name: /Resize inspector/ });
+  await resize.press("End");
+  await expect(resize).toHaveAttribute("aria-valuenow", "240");
+  await nav.hover();
+  const parent = nav.locator(".explorer-breadcrumb").nth(-2).getByRole("button");
+  expect((await parent.boundingBox())!.width).toBeGreaterThanOrEqual(24);
+  await parent.click();
+  await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", "/home/e2e");
+});
+
 test("Files keeps the current directory and scroll position after visiting Changes", async ({ page }) => {
   await page.goto("/");
   await mockListing(page);

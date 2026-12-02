@@ -1140,7 +1140,10 @@ select.ui-control {
 }
 .explorer-path-input[aria-invalid="true"] { border-color: var(--c-error); }
 .explorer-breadcrumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
-.explorer-breadcrumb:last-child { flex-shrink: 0; max-width: 100%; }
+/* Keep one complete parent target reachable beside an ellipsized current name. */
+.explorer-breadcrumb:nth-last-child(2) { min-width: 34px; }
+.explorer-breadcrumb:last-child { flex-shrink: 0; max-width: calc(100% - 35px); }
+.explorer-breadcrumb:only-child { max-width: 100%; }
 .explorer-breadcrumb-link,
 .explorer-breadcrumb-current {
   height: 24px;
