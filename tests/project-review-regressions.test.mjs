@@ -1351,10 +1351,10 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(titlebar, /const titlebarControlTransform = _isMac \? `translateY\(\$\{MAC_TITLEBAR_CONTROL_Y_OFFSET\}px\)` : undefined/);
   assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 4);
   assert.match(titlebar, /paddingLeft: 4/);
-  assert.match(tokens, /--h-titlebar: 36px/);
+  assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);
-  assert.match(globals, /\.sidebar-new-terminal \{ padding: 10px var\(--sp-3\)/);
-  assert.match(sidebar, /className="no-scrollbar scroll-fade-y scroll-fade-sidebar"/);
+  assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 58px;[^}]*padding: 12px 16px;/s);
+  assert.match(sidebar, /className="sidebar-session-list no-scrollbar scroll-fade-y scroll-fade-sidebar"/);
   assert.match(sidebar, /const visibleSessionIds = groupEntries\.flatMap/);
   assert.match(sidebar, /const tabbableSessionId = visibleSessionIds\.includes\(activeSessionId\)/);
   assert.match(sidebar, /const handleSessionKeyDown = useCallback/);
@@ -1366,7 +1366,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(sidebar, /aria-label=\{t\("sidebar\.list\.aria_label"\)\}/);
   assert.doesNotMatch(sidebar, /底部：会话数/);
   assert.doesNotMatch(sidebar, />\s*会话\s*<\/span>/);
-  assert.match(sidebarHeader, /padding: "5px 9px"/);
+  assert.match(read("src/styles/components.css"), /\.dir-group-header \{[^}]*padding: 8px 10px 10px;/s);
   assert.match(sidebarHeader, /import \{ CloseIcon, SearchIcon \} from "\.\/shared"/);
   assert.match(sidebarHeader, /export function SidebarSearchIcon\(\) \{\n  return <SearchIcon \/>;\n\}/);
   assert.doesNotMatch(iconUsers, /<line x1="18" y1="6" x2="6" y2="18"/);
@@ -1375,7 +1375,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(terminalSearch, /<SearchIcon size=\{13\} color=\{hasResults \? "var\(--c-accent\)" : noMatch \? "var\(--c-error\)" : "var\(--c-text-5\)"\} \/>/);
   assert.match(palette, /<SearchIcon size=\{14\} \/>/);
   assert.doesNotMatch(sessionCard, /session-card-rail/);
-  assert.match(globals, /\.session-card \{\s*padding: 6px 10px 6px var\(--sp-3\)/);
+  assert.match(globals, /\.session-card \{\s*padding: 10px/);
   assert.match(sessionCard, /data-session-card-id=\{session\.id\}/);
   assert.match(sessionCard, /tabIndex=\{tabIndex \?\? 0\}/);
   assert.match(sessionCard, /aria-current=\{active \? "page" : undefined\}/);

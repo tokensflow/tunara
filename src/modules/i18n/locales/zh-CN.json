@@ -310,6 +310,7 @@
   "update.reminder.subtitle": "等手头的事告一段落再更新",
   "update.reminder.action": "查看更新",
   "sidebar.aria_label": "终端侧栏",
+  "sidebar.title": "会话",
   "sidebar.list.aria_label": "终端列表",
   "sidebar.search.placeholder": "搜索终端",
   "sidebar.search.aria_label": "搜索终端",

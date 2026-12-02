@@ -42,7 +42,7 @@
   height: 100%;
   overflow: hidden;
   font-family: var(--font-ui);
-  background: var(--c-bg-white);
+  background: var(--c-workspace-rail);
 }
 .app-div-2 {
   flex: 1;
@@ -327,7 +327,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 8px 10px;
+  border-radius: var(--r-btn);
   cursor: pointer;
 }
 .section-header-span {
@@ -351,15 +353,16 @@
 }
 .diff-file-row-div {
   background: transparent;
-  border-bottom: 1px solid var(--c-border-3);
   overflow: hidden;
+  border-radius: var(--r-btn);
 }
 .diff-file-row-div-2 {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 10px;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -422,7 +425,7 @@
   flex-shrink: 0;
 }
 .diff-panel-div-2 {
-  padding: 8px 12px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--c-border-1);
   flex-shrink: 0;
   display: flex;
@@ -439,10 +442,10 @@
   overflow-y: auto;
 }
 .diff-panel-div-4 {
-  padding: 6px;
+  padding: 8px;
 }
 .diff-panel-div-5 {
-  margin-bottom: 6px;
+  margin-bottom: 16px;
 }
 .diff-panel-div-6 {
   border-top: 1px solid var(--c-border-1);
@@ -667,6 +670,9 @@
   background: var(--c-workspace-canvas);
   overflow: hidden;
   min-width: 0;
+  margin-bottom: 8px;
+  border: 1px solid var(--c-border-1);
+  border-radius: 12px;
 }
 .main-area-div-2 {
   flex: 1;
@@ -680,6 +686,7 @@
   padding: 0 var(--sp-5);
   gap: 10px;
   flex-shrink: 0;
+  border-top: 1px solid var(--c-border-3);
 }
 .main-area-span {
   font-size: var(--fs-meta);
@@ -910,6 +917,16 @@
   position: relative;
   flex-shrink: 0;
 }
+.session-terminal-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--c-text-4);
+}
+.session-card:has([aria-current="page"]) .session-terminal-icon {
+  color: var(--c-accent-text);
+}
 .session-icon-span {
   font-size: var(--fs-secondary);
   font-weight: 700;
@@ -971,7 +988,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 2px;
+  margin-top: 4px;
   line-height: 1.3;
   font-size: var(--fs-meta);
   font-family: var(--font-mono);
@@ -1011,7 +1028,13 @@
   overflow: hidden;
 }
 .sidebar-div-2 {
-  padding: 6px 12px;
+  padding: 0 16px 18px;
+}
+.sidebar-session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
 }
 .sidebar-input {
   flex: 1;
@@ -1043,24 +1066,43 @@
 }
 
 /* src/ui/SidebarDirGroupHeader.tsx */
+.dir-group-header {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+}
+.dir-group-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dir-group-title {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  font: 600 var(--fs-secondary)/1.3 var(--font-ui);
+  color: var(--c-text-3);
+  text-align: left;
+}
 .dir-group-header-span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dir-group-header-span-2 {
+.dir-group-branch {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
+  margin: 5px 0 0 16px;
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
-  color: var(--c-text-3);
+  color: var(--c-text-5);
 }
-.dir-group-header-span-3 {
-  color: var(--c-text-6);
-}
+.dir-group-branch > svg { flex-shrink: 0; }
 .dir-group-header-span-4 {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1073,12 +1115,13 @@
   white-space: nowrap;
 }
 .dir-group-header-span-6 {
+  flex-shrink: 0;
   color: var(--c-text-5);
 }
 .dir-group-header-span-7 {
   font-size: var(--fs-meta);
   color: var(--c-text-4);
-  background: var(--c-bg-3);
+  background: transparent;
   border-radius: var(--r-pill);
   padding: 1px 6px;
   font-family: var(--font-mono);
@@ -1126,7 +1169,9 @@
 
 /* src/ui/SidebarHosts.tsx */
 .sidebar-hosts-section {
-  padding: 0 12px 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--c-border-1);
+  flex-shrink: 0;
 }
 .sidebar-hosts-button {
   display: flex;
@@ -1138,8 +1183,7 @@
   background: transparent;
   color: var(--c-text-5);
   font-size: var(--fs-meta);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   padding: 5px 2px 6px;
   margin-top: -1px;
   cursor: pointer;
@@ -1154,12 +1198,12 @@
 
 /* src/ui/SidebarSessionGroup.tsx */
 .sidebar-session-group-div {
-  margin-bottom: 6px;
+  margin-bottom: 20px;
 }
 .sidebar-session-group-div-2 {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   animation: contentIn var(--dur-base) var(--ease-out);
 }
 .sidebar-session-group-div-3 {

@@ -54,7 +54,6 @@ function Sidebar() {
   );
 }
 
-/** Group text starts with its project name, then the `└ branch` line. */
 function groupHeader(dir: string): HTMLElement {
   return document.querySelector(`[data-sidebar-group="local:${dir}"]`) as HTMLElement;
 }
@@ -82,6 +81,8 @@ test("a background terminal that cds into another repository shows that reposito
 
   act(() => useSessionsStore.getState().handleCwdChange("background", "/work/beta"));
 
-  await waitFor(() => expect(groupHeader("/work/beta").textContent).toMatch(/^beta└main/));
-  expect(groupHeader("/work/alpha").textContent).toMatch(/^alpha└main/);
+  await waitFor(() => expect(groupHeader("/work/beta").querySelector(".dir-group-title")?.textContent).toBe("beta"));
+  expect(groupHeader("/work/beta").querySelector(".dir-group-branch")?.textContent).toBe("main");
+  expect(groupHeader("/work/alpha").querySelector(".dir-group-title")?.textContent).toBe("alpha");
+  expect(groupHeader("/work/alpha").querySelector(".dir-group-branch")?.textContent).toBe("main");
 });

@@ -13,6 +13,7 @@ test.each([true, false])("reports incomplete filename results (partial=%s)", asy
     return [];
   });
   render(<FileExplorer sessionId="unreadable" rootDir="/repo" />);
+  fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
   fireEvent.change(screen.getByPlaceholderText("Search this folder"), { target: { value: "match" } });
   expect(await screen.findByText("Skipped 1 unreadable folder — results may be incomplete")).toBeTruthy();
   if (partial) expect(screen.getByRole("button", { name: /^match.txt/ })).toBeTruthy();
@@ -29,6 +30,7 @@ test.each([true, false])("reports incomplete content results (partial=%s)", asyn
     return [];
   });
   render(<FileExplorer sessionId="unreadable-content" rootDir="/repo" />);
+  fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
   const toggle = screen.queryByRole("button", { name: "Switch to content search" });
   if (toggle) fireEvent.click(toggle);
   fireEvent.change(screen.getByPlaceholderText("Search in file contents"), { target: { value: "match" } });

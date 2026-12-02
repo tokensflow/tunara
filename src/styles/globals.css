@@ -31,19 +31,7 @@ html.dark { color-scheme: dark; }
 .tunara-panel[data-overlay="true"] {
   animation: panelDrawerIn var(--dur-base) var(--ease-out);
 }
-/* Clear separates the chrome, rails and canvas with one quiet hairline instead
-   of tonal steps or shadows; docked rails draw it on their inner edge. */
-.tunara-titlebar::after,
-.tunara-sidebar:not([data-overlay])::after,
-.tunara-panel:not([data-overlay])::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  background: var(--c-border-1);
-}
-.tunara-titlebar::after { left: 0; right: 0; bottom: 0; height: 1px; }
-.tunara-sidebar:not([data-overlay])::after { top: 0; right: 0; bottom: 0; width: 1px; }
-.tunara-panel:not([data-overlay])::after { top: 0; left: 0; bottom: 0; width: 1px; }
+/* The terminal's single inset border separates it from the continuous rails. */
 
 /* Custom window chrome (Linux/Windows) */
 html[data-chrome="borderless"],
@@ -582,22 +570,37 @@ select.ui-control {
   .settings-interaction-row > .settings-control { width: 100%; }
 }
 
-/* The sidebar is user-resizable down to 200px. Keep the primary action on one
-   line at its default width, then trade the redundant shortcut hint for label
-   space before allowing text truncation at the narrowest supported width. */
+/* The sidebar stays readable down to 200px; creation is a labeled icon action. */
 .tunara-sidebar { container: tunara-sidebar / inline-size; }
 .tunara-sidebar, .tunara-panel {
   --fs-body: 13px;
   --fs-secondary: 12px;
   --fs-meta: 11px;
 }
-.sidebar-new-terminal { padding: 10px var(--sp-3); }
+.sidebar-new-terminal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 58px;
+  padding: 12px 16px;
+}
+.sidebar-new-terminal h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
 .sidebar-new-terminal > div { display: flex; }
 .sidebar-new-terminal button {
-  height: var(--h-control);
-  border: 1px solid var(--c-border-2);
-  background: var(--c-workspace-field);
-  color: var(--c-text-primary);
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--c-text-4);
   cursor: pointer;
   transition: background-color var(--dur-workspace) var(--ease-out), border-color var(--dur-workspace) var(--ease-out);
 }
@@ -610,29 +613,25 @@ select.ui-control {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding-inline: var(--sp-3);
-  border-radius: var(--r-btn) 0 0 var(--r-btn);
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--r-btn);
   font: 500 var(--fs-secondary) var(--font-ui);
 }
 .sidebar-new-terminal button[aria-haspopup] {
-  width: var(--h-control);
-  border-radius: 0 var(--r-btn) var(--r-btn) 0;
-  border-left: 0;
+  width: 22px;
+  border-radius: var(--r-btn);
   padding: 0;
-  box-shadow: inset 1px 0 var(--c-border-1);
 }
 .sidebar-new-terminal-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: none;
 }
 .sidebar-search {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px;
+  min-height: 34px;
+  padding: 7px 10px;
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-input);
   background: var(--c-workspace-field);
@@ -983,8 +982,8 @@ select.ui-control {
   flex-shrink: 0;
 }
 .inspector-toolbar {
-  min-height: var(--h-titlebar);
-  padding-inline: var(--sp-3) var(--sp-2);
+  min-height: 58px;
+  padding-inline: 16px 12px;
   gap: var(--sp-1);
 }
 .inspector-tab-list,
@@ -992,24 +991,25 @@ select.ui-control {
   position: relative;
   display: flex;
   align-items: center;
-  align-self: stretch;
+  align-self: center;
 }
 .inspector-tab-list {
   flex: 1;
   min-width: 0;
   overflow-x: auto;
-  gap: var(--sp-1);
+  gap: 6px;
+  padding-block: 4px;
 }
 .inspector-files-tab { flex-shrink: 0; }
 .inspector-toolbar .inspector-tab {
   flex-shrink: 0;
-  min-height: var(--h-control-sm);
-  padding-inline: 10px;
+  min-height: 32px;
+  padding-inline: 12px;
   border: none;
   border-radius: var(--r-btn);
   background: transparent;
   color: var(--c-text-4);
-  font-size: var(--fs-secondary);
+  font-size: var(--fs-body);
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--dur-workspace) var(--ease-out), color var(--dur-workspace) var(--ease-out);
@@ -1023,17 +1023,17 @@ select.ui-control {
 .inspector-tab-indicator {
   position: absolute;
   left: 0;
-  bottom: 0;
+  bottom: 4px;
   width: 0;
   height: 1px;
-  background: var(--c-text-primary);
+  background: var(--c-accent);
   pointer-events: none;
 }
 .inspector-toolbar .inspector-tab > span { margin-left: 4px; }
 #inspector-context-bar {
-  min-height: 28px;
+  min-height: 36px;
   min-width: 0;
-  padding: 3px 9px 3px 10px;
+  padding: 4px 18px;
   gap: 7px;
   overflow: hidden;
   position: relative;
@@ -1114,7 +1114,16 @@ select.ui-control {
   flex-shrink: 0;
   padding: var(--sp-1) var(--sp-3);
 }
-.explorer-nav { min-height: var(--h-panel-header); gap: 2px; }
+.explorer-nav { min-height: 38px; gap: 2px; padding-inline: 14px; }
+.explorer-nav-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+}
+.explorer-nav:is(:hover, :focus-within) .explorer-nav-actions { width: calc(var(--h-titlebar-control) * 2 + 2px); }
+.explorer-nav-actions .panel-icon-button:focus-visible { outline-offset: -2px; }
 .explorer-nav button:disabled:not([aria-current]),
 .explorer-tools button:disabled { color: var(--c-text-6); opacity: .45; pointer-events: none; }
 .explorer-breadcrumbs { display: flex; align-items: center; gap: 1px; flex: 1; min-width: 0; padding: 0 2px; margin-block: -2px; overflow: hidden; white-space: nowrap; }
@@ -1130,7 +1139,8 @@ select.ui-control {
   font: var(--fs-meta) var(--font-mono);
 }
 .explorer-path-input[aria-invalid="true"] { border-color: var(--c-error); }
-.explorer-breadcrumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.explorer-breadcrumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+.explorer-breadcrumb:last-child { flex-shrink: 0; max-width: 100%; }
 .explorer-breadcrumb-link,
 .explorer-breadcrumb-current {
   height: 24px;
@@ -1138,9 +1148,9 @@ select.ui-control {
   border-radius: var(--r-btn);
   border: none;
   background: transparent;
-  font-size: var(--fs-meta);
+  font-size: var(--fs-secondary);
   line-height: 16px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1161,13 +1171,13 @@ select.ui-control {
   font-family: var(--font-mono);
   flex-shrink: 0;
 }
-.explorer-search-row { padding-block: var(--sp-1) var(--sp-2); }
+.explorer-search-row { padding: 4px 16px 14px; }
 .explorer-search-row[hidden] { display: none; }
 .file-explorer > .scroll-fade-y {
   --scroll-fade-bg: var(--c-workspace-tools);
   flex: 1;
   overflow-y: auto;
-  padding: 6px var(--sp-2);
+  padding: 6px 12px;
 }
 .file-explorer > [data-nav="in"] { animation: slideInRight var(--dur-base) var(--ease-out); }
 .file-explorer > [data-nav="out"] { animation: slideInLeft var(--dur-base) var(--ease-out); }
@@ -1281,7 +1291,9 @@ select.ui-control {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px var(--sp-2);
+  min-height: 34px;
+  border: 1px solid var(--c-border-1);
+  padding: 7px var(--sp-2);
 }
 .explorer-search input {
   flex: 1;
@@ -1381,7 +1393,8 @@ select.ui-control {
   padding: 0 var(--sp-1) 0 var(--sp-2);
   margin-bottom: 3px;
   border-radius: var(--r-btn);
-  background: var(--c-workspace-field);
+  background: transparent;
+  color: var(--c-text-5);
 }
 .explorer-listing-header .explorer-listing-modified .explorer-sort-button {
   justify-content: flex-end;
@@ -1615,26 +1628,26 @@ button.explorer-listing-action {
 .sidebar-resize-handle:hover::after,
 .sidebar-resize-handle:focus-visible::after { opacity: 1; background: var(--c-accent); width: 3px; }
 
-/* Opacity reserves each hit target without removing it from keyboard navigation. */
-@media (hover: hover) {
-  :is(.session-card-close, .dir-group-add, .dir-group-close, .explorer-listing-action, .workspace-reveal-action) {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dur-workspace) var(--ease-out), background-color var(--dur-workspace) var(--ease-out);
-  }
-  .session-card:is(:hover, :focus-within) .session-card-close,
-  .dir-group-header:is(:hover, :focus-within) :is(.dir-group-add, .dir-group-close),
-  .explorer-tree-node:is(:hover, :focus-within) .explorer-listing-action,
-  :is(.inspector-toolbar, .explorer-nav):is(:hover, :focus-within) .workspace-reveal-action,
-  :is(.session-card-close, .dir-group-close)[data-confirm="true"],
-  .workspace-reveal-action[aria-expanded="true"] {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .explorer-nav:is(:hover, :focus-within) .workspace-reveal-action:disabled {
-    opacity: .45;
-    pointer-events: none;
-  }
+/* Reveal row actions on interaction, including desktop webviews without hover media support.
+   Opacity reserves each hit target without removing it from keyboard navigation. */
+:is(.session-card-close, .dir-group-add, .dir-group-close, .explorer-listing-action, .workspace-reveal-action) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-workspace) var(--ease-out), background-color var(--dur-workspace) var(--ease-out);
+}
+.session-card:is(:hover, :focus-within) .session-card-close,
+.dir-group-header:is(:hover, :focus-within) :is(.dir-group-add, .dir-group-close),
+.explorer-listing-row:is(:hover, :focus-within) .explorer-listing-action,
+.explorer-tree-node:focus > .explorer-listing-row .explorer-listing-action,
+:is(.inspector-toolbar, .explorer-nav):is(:hover, :focus-within) .workspace-reveal-action,
+:is(.session-card-close, .dir-group-close)[data-confirm="true"],
+.workspace-reveal-action[aria-expanded="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.explorer-nav:is(:hover, :focus-within) .workspace-reveal-action:disabled {
+  opacity: .45;
+  pointer-events: none;
 }
 /* Dir group header: 容器整行 hover 底色；折叠切换是内部真实 button */
 .dir-group-header { transition: background-color var(--dur-workspace) var(--ease-out); border-radius: var(--r-btn); }
@@ -2461,7 +2474,7 @@ select:focus-visible {
 }
 
 .session-card {
-  padding: 6px 10px 6px var(--sp-3);
+  padding: 10px;
 }
 .session-card:has(.session-card-close) { padding-inline-end: 34px; }
 .session-state-dot {

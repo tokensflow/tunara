@@ -1,6 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { CloseIcon, SearchIcon } from "./shared";
-import { CaretRight, FolderSimple, HardDrives, Icon, Plus } from "@/ui/icons";
+import { CaretRight, FolderSimple, GitBranch, HardDrives, Icon, Plus } from "@/ui/icons";
 import { useT } from "@/modules/i18n";
 import type { SessionCue } from "@/modules/session/session-attention";
 import { SessionCueDot } from "./SessionCueDot";
@@ -86,39 +86,12 @@ export function DirGroupHeader({
         />
       )}
       {kind === "ssh" ? <HostIcon /> : <FolderIcon />}
-      <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: workspace ? 2 : 0 }} title={kind === "ssh" ? `${pathTitle} · ${t("workspace.ssh")}` : pathTitle}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            gap: 5,
-            minWidth: 0,
-            fontSize: "var(--fs-meta)",
-            fontWeight: workspace || kind === "ssh" ? 650 : 600,
-            fontFamily: "var(--font-mono)",
-            color: workspace || kind === "ssh" ? "var(--c-text-5)" : "var(--c-text-3)",
-            letterSpacing: workspace || kind === "ssh" ? "0.02em" : undefined,
-            textAlign: "left",
-          }}
-        >
+      <span className="dir-group-copy" title={kind === "ssh" ? `${pathTitle} · ${t("workspace.ssh")}` : pathTitle}>
+        <span className="dir-group-title">
           <span className="dir-group-header-span">
             {kind === "ssh" ? label : workspace ? workspace.repositoryName : label}
           </span>
         </span>
-        {workspace && (
-          <span className="dir-group-header-span-2">
-            <span aria-hidden="true" className="dir-group-header-span-3">└</span>
-            {workspace.worktreeName !== groupName && (
-              <span className="dir-group-header-span-4">{workspace.worktreeName}</span>
-            )}
-            <span className="dir-group-header-span-5">
-              {workspace.detached ? t("workspace.detached_short") : workspace.branch}
-            </span>
-            {(workspace.ahead ?? 0) > 0 && <span className="dir-group-header-span-6">↑{workspace.ahead}</span>}
-            {(workspace.behind ?? 0) > 0 && <span className="dir-group-header-span-6">↓{workspace.behind}</span>}
-            <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: "50%", background: !workspace.available ? "var(--c-error)" : workspace.dirtyFiles === undefined ? "var(--c-text-6)" : workspace.dirtyFiles > 0 ? "var(--c-warning)" : "var(--c-success)", flexShrink: 0 }} />
-          </span>
-        )}
       </span>
       <SessionCueDot cue={cue} />
       <span
@@ -140,11 +113,6 @@ export function DirGroupHeader({
       // The collapse button is the tab stop when present; key events still
       // bubble here for the keyboard context menu.
       tabIndex={onToggleCollapse ? undefined : 0}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        padding: "5px 9px",
-      }}
     >
       <div className="dir-group-header-div">
       {/* 折叠切换用真实 button（容器不再 role=button 嵌套按钮），
@@ -211,6 +179,20 @@ export function DirGroupHeader({
         </Tooltip>
       )}
       </div>
+      {workspace && (
+        <div className="dir-group-branch" title={[workspace.worktreeName, workspace.detached ? t("workspace.detached_short") : workspace.branch].filter(Boolean).join(" · ")}>
+          <Icon icon={GitBranch} size={12} />
+          {workspace.worktreeName !== groupName && (
+            <span className="dir-group-header-span-4">{workspace.worktreeName}</span>
+          )}
+          <span className="dir-group-header-span-5">
+            {workspace.detached ? t("workspace.detached_short") : workspace.branch}
+          </span>
+          {(workspace.ahead ?? 0) > 0 && <span className="dir-group-header-span-6">↑{workspace.ahead}</span>}
+          {(workspace.behind ?? 0) > 0 && <span className="dir-group-header-span-6">↓{workspace.behind}</span>}
+          <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: "50%", background: !workspace.available ? "var(--c-error)" : workspace.dirtyFiles === undefined ? "var(--c-text-6)" : workspace.dirtyFiles > 0 ? "var(--c-warning)" : "var(--c-success)", flexShrink: 0 }} />
+        </div>
+      )}
       {confirmClose && (
         <DestructiveConfirmNotice confirmedAt={confirmCloseAt} label={t("session.close.all_running_hint")} />
       )}

@@ -221,7 +221,6 @@ export function Sidebar({
           onNewTerminalInDirectory={onNewTerminalInDirectory}
         />
       )}
-      {hasSessions && <SidebarHosts sessions={sessions} activeSessionId={activeSessionId} onSelectSession={onSelectSession} />}
       {hasSessions && <div className="sidebar-div-2">
         <div className="sidebar-search">
           <SidebarSearchIcon />
@@ -252,12 +251,7 @@ export function Sidebar({
       <AttentionRow sessions={sessions} onSelectSession={onSelectSession} />
 
       <div
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          padding: "0 8px",
-        }}
-        className="no-scrollbar scroll-fade-y scroll-fade-sidebar"
+        className="sidebar-session-list no-scrollbar scroll-fade-y scroll-fade-sidebar"
         role="list"
         aria-label={t("sidebar.list.aria_label")}
       >
@@ -303,6 +297,8 @@ export function Sidebar({
           />
         ))}
       </div>
+
+      {hasSessions && <SidebarHosts sessions={sessions} activeSessionId={activeSessionId} onSelectSession={onSelectSession} />}
 
       {contextMenu && (
         <ContextMenu

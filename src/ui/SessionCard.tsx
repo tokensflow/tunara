@@ -52,17 +52,8 @@ function SessionIcon({ session }: { session: Session }) {
 
   return (
     <div className="session-icon-div">
-      <div
-        style={{
-          width: size,
-          height: size,
-          color: "var(--c-text-4)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon icon={Terminal} size={12} weight="bold" />
+      <div className="session-terminal-icon">
+        <Icon icon={Terminal} size={16} />
       </div>
       <SessionCueDot cue={cue} overlay runState={sessionDisplayRunState(session)} />
     </div>
@@ -355,7 +346,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
                 style={{
                   fontSize: "var(--fs-body)",
-                  fontWeight: session.unread ? 700 : 600,
+                  fontWeight: session.unread ? 700 : 550,
                   color: "var(--c-text-primary)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
