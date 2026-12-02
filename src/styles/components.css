@@ -1218,6 +1218,10 @@
   padding: 12px 18px;
   border-top: 1px solid var(--c-border-1);
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 40%;
 }
 .sidebar-hosts-button {
   display: flex;
@@ -1235,11 +1239,15 @@
   cursor: pointer;
   font-family: var(--font-ui);
   text-align: left;
+  flex-shrink: 0;
 }
 .sidebar-hosts-div {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* src/ui/SidebarSessionGroup.tsx */
