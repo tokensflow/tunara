@@ -9,6 +9,9 @@ import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { SshConnect } from "@/ui/overlays/SshConnect";
 
+// happy-dom has no Web Animations API; behavior assertions do not animate.
+vi.mock("motion/mini", () => ({ animate: () => ({ cancel() {} }) }));
+
 function mockEmptySources() {
   mockIPC((command, payload) => {
     if (command === "ssh_hosts_load") return [];
