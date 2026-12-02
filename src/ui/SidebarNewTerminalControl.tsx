@@ -34,11 +34,13 @@ export function SidebarNewTerminalControl({
   return (
     <>
       <div className="sidebar-new-terminal">
+        <h2>{t("sidebar.title")}</h2>
         <div>
           <Tooltip label={t("common.new_terminal")} style={{ flex: 1, minWidth: 0 }}>
           <button
             type="button"
             onClick={onNewTerminal}
+            aria-label={t("common.new_terminal")}
           >
             <Icon icon={Plus} size={12} weight="bold" />
             <span className="sidebar-new-terminal-label">{t("common.new_terminal")}</span>

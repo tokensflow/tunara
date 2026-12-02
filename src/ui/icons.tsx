@@ -26,6 +26,7 @@ import { FileText } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FolderSimple } from "@phosphor-icons/react/dist/ssr/FolderSimple";
 import { FolderSimplePlus } from "@phosphor-icons/react/dist/ssr/FolderSimplePlus";
 import { Gear } from "@phosphor-icons/react/dist/ssr/Gear";
+import { GitBranch } from "@phosphor-icons/react/dist/ssr/GitBranch";
 import { HardDrives } from "@phosphor-icons/react/dist/ssr/HardDrives";
 import { List } from "@phosphor-icons/react/dist/ssr/List";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
@@ -212,6 +213,7 @@ export {
   FolderSimple,
   FolderSimplePlus,
   Gear,
+  GitBranch,
   HardDrives,
   List,
   MagnifyingGlass,

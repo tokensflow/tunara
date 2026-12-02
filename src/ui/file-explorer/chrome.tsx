@@ -48,6 +48,7 @@ export function ExplorerNav({
   breadcrumbHome,
   onNavigate,
   onRefresh,
+  searchToggle,
 }: {
   t: Translate;
   disabled: boolean;
@@ -60,6 +61,7 @@ export function ExplorerNav({
   breadcrumbHome: string | null;
   onNavigate: (path: string, direction?: "in" | "out") => void;
   onRefresh: () => void;
+  searchToggle?: ReactNode;
 }) {
   const [draft, setDraft] = useState<{ path: string; origin: string; invalid: boolean } | null>(null);
   const editing = !disabled && draft?.origin === currentPath;
@@ -151,28 +153,31 @@ export function ExplorerNav({
             );
           })}
         </div>}
-        <PanelIconButton
-          className="workspace-reveal-action"
-          ref={editButtonRef}
-          disabled={disabled || !currentPath.startsWith("/")}
-          onClick={() => {
-            if (editing) finishEditing();
-            else setDraft({ path: currentPath, origin: currentPath, invalid: false });
-          }}
-          aria-pressed={editing}
-          title={t("explorer.edit_path")}
-        >
-          <Icon icon={PencilSimple} size={14} />
-        </PanelIconButton>
-        <PanelIconButton
-          className="workspace-reveal-action"
-          disabled={disabled}
-          onClick={onRefresh}
-          title={t("explorer.refresh")}
-          aria-label={t("explorer.refresh")}
-        >
-          <RefreshIcon />
-        </PanelIconButton>
+        {searchToggle}
+        <div className="explorer-nav-actions">
+          <PanelIconButton
+            className="workspace-reveal-action"
+            ref={editButtonRef}
+            disabled={disabled || !currentPath.startsWith("/")}
+            onClick={() => {
+              if (editing) finishEditing();
+              else setDraft({ path: currentPath, origin: currentPath, invalid: false });
+            }}
+            aria-pressed={editing}
+            title={t("explorer.edit_path")}
+          >
+            <Icon icon={PencilSimple} size={14} />
+          </PanelIconButton>
+          <PanelIconButton
+            className="workspace-reveal-action"
+            disabled={disabled}
+            onClick={onRefresh}
+            title={t("explorer.refresh")}
+            aria-label={t("explorer.refresh")}
+          >
+            <RefreshIcon />
+          </PanelIconButton>
+        </div>
       </nav>
       {editing && draft.invalid && (
         <div id={errorId} role="alert" className="explorer-error-notice">{t("explorer.path_absolute_required")}</div>

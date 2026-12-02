@@ -88,6 +88,7 @@ for (const target of ["directory", "file"] as const) {
     await expect(root).toBeVisible();
     if (await root.isEnabled()) await root.click();
     await expect(page.getByRole("treeitem", { name: "home", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Show file search" }).click();
     const search = page.getByRole("textbox", { name: "Search this folder" });
     await search.fill(target === "directory" ? "/home/e2e/src" : "/home/e2e/src/index.ts");
     const fileReads = await backend.callCount("fs_read_file");
@@ -108,6 +109,74 @@ for (const target of ["directory", "file"] as const) {
     await page.getByRole("button", { name: "Forward", exact: true }).click();
     await expectListingBreadcrumb(page);
   });
+}
+
+test("a long current folder keeps its parent clickable at minimum Files width", async ({ page }) => {
+  await page.goto("/");
+  const folder = "a-very-long-current-directory-name-that-must-not-hide-its-parent";
+  await page.evaluate((name) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke as (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+    window.__TAURI_INTERNALS__.invoke = (command: string, args?: Record<string, unknown>) => {
+      if (command === "fs_resolve_dir" && args?.path === "~") return Promise.resolve("/home/e2e");
+      if (command === "fs_read_dir") {
+        return Promise.resolve(args?.path === "/home/e2e" ? [{ name, kind: "dir", mtime: 0, size: 0 }] : []);
+      }
+      return invoke(command, args);
+    };
+  }, folder);
+  await page.getByRole("button", { name: "Local terminal" }).click();
+  await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: folder, exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Directory" });
+  await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", `/home/e2e/${folder}`);
+  const resize = page.getByRole("separator", { name: /Resize inspector/ });
+  await resize.press("End");
+  await expect(resize).toHaveAttribute("aria-valuenow", "240");
+  await nav.hover();
+  const parent = nav.locator(".explorer-breadcrumb").nth(-2).getByRole("button");
+  expect((await parent.boundingBox())!.width).toBeGreaterThanOrEqual(24);
+  await parent.click();
+  await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", "/home/e2e");
+});
+
+for (const width of [320, 316, 312, 304, 240]) {
+  for (const path of ["/opt/a", "/opt/a/another-very-long-current-directory-name"]) {
+    test(`every breadcrumb ancestor is clickable at ${width}px for ${path}`, async ({ page }) => {
+      await page.goto("/");
+      await mockListing(page);
+      await page.getByRole("button", { name: "Local terminal" }).click();
+      await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
+      await page.getByRole("tab", { name: "Files", exact: true }).click();
+      const resize = page.getByRole("separator", { name: /Resize inspector/ });
+      await resize.press(width === 240 ? "End" : "Enter");
+      if (width !== 240 && width !== 320) {
+        const handle = (await resize.boundingBox())!;
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(handle.x + handle.width / 2 + 320 - width, handle.y + handle.height / 2);
+        await page.mouse.up();
+      }
+      await expect(resize).toHaveAttribute("aria-valuenow", String(width));
+      const nav = page.getByRole("navigation", { name: "Directory" });
+      const parents = ["/", "/opt", ...(path === "/opt/a" ? [] : ["/opt/a"])];
+      for (const parent of parents) {
+        await nav.hover();
+        await nav.getByRole("button", { name: "Edit path" }).click();
+        const address = nav.getByRole("textbox", { name: "Directory path" });
+        await address.fill(path);
+        await address.press("Enter");
+        await nav.hover();
+        const trailBounds = (await nav.locator(".explorer-breadcrumbs").boundingBox())!;
+        const currentBounds = (await nav.locator(".explorer-breadcrumb-current").boundingBox())!;
+        expect(currentBounds.x + currentBounds.width).toBeLessThanOrEqual(trailBounds.x + trailBounds.width);
+        const target = nav.locator(`.explorer-breadcrumb button[title="${parent}"]`);
+        expect((await target.locator("..").boundingBox())!.width).toBeGreaterThanOrEqual(24);
+        await target.click();
+        await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", parent);
+      }
+    });
+  }
 }
 
 test("Files keeps the current directory and scroll position after visiting Changes", async ({ page }) => {

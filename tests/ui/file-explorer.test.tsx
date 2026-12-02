@@ -49,7 +49,7 @@ describe("FileExplorer directory navigation", () => {
     };
     useSessionsStore.setState({ sessions: [session], activeSessionId: id });
     render(<FileExplorer sessionId={id} rootDir={session.dir} remotePtyId={session.ptyId} transportGeneration={session.transportGeneration} />);
-    if (remote) fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
     const search = screen.getByRole("textbox", { name: "Search this folder" });
     const submit = async (value: string) => {
       fireEvent.change(search, { target: { value } });
@@ -103,6 +103,7 @@ describe("FileExplorer directory navigation", () => {
     render(<FileExplorer sessionId="new-file-jump" rootDir="/srv/app" />);
     await screen.findByRole("treeitem", { name: "archive" });
     created = true;
+    fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
     const search = screen.getByRole("textbox", { name: "Search this folder" });
     fireEvent.change(search, { target: { value: "/srv/app/new.md" } });
     fireEvent.keyDown(search, { key: "Enter" });
@@ -132,7 +133,7 @@ describe("FileExplorer directory navigation", () => {
     });
     render(<FileExplorer sessionId="case-file-jump" rootDir="/srv/app" remotePtyId={remote ? 40 : undefined} transportGeneration={remote ? "g1" : undefined} />);
     await screen.findByRole("treeitem", { name: "Readme.md" });
-    if (remote) fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
     const search = screen.getByRole("textbox", { name: "Search this folder" });
     const submit = async (name: string) => {
       fireEvent.change(search, { target: { value: `/srv/app/${name}` } });
@@ -646,7 +647,7 @@ describe("FileExplorer directory navigation", () => {
     useTransferStore.getState().replaceItemsForTest([]);
   });
 
-  test("keeps local files to directory and search bands", async () => {
+  test("keeps local file search collapsed behind the directory toolbar", async () => {
     mockIPC((command) => {
       if (command === "fs_read_dir") return [];
       throw new Error(`unexpected command: ${command}`);
@@ -655,18 +656,22 @@ describe("FileExplorer directory navigation", () => {
     render(<FileExplorer sessionId="local" rootDir="/tmp/repo" />);
     await screen.findByText("Directory is empty");
 
-    expect(screen.getByRole("navigation", { name: "Directory" })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Directory" });
+    expect(screen.queryByRole("search", { name: "Search files" })).toBeNull();
+    fireEvent.click(within(nav).getByRole("button", { name: "Show file search" }));
     expect(within(screen.getByRole("search", { name: "Search files" })).getByRole("button", { name: "Show dotfiles" })).toBeTruthy();
     expect(screen.queryByRole("toolbar", { name: "Remote file tools" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload file…" })).toBeNull();
   });
 
-  test("manages focus and clears the query when toggling remote search", async () => {
+  test.each([false, true])("manages focus and clears the query when toggling search (remote=%s)", async (remote) => {
     mockIPC((command) => {
       if (command === "ssh_fs_read_dir" || command === "ssh_fs_search") return [];
+      if (command === "fs_read_dir") return [];
+      if (command === "fs_search") return { hits: [], unreadable: 0 };
       return null;
     });
-    render(<FileExplorer sessionId="remote" rootDir="/srv/app" remotePtyId={40} transportGeneration="g1" />);
+    render(<FileExplorer sessionId="search-toggle" rootDir="/srv/app" remotePtyId={remote ? 40 : undefined} transportGeneration={remote ? "g1" : undefined} />);
     await screen.findByText("Directory is empty");
     const toggle = screen.getByRole("button", { name: "Show file search" });
     fireEvent.click(toggle);
@@ -1035,6 +1040,7 @@ describe("FileExplorer workspace files", () => {
     // Local explorer does not show the SSH-specific notice.
     render(<FileExplorer sessionId="local" rootDir="/tmp/repo" />);
     await screen.findByRole("treeitem", { name: /^notes\.md$/ });
+    fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
     fireEvent.click(screen.getByRole("button", { name: "Show dotfiles" }));
     fireEvent.change(screen.getByPlaceholderText("Search this folder"), { target: { value: ".env" } });
     await screen.findByText("No matching files");
@@ -2012,6 +2018,7 @@ describe("FileExplorer workspace files", () => {
       return [];
     });
     const { container } = render(<FileExplorer sessionId="virtual-search" rootDir="/repo" />);
+    fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
     const runContentSearch = mode === "content";
     if (runContentSearch) fireEvent.click(screen.getByRole("button", { name: "Switch to content search" }));
     try {
@@ -2060,6 +2067,7 @@ describe("FileExplorer workspace files", () => {
     });
     try {
       render(<FileExplorer sessionId="tab-search" rootDir="/repo" />);
+      fireEvent.click(screen.getByRole("button", { name: "Show file search" }));
       const input = screen.getByPlaceholderText("Search this folder");
       fireEvent.change(input, { target: { value: "match" } });
       const first = await screen.findByRole("button", { name: "match-0.txt" });

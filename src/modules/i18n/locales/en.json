@@ -310,6 +310,7 @@
   "update.reminder.subtitle": "Review the signed update when this terminal is at a stopping point.",
   "update.reminder.action": "Review update",
   "sidebar.aria_label": "Session sidebar",
+  "sidebar.title": "Sessions",
   "sidebar.list.aria_label": "Session list",
   "sidebar.search.placeholder": "Search sessions",
   "sidebar.search.aria_label": "Search sessions",

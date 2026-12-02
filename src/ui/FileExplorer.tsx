@@ -1362,6 +1362,24 @@ export function FileExplorer({
     </>
   );
 
+  const searchToggle = (
+    <PanelIconButton
+      ref={searchToggleRef}
+      title={t(searchOpen ? "explorer.search_collapse" : "explorer.search_expand")}
+      aria-controls={searchRowId}
+      aria-expanded={searchOpen}
+      data-active={searchOpen ? "true" : undefined}
+      disabled={remoteDisconnected && !searchOpen}
+      onClick={() => {
+        if (searchOpen) return closeSearch();
+        flushSync(() => setSearchOpen(true));
+        searchInputRef.current?.focus();
+      }}
+    >
+      <SearchIcon />
+    </PanelIconButton>
+  );
+
   return (
     <div
       ref={explorerRef}
@@ -1389,23 +1407,7 @@ export function FileExplorer({
           hostBadge={remoteHost && (
             <span className="inspector-context-badge" title={remoteHostTitle ?? remoteHost}>{remoteHost}</span>
           )}
-          searchToggle={(
-            <PanelIconButton
-              ref={searchToggleRef}
-              title={t(searchOpen ? "explorer.search_collapse" : "explorer.search_expand")}
-              aria-controls={searchRowId}
-              aria-expanded={searchOpen}
-              data-active={searchOpen ? "true" : undefined}
-              disabled={remoteDisconnected && !searchOpen}
-              onClick={() => {
-                if (searchOpen) return closeSearch();
-                flushSync(() => setSearchOpen(true));
-                searchInputRef.current?.focus();
-              }}
-            >
-              <SearchIcon />
-            </PanelIconButton>
-          )}
+          searchToggle={searchToggle}
           active={active}
           bindingKey={treeRequestContext}
           showPlaces={Boolean(prefsKey)}
@@ -1457,11 +1459,12 @@ export function FileExplorer({
         breadcrumbHome={isRemote ? homeDir : localHomeDir}
         onNavigate={navigateTo}
         onRefresh={refresh}
+        searchToggle={!isRemote && searchToggle}
       />
       <ExplorerSearchRow
         t={t}
-        id={isRemote ? searchRowId : undefined}
-        hidden={isRemote && !searchOpen}
+        id={searchRowId}
+        hidden={!searchOpen}
         inputRef={searchInputRef}
         disabled={remoteDisconnected}
         searchMode={searchMode}
@@ -1485,8 +1488,7 @@ export function FileExplorer({
           if (event.key === "Escape") {
             event.preventDefault();
             if (searchQuery) search.setQuery("");
-            else if (isRemote) closeSearch();
-            else event.currentTarget.blur();
+            else closeSearch();
             return;
           }
           if (event.key !== "ArrowDown") return;
