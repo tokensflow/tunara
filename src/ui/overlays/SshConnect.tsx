@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { animate } from "motion/mini";
 import { useSessionsStore, createRemoteSession } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { errorToast } from "../lib/error-toast";
@@ -34,6 +35,7 @@ import { diagnosticsForSession } from "@/modules/ssh/diagnostics-store";
 import type { RemoteInfo } from "../types";
 import { useFocusTrap } from "./useFocusTrap";
 import { useDestructiveConfirm } from "../lib/destructive-confirm";
+import { motionDurationMs } from "../lib/motion";
 
 interface SshConnectProps {
   onClose: () => void;
@@ -217,6 +219,9 @@ export function SshConnect({ onClose }: SshConnectProps) {
 
   useEffect(() => {
     targetRef.current?.focus();
+    if (!containerRef.current) return;
+    const entrance = animate(containerRef.current, { opacity: [0, 1] }, { duration: motionDurationMs("--dur-base", 160) / 1000 });
+    return () => entrance.cancel();
   }, []);
 
   const commandInput = isSshCommandInput(target);
@@ -680,6 +685,7 @@ export function SshConnect({ onClose }: SshConnectProps) {
         aria-describedby="ssh-connect-subtitle"
         aria-busy={connecting}
         className="ssh-connect-dialog overlay-sheet"
+        data-advanced={advancedOpen}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -830,7 +836,7 @@ export function SshConnect({ onClose }: SshConnectProps) {
               <Icon icon={advancedOpen ? CaretDown : CaretRight} size={12} />
             </button>
             <div id="ssh-connect-advanced-fields" className="ssh-connect-advanced-fields" hidden={!advancedOpen}>{advancedOpen && <>
-              <div>
+              <div className="ssh-connect-port-field">
                 <label htmlFor="ssh-connect-port" className="ssh-connect-control-label">{t("ssh.port")}</label>
                 <input id="ssh-connect-port" className="ui-control" value={port} inputMode="numeric" aria-invalid={portFieldInvalid} aria-describedby={portFieldInvalid ? "ssh-connect-port-field-error" : undefined} onChange={(event) => { const next = event.target.value; setPort(next); setPortEdited(true); if (!commandInput) setTarget((current) => withSshTargetPort(current, next)); setPassword(""); setKeyPassphrase(""); }} />
                 {portFieldInvalid && (
@@ -838,6 +844,13 @@ export function SshConnect({ onClose }: SshConnectProps) {
                     {t("ssh.port_invalid")}
                   </span>
                 )}
+              </div>
+              <div className="ssh-connect-route-field">
+                <label htmlFor="ssh-jump-profile" className="ssh-connect-control-label">{t("ssh.route.selector")}</label>
+                <select id="ssh-jump-profile" className="ui-control" value={jumpProfileId} onChange={(event) => { setJumpProfileId(event.target.value); setRouteResolution(null); }}>
+                  <option value="">{t("ssh.route.direct")}</option>
+                  {jumpOptions.map((profile, index) => <option key={`${profile.id}:${index}`} value={profile.id}>{profile.label}</option>)}
+                </select>
               </div>
               <fieldset className="ssh-connect-fieldset">
                 <legend className="ssh-connect-control-label">{t("ssh.auth.method")}</legend>
@@ -857,7 +870,7 @@ export function SshConnect({ onClose }: SshConnectProps) {
                 </div>
               )}
               {(authMethod === "key" || authMethod === "auto") && (
-                <div className="ssh-connect-key-fields">
+                <div className="ssh-connect-key-fields ssh-connect-credentials">
                   <FileField id="ssh-connect-identity" label={t("ssh.identityFile")} value={identityFile} placeholder={t("ssh.identity_placeholder")} onChange={setIdentityFile} onPick={() => { void pickFile(t("ssh.identity_picker.title"), identityFile, setIdentityFile); }} chooseLabel={t("ssh.identity_picker.choose")} />
                   <div>
                     <label htmlFor="ssh-connect-passphrase" className="ssh-connect-control-label">{t("ssh.keyPassphrase")}</label>
@@ -866,13 +879,6 @@ export function SshConnect({ onClose }: SshConnectProps) {
                   <FileField id="ssh-connect-certificate" label={t("ssh.certificateFile")} value={certificateFile} placeholder={t("ssh.certificate_placeholder")} onChange={setCertificateFile} onPick={() => { void pickFile(t("ssh.certificate_picker.title"), certificateFile, setCertificateFile); }} chooseLabel={t("ssh.identity_picker.choose")} />
                 </div>
               )}
-              <div>
-                <label htmlFor="ssh-jump-profile" className="ssh-connect-control-label">{t("ssh.route.selector")}</label>
-                <select id="ssh-jump-profile" className="ui-control" value={jumpProfileId} onChange={(event) => { setJumpProfileId(event.target.value); setRouteResolution(null); }}>
-                  <option value="">{t("ssh.route.direct")}</option>
-                  {jumpOptions.map((profile, index) => <option key={`${profile.id}:${index}`} value={profile.id}>{profile.label}</option>)}
-                </select>
-              </div>
               {jumpProfile && (
                 <fieldset className="ssh-connect-fieldset ssh-connect-fieldset--boxed">
                   <legend>{t("ssh.route.jump_legend")}</legend>

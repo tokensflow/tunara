@@ -7,8 +7,9 @@ import { readyBindingForSession } from "@/modules/terminal/lib/connection-state"
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { SearchIcon } from "./shared";
-import { ArrowLeft, HardDrives, Icon } from "@/ui/icons";
+import { ArrowLeft, HardDrives, Icon, Plus, Terminal } from "@/ui/icons";
 import type { Session } from "./types";
+import "@/styles/ssh-hosts.css";
 
 type HostFilter = "all" | "online" | "offline";
 
@@ -120,7 +121,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
             <p>{t("ssh.dashboard.subtitle")}</p>
           </div>
           <button type="button" className="ui-button ui-button--primary ssh-dashboard-add" onClick={() => useUIStore.getState().openSshConnect()}>
-            <span aria-hidden="true">＋</span>{t("ssh.dashboard.add")}
+            <Icon icon={Plus} size={15} />{t("ssh.dashboard.add")}
           </button>
         </header>
 
@@ -209,6 +210,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
           <div className="ssh-host-detail-scroll">
             <div className="ssh-host-detail-actions">
               <button type="button" className="ui-button ui-button--primary" onClick={() => openConnection(selected)}>
+                <Icon icon={Terminal} size={15} />
                 {selectedConnection.kind === "online" ? t("ssh.dashboard.open_terminal") : t("ssh.connect")}
               </button>
               <button type="button" className="ui-button" onClick={() => useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(selected, panel))}>
