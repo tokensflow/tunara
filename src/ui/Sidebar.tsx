@@ -147,11 +147,13 @@ export function Sidebar({
     dragStartY.current = e.clientY;
     dragStarted.current = false;
     const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
 
     const onMove = (ev: PointerEvent) => {
       if (!dragStarted.current && Math.abs(ev.clientY - dragStartY.current) > 4) {
         dragStarted.current = true;
+        // Capture only once a drag starts: a captured pointerup retargets the
+        // click to this wrapper, so a plain click would never reach the card.
+        el.setPointerCapture(ev.pointerId);
         const initial: DragState = { draggingId: sessionId, sourceGroupKey: groupKey, overIndex: index };
         dragRef.current = initial;
         setDrag(initial);
