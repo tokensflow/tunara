@@ -140,6 +140,35 @@ test("a long current folder keeps its parent clickable at minimum Files width", 
   await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", "/home/e2e");
 });
 
+for (const width of [320, 240]) {
+  for (const path of ["/opt/a", "/opt/a/another-very-long-current-directory-name"]) {
+    test(`every breadcrumb ancestor is clickable at ${width}px for ${path}`, async ({ page }) => {
+      await page.goto("/");
+      await mockListing(page);
+      await page.getByRole("button", { name: "Local terminal" }).click();
+      await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
+      await page.getByRole("tab", { name: "Files", exact: true }).click();
+      const resize = page.getByRole("separator", { name: /Resize inspector/ });
+      await resize.press(width === 240 ? "End" : "Enter");
+      await expect(resize).toHaveAttribute("aria-valuenow", String(width));
+      const nav = page.getByRole("navigation", { name: "Directory" });
+      const parents = ["/", "/opt", ...(path === "/opt/a" ? [] : ["/opt/a"])];
+      for (const parent of parents) {
+        await nav.hover();
+        await nav.getByRole("button", { name: "Edit path" }).click();
+        const address = nav.getByRole("textbox", { name: "Directory path" });
+        await address.fill(path);
+        await address.press("Enter");
+        await nav.hover();
+        const target = nav.locator(`.explorer-breadcrumb button[title="${parent}"]`);
+        expect((await target.locator("..").boundingBox())!.width).toBeGreaterThanOrEqual(24);
+        await target.click();
+        await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", parent);
+      }
+    });
+  }
+}
+
 test("Files keeps the current directory and scroll position after visiting Changes", async ({ page }) => {
   await page.goto("/");
   await mockListing(page);
