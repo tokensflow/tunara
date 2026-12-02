@@ -88,6 +88,7 @@ for (const target of ["directory", "file"] as const) {
     await expect(root).toBeVisible();
     if (await root.isEnabled()) await root.click();
     await expect(page.getByRole("treeitem", { name: "home", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Show file search" }).click();
     const search = page.getByRole("textbox", { name: "Search this folder" });
     await search.fill(target === "directory" ? "/home/e2e/src" : "/home/e2e/src/index.ts");
     const fileReads = await backend.callCount("fs_read_file");
