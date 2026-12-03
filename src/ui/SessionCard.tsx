@@ -155,7 +155,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
     readerDirty ? t("sidebar.session.unsaved") : "",
     session.remote ? `${t("sidebar.session.remote")}, ${sshEndpointLabel(session.remote)}` : t("sidebar.session.local"),
   ]).join(", ");
-  const detailTitle = [session.dir, subtitle, session.lastCommand, session.shellTitle, multiplexerHint]
+  const detailTitle = [session.dir, subtitle, session.lastCommand, session.shellTitle, multiplexerHint, connectionPhase ? t(`connection.phase.${connectionPhase}`) : ""]
     .filter(Boolean)
     .join(" · ");
 

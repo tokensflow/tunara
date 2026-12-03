@@ -177,6 +177,7 @@ test("SSH connecting phase is visible on the card and not in the attention bar",
   );
 
   expect(screen.getByText("Connecting to host…")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Remote SSH session, deploy@box\.example/ }).title).toContain("Connecting to host…");
   expect(screen.queryByText("Needs attention")).toBeNull();
 });
 

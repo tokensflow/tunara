@@ -583,18 +583,23 @@ select.ui-control {
   justify-content: space-between;
   gap: 8px;
   min-height: 58px;
-  padding: 12px 16px;
+  padding: 12px 20px;
 }
 .sidebar-new-terminal h2 {
   margin: 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
-.sidebar-new-terminal > div { display: flex; }
+.sidebar-new-terminal > div {
+  display: flex;
+  border: 1px solid var(--c-border-1);
+  border-radius: var(--r-btn);
+  background: var(--c-workspace-field);
+}
 .sidebar-new-terminal button {
   width: 28px;
   height: 28px;
@@ -622,13 +627,14 @@ select.ui-control {
   width: 22px;
   border-radius: var(--r-btn);
   padding: 0;
+  color: var(--c-text-5);
 }
 .sidebar-search {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
-  padding: 7px 10px;
+  min-height: 32px;
+  padding: 6px 10px;
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-input);
   background: var(--c-workspace-field);
@@ -2520,9 +2526,11 @@ select:focus-visible {
 }
 
 .session-card {
-  padding: 7px 8px;
+  min-height: 42px;
+  padding: 10px;
 }
-.session-card:has(.session-card-close) { padding-inline-end: 34px; }
+.session-card:is(:hover, :focus-within):has(.session-card-close),
+.session-card:has(.session-card-close[data-confirm="true"]) { padding-inline-end: 36px; }
 .session-state-dot {
   width: var(--dot-sm);
   height: var(--dot-sm);

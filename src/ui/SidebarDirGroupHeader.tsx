@@ -95,7 +95,7 @@ export function DirGroupHeader({
             title={t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}
             className="dir-group-header-span-7"
           >
-            {agentCount > 0 ? `${count} · ${t("workspace.agent_count_short", { count: agentCount })}` : count}
+            {count}
           </span>
         </span>
       </span>
@@ -138,6 +138,7 @@ export function DirGroupHeader({
           {headerContent}
         </div>
       )}
+      <div className="dir-group-actions">
       {onNewTerminal && (
         <Tooltip label={newTerminalLabel}>
         <button
@@ -165,6 +166,7 @@ export function DirGroupHeader({
         </button>
         </Tooltip>
       )}
+      </div>
       </div>
       {workspace && (
         <div className="dir-group-branch" title={[workspace.worktreeName, workspace.detached ? t("workspace.detached_short") : workspace.branch].filter(Boolean).join(" · ")}>
