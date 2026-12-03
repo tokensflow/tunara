@@ -1180,7 +1180,7 @@ select.ui-control {
 /* Every ancestor keeps a complete target; long names share the remaining space. */
 .explorer-breadcrumb:not(:last-child) { min-width: 34px; }
 .explorer-breadcrumb:last-child { min-width: 24px; }
-@container file-explorer (max-width: 316px) {
+@container file-explorer (max-width: 320px) {
   .explorer-nav { flex-wrap: wrap; row-gap: 4px; }
   .explorer-breadcrumbs,
   .explorer-path-input { order: 1; flex-basis: 100%; }
