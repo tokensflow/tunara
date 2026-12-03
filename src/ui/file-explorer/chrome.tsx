@@ -96,7 +96,7 @@ export function ExplorerNav({
 
   return (
     <>
-      <nav className="explorer-nav" aria-label={t("explorer.chrome.nav")}>
+      <nav className="explorer-nav" data-remote={tools ? "" : undefined} aria-label={t("explorer.chrome.nav")}>
         <PanelIconButton
           onClick={onGoBack}
           disabled={disabled || !canGoBack}

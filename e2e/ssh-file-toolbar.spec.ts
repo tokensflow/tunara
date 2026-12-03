@@ -1,5 +1,47 @@
 import { expect, test } from "./fixtures";
 
+test("a 330px SSH trail keeps the host root and every visible ancestor clickable", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect SSH" }).click();
+  const dialog = page.locator('[role="dialog"][aria-labelledby="ssh-connect-title"]');
+  await dialog.locator("#ssh-connect-host").fill("deploy@example.test");
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  const resize = page.getByRole("separator", { name: /Resize inspector/ });
+  await resize.press("Enter");
+  const handle = (await resize.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 - 10, handle.y + handle.height / 2);
+  await page.mouse.up();
+  await expect(resize).toHaveAttribute("aria-valuenow", "330");
+  const nav = page.getByRole("navigation", { name: "Directory" });
+  for (const path of ["/opt/a/release", "/srv/apps/releases/current/web"]) {
+    await nav.hover();
+    await nav.getByRole("button", { name: "Edit path" }).click();
+    const address = nav.getByRole("textbox", { name: "Directory path" });
+    await address.fill(path);
+    await address.press("Enter");
+    const breadcrumbs = nav.locator(".explorer-breadcrumbs");
+    const buttons = breadcrumbs.getByRole("button");
+    const bounds = (await breadcrumbs.boundingBox())!;
+    for (const button of await buttons.all()) {
+      const rect = (await button.boundingBox())!;
+      expect(rect.width).toBeGreaterThanOrEqual(24);
+      expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(bounds.x + bounds.width + 0.5);
+      if (await button.isEnabled()) {
+        expect(await button.evaluate((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        })).toBe(true);
+      }
+    }
+    await nav.getByRole("button", { name: "deploy@example.test", exact: true }).click();
+    await expect(breadcrumbs).toHaveAttribute("title", "/");
+  }
+});
+
 test("SSH Files keeps favorites and file upload one click away and reveals selection on demand", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
