@@ -10,6 +10,7 @@ import { useTransferStore } from "@/modules/ssh/transfer-store";
 import { InspectorPanel } from "@/ui/InspectorPanel";
 import type { Session } from "@/ui/types";
 import { openResource, resourceRefForSession } from "@/modules/resources/resource-ref";
+import { ExplorerNav } from "@/ui/file-explorer/chrome";
 
 function openFileActions() {
   fireEvent.click(screen.getByRole("button", { name: "More file actions" }));
@@ -17,6 +18,22 @@ function openFileActions() {
 }
 
 describe("FileExplorer directory navigation", () => {
+  test("a deep remote trail keeps the host at the real root and retains the collapsed ancestor", () => {
+    const navigate = vi.fn();
+    render(<ExplorerNav t={(key) => key} disabled={false} canGoBack={false} canGoForward={false}
+      onGoBack={vi.fn()} onGoForward={vi.fn()} onRefresh={vi.fn()} onNavigate={navigate}
+      currentPath="/srv/apps/releases/current/web" breadcrumbRoot="/" breadcrumbHome={null}
+      sourceLabel="deploy@example.test" />);
+    const host = screen.getByRole("button", { name: "deploy@example.test" });
+    expect(host.getAttribute("title")).toBe("/");
+    fireEvent.click(host);
+    expect(navigate).toHaveBeenLastCalledWith("/", "out");
+    const collapsed = screen.getByRole("button", { name: "…" });
+    expect(collapsed.getAttribute("title")).toBe("/srv/apps");
+    fireEvent.click(collapsed);
+    expect(navigate).toHaveBeenLastCalledWith("/srv/apps", "out");
+  });
+
   test.each([false, true])("jumps to absolute directories and pins files without opening them (remote=%s)", async (remote) => {
     mockIPC((command, payload) => {
       if (command === "ssh_fs_home" || command === "fs_resolve_dir") return "/home/dev";
@@ -495,7 +512,7 @@ describe("FileExplorer directory navigation", () => {
     expect(useSessionsStore.getState().hostFilePrefs["deploy@example:22"]?.favoritePaths).toEqual(["/srv/app"]);
   });
 
-  test("groups chrome into directory, search, and remote tool bands", async () => {
+  test("combines remote tools and source into the directory bar with optional search", async () => {
     useSessionsStore.setState({
       activeSessionId: "remote",
       hostFilePrefs: {},
@@ -523,7 +540,7 @@ describe("FileExplorer directory navigation", () => {
     expect(within(nav).getByRole("button", { name: "Refresh file list" })).toBeTruthy();
     expect(within(nav).queryByRole("button", { name: "Follow terminal directory" })).toBeNull();
     expect(within(nav).queryByRole("button", { name: "Show dotfiles" })).toBeNull();
-    expect(within(nav).queryByRole("button", { name: "Upload file…" })).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Upload file…" })).toBeTruthy();
 
     const toggle = screen.getByRole("button", { name: "Show file search" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -537,9 +554,9 @@ describe("FileExplorer directory navigation", () => {
     expect(within(search).queryByRole("button", { name: "Refresh file list" })).toBeNull();
 
     const tools = screen.getByRole("toolbar", { name: "Remote file tools" });
-    expect(within(tools).getByTitle("deploy@example").textContent).toBe("deploy@example");
+    expect(within(nav).getByTitle("deploy@example").textContent).toBe("deploy@example");
     expect(within(tools).getByRole("button", { name: "Hide file search" })).toBe(toggle);
-    expect(tools.nextElementSibling).toBe(nav);
+    expect(nav.contains(tools)).toBe(true);
     expect(nav.nextElementSibling).toBe(search);
     expect(within(tools).getByRole("group", { name: "Remote locations" })).toBeTruthy();
     expect(within(tools).getByRole("group", { name: "File transfers" })).toBeTruthy();

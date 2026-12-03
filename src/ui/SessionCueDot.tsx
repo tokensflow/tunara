@@ -38,11 +38,11 @@ export function SessionCueDot({
       className="session-state-dot"
       style={{
         ...(overlay
-          ? { position: "absolute", bottom: -1, right: -1 }
+          ? { position: "absolute", bottom: -2, right: -2 }
           : { flexShrink: 0 }),
         width: overlay ? 8 : 6,
         height: overlay ? 8 : 6,
-        border: overlay ? "2px solid var(--c-bg-white)" : undefined,
+        border: overlay ? "1.5px solid var(--c-workspace-rail)" : undefined,
       }}
     />
   );

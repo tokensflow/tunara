@@ -66,7 +66,7 @@ test("workspace secondary actions reveal without moving row controls", async ({ 
   await expect(send).toHaveCSS("opacity", "0");
   await expect(more).toHaveCSS("opacity", "0");
   await expect(closeSession).toHaveCSS("opacity", "0");
-  await expect(closeInspector).toHaveCSS("opacity", "0");
+  await expect(closeInspector).toHaveCSS("opacity", "0.55");
   const actionBounds = await more.boundingBox();
 
   await row.hover();

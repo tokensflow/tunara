@@ -6,7 +6,7 @@ import { setLanguage } from "@/modules/i18n";
 import { useTheme } from "@/app/useTheme";
 import { DEFAULT_SETTINGS, useUIStore } from "@/state/ui";
 import { Settings } from "@/ui/overlays/Settings";
-import { DARK_THEME, LIGHT_THEME } from "@/styles/terminalTheme";
+import { DARK_THEME, LIGHT_THEME, getTerminalTheme } from "@/styles/terminalTheme";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "linux" }));
@@ -228,9 +228,10 @@ test("presets update the live preview and retain the terminal font family", () =
   useUIStore.setState({ theme: "light", fontSize: 14, fontFamily: "JetBrains Mono" });
   render(<Settings onClose={() => {}} />);
 
-  const classic = screen.getByRole("button", { name: /Classic/ });
-  const night = screen.getByRole("button", { name: /Night/ });
-  const largeText = screen.getByRole("button", { name: /Large text/ });
+  const classic = screen.getByRole("button", { name: /Porcelain/ });
+  const night = screen.getByRole("button", { name: /Obsidian/ });
+  const warmPaper = screen.getByRole("button", { name: /Warm Paper/ });
+  const nord = screen.getByRole("button", { name: /Nord/ });
   const preview = screen.getByRole("figure", { name: "Terminal preview" });
   const output = preview.querySelector<HTMLElement>(".settings-preview-terminal")!;
   const colorOf = (color: string) => {
@@ -245,10 +246,21 @@ test("presets update the live preview and retain the terminal font family", () =
   expect(output.style.backgroundColor).toBe(colorOf(DARK_THEME.background));
   expect(output.style.fontSize).toBe("14px");
 
-  fireEvent.click(largeText);
-  expect(largeText.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(warmPaper);
+  expect(warmPaper.getAttribute("aria-pressed")).toBe("true");
+  expect(output.style.backgroundColor).toBe(colorOf(getTerminalTheme("light", undefined, "warm-paper").background));
+  expect(output.style.fontSize).toBe("14px");
+  expect(useUIStore.getState().terminalTheme).toBe("warm-paper");
+
+  fireEvent.click(nord);
+  expect(nord.getAttribute("aria-pressed")).toBe("true");
+  expect(output.style.backgroundColor).toBe(colorOf(getTerminalTheme("dark", undefined, "nord").background));
+  expect(useUIStore.getState().terminalTheme).toBe("nord");
+
+  fireEvent.click(classic);
+  expect(classic.getAttribute("aria-pressed")).toBe("true");
   expect(output.style.backgroundColor).toBe(colorOf(LIGHT_THEME.background));
-  expect(output.style.fontSize).toBe("18px");
+  expect(useUIStore.getState().terminalTheme).toBe("default");
   expect(useUIStore.getState().fontFamily).toBe("JetBrains Mono");
 
   const family = screen.getByRole("combobox", { name: "Terminal font" });
@@ -258,11 +270,11 @@ test("presets update the live preview and retain the terminal font family", () =
   expect(useUIStore.getState().fontFamily).toBe("Menlo");
 
   fireEvent.click(screen.getByRole("button", { name: "Increase · Font size" }));
-  expect(output.style.fontSize).toBe("19px");
-  expect(largeText.getAttribute("aria-pressed")).toBe("false");
+  expect(output.style.fontSize).toBe("15px");
+  expect(classic.getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(classic);
   expect(classic.getAttribute("aria-pressed")).toBe("true");
-  expect(output.style.fontSize).toBe("14px");
+  expect(output.style.fontSize).toBe("15px");
 });
 
 test("recommended Chinese title and description remain readable as a single section", () => {

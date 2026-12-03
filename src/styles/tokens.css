@@ -3,15 +3,15 @@
 
 :root {
   /* ── 强调色 Clear slate blue ── */
-  /* 与 DEFAULT_SETTINGS.accent (#5b7fa6) 同色的 OKLCH 表达；仅作启动前的
+  /* 与 DEFAULT_SETTINGS.accent (#4976b0) 同色；仅作启动前的
      静态回退，运行时由 useTheme/shell-tint-boot 按用户设置覆写。 */
-  --c-accent: oklch(59.5% 0.07 252);
+  --c-accent: #4976b0;
   /* Accent-colored text below 18px (links, selected pills, toggles, marks):
      ≥ 4.5:1 on --c-bg-* and --c-accent-bg-light. --c-accent stays for fills,
      borders, focus rings and icons. */
   --c-accent-text: oklch(47.5% 0.085 255);
   /* Text/icons drawn on top of --c-accent; ≥ 4.5:1 on the default slate accent. */
-  --c-on-accent: #0c0a09;
+  --c-on-accent: #ffffff;
   --c-accent-bg-light: oklch(93.5% 0.018 252);
   --c-accent-bg-soft: oklch(97% 0.007 252);
   --c-accent-border: oklch(86.5% 0.028 252);
@@ -19,11 +19,11 @@
   /* ── 文字层级 ── */
   --c-text-primary: oklch(24% 0.014 255);
   --c-text-2: oklch(34% 0.013 255);
-  --c-text-3: oklch(43% 0.012 255);
-  --c-text-4: oklch(45.5% 0.011 255);
-  --c-text-5: oklch(47.5% 0.01 255);
-  --c-text-6: oklch(49.5% 0.009 255);
-  --c-text-7: oklch(51% 0.008 255);
+  --c-text-3: oklch(44% 0.012 255);
+  --c-text-4: var(--c-text-3);
+  --c-text-5: oklch(51% 0.008 255);
+  --c-text-6: var(--c-text-5);
+  --c-text-7: var(--c-text-5);
 
   /* ── 面/底 ── */
   /* -solid twins repeat the opaque literal (not a var() alias, to avoid a circular
@@ -44,14 +44,16 @@
   --c-bg-hover-solid: oklch(93.2% 0.006 250);
 
   /* Workspace planes; the canvas also backs the xterm palette in terminalTheme.ts. */
-  --c-workspace-rail-solid: oklch(95.8% 0.006 250);
+  --c-workspace-rail-solid: oklch(94.2% 0.006 250);
   --c-workspace-tools-solid: oklch(96.8% 0.005 250);
-  --c-workspace-canvas: var(--terminal-canvas-bg, #fbfcfd);
+  --c-workspace-canvas: var(--terminal-canvas-bg, #ffffff);
   --c-workspace-rail: var(--c-workspace-rail-solid);
   --c-workspace-tools: var(--c-workspace-tools-solid);
   --c-workspace-field: color-mix(in oklch, var(--c-bg-white-solid) 55%, transparent);
-  --c-workspace-selection-solid: color-mix(in oklch, var(--c-bg-white-solid) 82%, var(--c-workspace-rail-solid));
+  --c-workspace-selection-solid: #ffffff;
   --c-workspace-selection: var(--c-workspace-selection-solid);
+  --shadow-workspace: 0 1px 2px rgb(15 23 42 / .04), 0 6px 20px -6px rgb(15 23 42 / .06);
+  --c-search-recess: rgb(15 23 42 / .045);
 
   /* ── 线/边框 ── */
   --c-border-1: oklch(90.5% 0.006 250);
@@ -167,10 +169,10 @@
   --lh-copy: 1.55;
 
   /* ── 圆角 ── */
-  --r-btn: 7px;
-  --r-input: 8px;
-  --r-menu: 8px;
-  --r-card: 9px;
+  --r-btn: 6px;
+  --r-input: 6px;
+  --r-menu: 6px;
+  --r-card: 10px;
   --r-overlay: 16px;
   --r-badge: 6px;
   --r-pill: 100px;
@@ -280,6 +282,77 @@
   --c-bg-glass-fallback: var(--c-bg-2);
 }
 
+/* Curated palettes keep the same hierarchy and follow the light/dark control.
+   Keep the dark/light condition weightless so the later translucent layer wins.
+   Solid twins also feed opaque overlays when macOS vibrancy is enabled. */
+html[data-terminal-theme="warm-paper"]:where(:not(.dark)) {
+  --c-workspace-rail-solid: #eee9df;
+  --c-workspace-tools-solid: #f5f1e9;
+  --c-bg-white: #fffdf8;
+  --c-bg-white-solid: #fffdf8;
+  --c-bg-1: #f8f4ec;
+  --c-bg-1-solid: #f8f4ec;
+  --c-bg-2: #eee9df;
+  --c-bg-2-solid: #eee9df;
+  --c-bg-3: #e5dfd3;
+  --c-bg-3-solid: #e5dfd3;
+  --c-bg-hover: #e8e1d6;
+  --c-bg-hover-solid: #e8e1d6;
+  --c-workspace-selection-solid: #fffdf8;
+  --c-text-primary: #302b25;
+}
+html:where(.dark)[data-terminal-theme="warm-paper"] {
+  --c-workspace-rail-solid: #302c27;
+  --c-workspace-tools-solid: #2a2622;
+  --c-bg-white: #24211e;
+  --c-bg-white-solid: #24211e;
+  --c-bg-1: #2a2622;
+  --c-bg-1-solid: #2a2622;
+  --c-bg-2: #302c27;
+  --c-bg-2-solid: #302c27;
+  --c-bg-3: #3a342e;
+  --c-bg-3-solid: #3a342e;
+  --c-bg-hover: #403a33;
+  --c-bg-hover-solid: #403a33;
+  --c-text-primary: #e8e1d9;
+}
+html[data-terminal-theme="nord"]:where(:not(.dark)) {
+  --c-workspace-rail-solid: #e5e9f0;
+  --c-workspace-tools-solid: #eceff4;
+  --c-bg-white: #f8fafc;
+  --c-bg-white-solid: #f8fafc;
+  --c-bg-1: #eceff4;
+  --c-bg-1-solid: #eceff4;
+  --c-bg-2: #e5e9f0;
+  --c-bg-2-solid: #e5e9f0;
+  --c-bg-3: #d8dee9;
+  --c-bg-3-solid: #d8dee9;
+  --c-bg-hover: #dce3ed;
+  --c-bg-hover-solid: #dce3ed;
+  --c-workspace-selection-solid: #f8fafc;
+  --c-text-primary: #2e3440;
+}
+html:where(.dark)[data-terminal-theme="nord"] {
+  --c-workspace-rail-solid: #3b4252;
+  --c-workspace-tools-solid: #343b49;
+  --c-bg-white: #2e3440;
+  --c-bg-white-solid: #2e3440;
+  --c-bg-1: #343b49;
+  --c-bg-1-solid: #343b49;
+  --c-bg-2: #3b4252;
+  --c-bg-2-solid: #3b4252;
+  --c-bg-3: #434c5e;
+  --c-bg-3-solid: #434c5e;
+  --c-bg-hover: #4c566a;
+  --c-bg-hover-solid: #4c566a;
+  --c-border-1: #4c566a;
+  --c-border-1-solid: #4c566a;
+  --c-border-2: #606e85;
+  --c-border-2-solid: #606e85;
+  --c-text-primary: #eceff4;
+  --c-text-2: #d8dee9;
+}
+
 /* Single reduced-motion source: useTheme writes html[data-reduce-motion] from
    the prefers-reduced-motion media query. Zeroing the token scale turns every
    token-driven transition/animation into an instant state change. */
@@ -302,14 +375,16 @@ html[data-reduce-motion] {
    are set dynamically by useTheme.ts to avoid flash when user picks a non-default accent. */
 .dark {
   --c-accent-text: oklch(81% 0.05 255);
-  --c-on-accent: #0c0a09;
+  --c-on-accent: #ffffff;
   --c-text-primary: oklch(91.5% 0.008 250);
   --c-text-2: oklch(85% 0.009 250);
-  --c-text-3: oklch(76% 0.01 250);
-  --c-text-4: oklch(73.5% 0.01 250);
-  --c-text-5: oklch(72% 0.01 250);
-  --c-text-6: oklch(71% 0.01 250);
-  --c-text-7: oklch(70% 0.01 250);
+  --c-text-3: oklch(78% 0.01 250);
+  --c-text-4: var(--c-text-3);
+  --c-text-5: oklch(70% 0.01 250);
+  --c-text-6: var(--c-text-5);
+  --c-text-7: var(--c-text-5);
+  --c-search-recess: rgb(0 0 0 / .14);
+  --shadow-workspace: 0 1px 2px rgb(0 0 0 / .12), 0 6px 20px -6px rgb(0 0 0 / .2);
 
   --c-file-code: oklch(72% 0.07 250);
   --c-file-data: oklch(72% 0.07 195);

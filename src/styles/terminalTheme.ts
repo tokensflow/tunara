@@ -7,11 +7,11 @@ import type { ThemeType } from "@/ui/types";
  * 常规 ANSI 色与画布对比度 ≥ 4.4:1（接近 AA），亮色组保持可区分的同时不荧光。
  */
 export const LIGHT_THEME = {
-  background: "#fbfcfd",
+  background: "#ffffff",
   foreground: "#1b2026",
   cursor: "#1b2026",
-  cursorAccent: "#fbfcfd",
-  selectionBackground: "#5b7fa644",
+  cursorAccent: "#ffffff",
+  selectionBackground: "#4976b044",
   black: "#2f353d", red: "#b3261e", green: "#2e7d32", yellow: "#8f6200",
   blue: "#1a5fb4", magenta: "#8e3fa8", cyan: "#006b75", white: "#e6eaee",
   brightBlack: "#69717c", brightRed: "#c5221f", brightGreen: "#188038", brightYellow: "#b06000",
@@ -86,10 +86,22 @@ export function withBackgroundOpacity<T extends { background: string }>(theme: T
   return { ...theme, background: theme.background + alpha };
 }
 
-export function getTerminalTheme(appTheme: ThemeType, accent?: string) {
-  const base = isDarkTheme(appTheme) ? DARK_THEME : LIGHT_THEME;
+export type TerminalPalette = "default" | "warm-paper" | "nord";
+
+export function sanitizeTerminalPalette(value: unknown): TerminalPalette {
+  return value === "warm-paper" || value === "nord" ? value : "default";
+}
+
+export function getTerminalTheme(appTheme: ThemeType, accent?: string, palette: TerminalPalette = "default") {
+  const dark = isDarkTheme(appTheme);
+  const neutral = dark ? DARK_THEME : LIGHT_THEME;
+  const surface = palette === "warm-paper"
+    ? dark ? ["#24211e", "#e8e1d9"] : ["#fffdf8", "#302b25"]
+    : palette === "nord"
+      ? dark ? ["#2e3440", "#eceff4"] : ["#f8fafc", "#2e3440"]
+      : null;
+  const base = surface ? { ...neutral, background: surface[0], foreground: surface[1], cursor: surface[1], cursorAccent: surface[0] } : neutral;
   if (accent) {
-    const dark = isDarkTheme(appTheme);
     return { ...base, selectionBackground: accent + (dark ? "66" : "44") };
   }
   return base;

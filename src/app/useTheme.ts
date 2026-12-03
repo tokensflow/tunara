@@ -9,6 +9,7 @@ import { isMac } from "@/ui/lib/platform";
 export function useTheme() {
   const theme = useUIStore((s) => s.theme);
   const accent = useUIStore((s) => s.accent);
+  const terminalTheme = useUIStore((s) => s.terminalTheme);
   const backgroundOpacity = useUIStore((s) => s.backgroundOpacity);
   const backgroundBlur = useUIStore((s) => s.backgroundBlur);
 
@@ -16,8 +17,8 @@ export function useTheme() {
     const root = document.documentElement;
 
     const apply = (dark: boolean) => {
-      applyBootShellTint(root, theme, accent, dark);
-      const background = getTerminalTheme(theme, accent).background;
+      applyBootShellTint(root, theme, accent, dark, terminalTheme);
+      const background = getTerminalTheme(dark ? "dark" : "light", accent, terminalTheme).background;
       root.style.setProperty("--terminal-canvas-bg", background);
       if (isMac) {
         const rgb = Number.parseInt(background.slice(1), 16);
@@ -43,7 +44,7 @@ export function useTheme() {
       return () => mq.removeEventListener("change", on);
     }
     apply(theme === "dark");
-  }, [theme, accent, backgroundOpacity, backgroundBlur]);
+  }, [theme, accent, terminalTheme, backgroundOpacity, backgroundBlur]);
 
   // The native window appearance drives the vibrancy material and traffic
   // lights, so it follows the app theme instead of the system appearance.

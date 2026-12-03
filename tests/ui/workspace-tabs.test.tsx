@@ -63,7 +63,7 @@ function openReader(sessionId: string, filePath: string, fileName: string) {
 
 describe("workspace reader pane and titlebar chrome", () => {
   test("titlebar delegates descendant dragging to Tauri without marking controls as draggable", () => {
-    const view = renderTitlebar();
+    const view = renderTitlebar({ sidebarVisible: false });
     const titlebar = view.container.querySelector(".tunara-titlebar")!;
     expect(titlebar.getAttribute("data-tauri-drag-region")).toBe("deep");
     expect(titlebar.querySelector("[data-titlebar-device] span")).not.toBeNull();
@@ -79,7 +79,7 @@ describe("workspace reader pane and titlebar chrome", () => {
 
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.getByRole("button", { name: "New…" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
   test("keeps local, folder, and SSH launch modes in one compact titlebar menu", () => {
@@ -191,10 +191,12 @@ describe("workspace reader pane and titlebar chrome", () => {
     useSessionsStore.setState({ sessions: [remoteSession], activeSessionId: remoteSession.id });
     renderTitlebar({ sessions: [remoteSession], activeSessionId: remoteSession.id, sidebarVisible: true });
 
-    const identity = screen.getByRole("status", { name: /tuna@pi/ });
+    const identity = screen.getByRole("button", { name: /tuna@pi/ });
     expect(identity.getAttribute("data-titlebar-device-kind")).toBe("ssh");
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByRole("button", { name: "New…" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New…" })).toBeNull();
+    fireEvent.click(identity);
+    expect(useUIStore.getState().overlay).toBe("command-palette");
   });
 
   test("closing a session drops its reader", () => {

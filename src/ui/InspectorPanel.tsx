@@ -104,7 +104,7 @@ function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: R
       const target = list.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tab)}"]`);
       if (!target) return null;
       const box = {
-        transform: `translate(${target.offsetLeft + 10}px, ${target.offsetTop + target.offsetHeight}px)`,
+        transform: `translateX(${target.offsetLeft + 10}px)`,
         width: `${Math.max(0, target.offsetWidth - 20)}px`,
       };
       Object.assign(indicator.style, box);

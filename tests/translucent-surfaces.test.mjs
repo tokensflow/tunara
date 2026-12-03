@@ -14,7 +14,11 @@ const ruleBody = (css, selector) => {
   assert.notEqual(start, -1, `missing rule ${selector}`);
   return css.slice(start, css.indexOf("}", start));
 };
-const declaration = (body, name) => body.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+const declaration = (body, name) => {
+  const value = body.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+  const alias = value?.match(/^var\((--[\w-]+)\)$/);
+  return alias ? declaration(body, alias[1]) ?? value : value;
+};
 
 const translucent = ruleBody(globalsCss, "html[data-window-translucent]");
 const darkTranslucent = ruleBody(globalsCss, "html.dark[data-window-translucent]");

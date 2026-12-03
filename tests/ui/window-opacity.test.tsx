@@ -52,7 +52,7 @@ test("provides separate terminal RGB and alpha values for WebKit without color-m
   renderHook(() => useTheme());
   const style = document.documentElement.style;
   act(() => useUIStore.getState().setBackgroundOpacity(0.3));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("251, 252, 253");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("255, 255, 255");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setTheme("dark"));

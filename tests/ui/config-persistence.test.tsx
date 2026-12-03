@@ -73,7 +73,7 @@ function ScreenReaderRuntimeHarness({ enabled, terminal, theme = "light" }: { en
     cursorBlink: true,
     screenReaderMode: enabled,
     theme,
-    accent: "#5b7fa6",
+    accent: "#4976b0",
   });
   return null;
 }
@@ -107,6 +107,8 @@ test("legacy Pure Mode config fields load without becoming settings", async () =
 test.each([
   ["catppuccin", "system"],
   ["default", "dark"],
+  ["warm-paper", "dark"],
+  ["nord", "dark"],
 ])("theme %s loads with a fixed accent and scrollback", async (terminalTheme, expectedTheme) => {
   mockIPC((command) => {
     if (command === "load_config") {
@@ -125,7 +127,8 @@ test.each([
   expect(useUIStore.getState()).toMatchObject({
     configLoaded: true,
     theme: expectedTheme,
-    accent: "#5b7fa6",
+    terminalTheme: ["warm-paper", "nord"].includes(terminalTheme) ? terminalTheme : "default",
+    accent: "#4976b0",
     scrollback: 10_000,
     keybindings: DEFAULT_SETTINGS.keybindings,
   });
@@ -203,7 +206,7 @@ test("screen reader mode persists and applies to open and new terminals", async 
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#5b7fa6",
+    accent: "#4976b0",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,
@@ -218,7 +221,7 @@ test("screen reader mode persists and applies to open and new terminals", async 
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#5b7fa6",
+    accent: "#4976b0",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: useUIStore.getState().terminalScreenReaderMode,
@@ -237,7 +240,7 @@ test("runtime theme swaps repaint the current terminal frame", async () => {
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "light",
-    accent: "#5b7fa6",
+    accent: "#4976b0",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,
@@ -281,7 +284,7 @@ test("live terminals follow system color-scheme changes without a settings updat
     nerdFontFallback: true,
     scrollback: 10_000,
     theme: "system",
-    accent: "#5b7fa6",
+    accent: "#4976b0",
     cursorBlink: true,
     cursorStyle: "bar",
     screenReaderMode: false,

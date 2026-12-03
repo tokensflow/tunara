@@ -1,14 +1,13 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { type Session } from "./types";
 import { useUIStore } from "@/state/ui";
-import { formatShortcut } from "./formatShortcut";
 import { platform } from "@tauri-apps/plugin-os";
 import { useT } from "@/modules/i18n";
 import { tryGetCurrentWindow } from "@/ui/lib/current-window";
 import { handleBorderlessTitlebarMouseDown } from "@/ui/lib/titlebar-drag";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
-import { DotsThree, Icon, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
+import { Gear, Icon, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
 import {
   CONNECTION_TONE_COLORS,
   groupSessionsForSidebar,
@@ -178,11 +177,6 @@ function TitlebarImpl({
     items: MenuEntry[];
     position: { x: number; y: number };
   } | null>(null);
-  const [workspaceMenu, setWorkspaceMenu] = useState<{
-    items: MenuEntry[];
-    position: { x: number; y: number };
-  } | null>(null);
-  const workspaceMenuBtnRef = useRef<HTMLButtonElement>(null);
 
   const openNewTerminalMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -196,17 +190,6 @@ function TitlebarImpl({
         { id: "new-terminal-directory", label: t("titlebar.new_terminal_in_directory"), icon: "folder", action: onNewTerminalInDirectory },
         null,
         { id: "new-ssh-session", label: t("titlebar.new_ssh_session"), icon: "ssh", action: () => useUIStore.getState().openSshConnect() },
-      ],
-    });
-  };
-
-  const openWorkspaceMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setWorkspaceMenu({
-      position: { x: rect.right, y: rect.bottom },
-      items: [
-        { id: "toggle-panel", label: panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show"), shortcut: formatShortcut(togglePanelShortcut), action: onTogglePanel },
-        { id: "settings", label: t("common.settings"), action: onOpenSettings },
       ],
     });
   };
@@ -227,22 +210,6 @@ function TitlebarImpl({
   const deviceTitle = deviceCaption
     ? [deviceCaption.detail || deviceCaption.label, deviceConnectionLabel].filter(Boolean).join(" · ")
     : "";
-  const deviceIdentityStyle = {
-    height: "var(--h-titlebar-control)",
-    maxWidth: "min(280px, 36vw)",
-    padding: "0 8px",
-    marginLeft: 2,
-    borderRadius: "var(--r-btn)",
-    border: "none",
-    background: "transparent",
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
-    transform: titlebarControlTransform,
-  } satisfies React.CSSProperties;
-
   return (
     <div
       className="tunara-titlebar titlebar-impl-div"
@@ -251,14 +218,8 @@ function TitlebarImpl({
       
     >
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexShrink: 0,
-          height: "100%",
-          boxSizing: "border-box",
-          transform: titlebarControlTransform,
-        }}
+        className="titlebar-leading"
+        style={{ transform: titlebarControlTransform }}
       >
         {trafficLightWidth > 0 && <div style={{ width: trafficLightWidth, flexShrink: 0 }} />}
         {sessions.length > 0 && (
@@ -274,63 +235,52 @@ function TitlebarImpl({
           </button>
           </Tooltip>
         )}
+        {(!sidebarVisible || sessions.length === 0) && (
+          <Tooltip label={`${t("titlebar.new_menu")} · ${t("common.new_terminal")}`} shortcut={newTerminalShortcut}>
+            <button onClick={openNewTerminalMenu} onContextMenu={openNewTerminalMenu} aria-label={t("titlebar.new_menu")} aria-haspopup="menu" aria-expanded={Boolean(newTerminalMenu)} className="hover-bg titlebar-impl-button-2">
+              <Icon icon={Plus} size={13} weight="bold" />
+            </button>
+          </Tooltip>
+        )}
       </div>
 
       {deviceCaption && (
-        <div
-          role="status"
+        <button
+          type="button"
+          className="titlebar-command-pill hover-bg"
+          onClick={() => useUIStore.getState().setOverlay("command-palette")}
           data-titlebar-device={deviceCaption.key}
           data-titlebar-device-kind={deviceCaption.kind}
           title={deviceTitle}
           aria-label={deviceAccessibleName}
-          style={deviceIdentityStyle}
+          style={{ transform: titlebarControlTransform }}
         >
           <DeviceIdentityContent
             label={deviceCaption.label}
             kind={deviceCaption.kind}
             connectionPhase={deviceCaption.connectionPhase}
           />
-        </div>
+        </button>
       )}
 
-      <div style={{ flex: 1, display: "flex", alignItems: "center", paddingLeft: 4, transform: titlebarControlTransform }}>
-        <Tooltip label={`${t("titlebar.new_menu")} · ${t("common.new_terminal")}`} shortcut={newTerminalShortcut}>
-        <button
-          onClick={openNewTerminalMenu}
-          onContextMenu={openNewTerminalMenu}
-          aria-label={t("titlebar.new_menu")}
-          aria-haspopup="menu"
-          aria-expanded={Boolean(newTerminalMenu)}
-          
-          className="hover-bg titlebar-impl-button-2"
-        >
-          <Icon icon={Plus} size={13} weight="bold" />
-        </button>
-        </Tooltip>
-      </div>
-
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          paddingRight: 12,
-          flexShrink: 0,
-          transform: titlebarControlTransform,
-        }}
+        className="titlebar-trailing"
+        style={{ transform: titlebarControlTransform }}
       >
-        <Tooltip label={t("common.more_actions")}>
+        {sessions.length > 0 && <Tooltip label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} shortcut={togglePanelShortcut}>
+          <button type="button" onClick={onTogglePanel} aria-label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} aria-pressed={panelVisible} className="hover-bg titlebar-impl-button titlebar-panel-toggle">
+            <Icon icon={SidebarSimple} size={16} style={{ transform: "scaleX(-1)" }} />
+          </button>
+        </Tooltip>}
+        <Tooltip label={t("common.settings")}>
         <button
-          ref={workspaceMenuBtnRef}
           type="button"
-          onClick={openWorkspaceMenu}
-          aria-label={t("common.more_actions")}
-          aria-haspopup="menu"
-          aria-expanded={workspaceMenu !== null}
+          onClick={onOpenSettings}
+          aria-label={t("common.settings")}
           
           className="hover-bg titlebar-impl-button"
         >
-          <Icon icon={DotsThree} size={15} weight="bold" />
+          <Icon icon={Gear} size={16} />
         </button>
         </Tooltip>
 
@@ -341,14 +291,6 @@ function TitlebarImpl({
           items={newTerminalMenu.items}
           position={newTerminalMenu.position}
           onClose={() => setNewTerminalMenu(null)}
-        />
-      )}
-      {workspaceMenu && (
-        <ContextMenu
-          items={workspaceMenu.items}
-          position={workspaceMenu.position}
-          onClose={() => setWorkspaceMenu(null)}
-          returnFocusToken={workspaceMenuBtnRef}
         />
       )}
     </div>

@@ -88,7 +88,7 @@ describe("borderless titlebar window dragging", () => {
 
   test("a press after clicking a control is not a titlebar double-click", () => {
     const titlebar = renderTitlebar();
-    const newMenu = screen.getByRole("button", { name: "New…" });
+    const newMenu = screen.getByRole("button", { name: "Settings" });
 
     fireEvent.mouseDown(titlebar, { button: 0, detail: 1 });
     fireEvent.mouseUp(window, { button: 0 });
@@ -101,7 +101,7 @@ describe("borderless titlebar window dragging", () => {
 
   test("titlebar controls keep their own clicks", () => {
     renderTitlebar();
-    const newMenu = screen.getByRole("button", { name: "New…" });
+    const newMenu = screen.getByRole("button", { name: "Settings" });
 
     fireEvent.mouseDown(newMenu, { button: 0, detail: 2 });
     fireEvent.mouseDown(newMenu, { button: 0, detail: 1, screenX: 0, screenY: 0 });

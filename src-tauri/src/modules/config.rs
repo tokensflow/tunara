@@ -51,7 +51,7 @@ pub struct AppearanceConfig {
 }
 
 /// Fixed Clear accent; mirrors `DEFAULT_ACCENT` in src/styles/shell-tint-boot.ts.
-pub const DEFAULT_ACCENT: &str = "#5b7fa6";
+pub const DEFAULT_ACCENT: &str = "#4976b0";
 
 impl Default for AppearanceConfig {
     fn default() -> Self {
@@ -143,7 +143,10 @@ impl AppearanceConfig {
         ) {
             self.theme = "system".into();
             self.terminal_theme = "default".into();
-        } else if self.terminal_theme != "default" {
+        } else if !matches!(
+            self.terminal_theme.as_str(),
+            "default" | "warm-paper" | "nord"
+        ) {
             self.terminal_theme = "default".into();
         }
         self.accent = DEFAULT_ACCENT.into();

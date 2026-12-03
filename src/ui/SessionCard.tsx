@@ -28,7 +28,7 @@ function SessionIcon({ session }: { session: Session }) {
     const style = getAgentCircleStyle(session.agent);
     const Icon = getAgentIcon(session.agent);
     return (
-      <div className="session-icon-div">
+      <div className="session-icon-div" data-kind="agent" style={{ "--session-icon-color": style.color } as React.CSSProperties}>
         <div
           style={{
             width: size,
@@ -51,7 +51,7 @@ function SessionIcon({ session }: { session: Session }) {
   }
 
   return (
-    <div className="session-icon-div">
+    <div className="session-icon-div" data-kind={session.remote ? "ssh" : "local"}>
       <div className="session-terminal-icon">
         <Icon icon={Terminal} size={16} />
       </div>

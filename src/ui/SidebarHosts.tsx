@@ -116,8 +116,7 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
                 <span className="sidebar-host-copy">
                   <strong>{name}</strong>
                   <small>
-                    <span className="sidebar-host-endpoint">{endpoint}</span>
-                    {sources.map((label) => <span key={label} className="sidebar-host-source">{label}</span>)}
+                    <span className="sidebar-host-endpoint">:{profile.port} · SSH</span>
                   </small>
                 </span>
               </button>

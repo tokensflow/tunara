@@ -1349,8 +1349,8 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(titlebar, /width: 16, height: 16/);
   assert.match(titlebar, /const MAC_TITLEBAR_CONTROL_Y_OFFSET = -1/);
   assert.match(titlebar, /const titlebarControlTransform = _isMac \? `translateY\(\$\{MAC_TITLEBAR_CONTROL_Y_OFFSET\}px\)` : undefined/);
-  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 4);
-  assert.match(titlebar, /paddingLeft: 4/);
+  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 3);
+  assert.match(titlebar, /titlebar-command-pill/);
   assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);
   assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 58px;[^}]*padding: 12px 16px;/s);
@@ -1375,7 +1375,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(terminalSearch, /<SearchIcon size=\{13\} color=\{hasResults \? "var\(--c-accent\)" : noMatch \? "var\(--c-error\)" : "var\(--c-text-5\)"\} \/>/);
   assert.match(palette, /<SearchIcon size=\{14\} \/>/);
   assert.doesNotMatch(sessionCard, /session-card-rail/);
-  assert.match(globals, /\.session-card \{\s*padding: 7px 8px/);
+  assert.match(globals, /\.session-card \{\s*min-height: 42px;\s*padding: 10px/);
   assert.match(sessionCard, /data-session-card-id=\{session\.id\}/);
   assert.match(sessionCard, /tabIndex=\{tabIndex \?\? 0\}/);
   assert.match(sessionCard, /aria-current=\{active \? "page" : undefined\}/);
@@ -1605,7 +1605,7 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   assert.equal(existsSync(resolve(root, "src/modules/terminal/lib/terminal-block-filter.ts")), false);
   assert.match(terminalRuntimeSync, /export function useTerminalRuntimeSync/);
   assert.match(terminalRuntimeSync, /const resolvedTheme = theme === "system"/);
-  assert.match(terminalRuntimeSync, /getTerminalTheme\(resolvedTheme, accent\)/);
+  assert.match(terminalRuntimeSync, /getTerminalTheme\(resolvedTheme, accent, terminalTheme\)/);
   assert.match(terminalWebgl, /export function useTerminalWebgl/);
   assert.match(terminalWebgl, /fitRef\?\.current\?\.fit\(\)/);
   assert.match(terminalWebgl, /ptyRef\?\.current\?\.resize\(term\.cols, term\.rows\)\?\.catch/);
@@ -1698,8 +1698,8 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   // actions; their state machines remain extracted into terminal lib modules.
   // 625→630 covers the OSC 133 seen-marker used by command-block metadata.
   // 630→640 covers inline-image always-on wiring after wallpaper removal.
-  // 640→650 covers post-connect input for every SSH terminal opener.
-  assert.ok(terminal.split("\n").length < 650);
+  // 640→650 covers post-connect input; 650→655 covers live appearance palettes.
+  assert.ok(terminal.split("\n").length < 655);
   // 408→430 covers the pass-1 sidebar a11y copy (named expand/collapse, SSH chip).
   assert.ok(sidebar.split("\n").length < 430);
 });
