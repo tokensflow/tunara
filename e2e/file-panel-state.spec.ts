@@ -168,6 +168,31 @@ test("a long current folder keeps its parent clickable at minimum Files width", 
   await expect(nav.locator(".explorer-breadcrumbs")).toHaveAttribute("title", "/home/e2e");
 });
 
+test("Inspector keeps Files, Changes and Preview in view at minimum width", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Local terminal" }).click();
+  const tabList = page.getByRole("tablist", { name: "Inspector views" });
+  const files = tabList.getByRole("tab", { name: "Files" });
+  const preview = tabList.getByRole("tab", { name: "Preview" });
+  await tabList.hover();
+  await page.getByRole("button", { name: "More inspector tools" }).click();
+  await page.getByRole("menuitem", { name: "Preview" }).click();
+  await files.click();
+
+  const resize = page.getByRole("separator", { name: /Resize inspector/ });
+  await resize.press("End");
+  await expect(resize).toHaveAttribute("aria-valuenow", "240");
+
+  for (const tab of [files, preview]) {
+    await tab.press("Enter");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tabList.getByRole("tab")).toHaveText(["Files", "Changes", "Preview"]);
+    await expect.poll(() => tabList.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+    const close = page.getByRole("button", { name: "Close inspector" });
+    await expect(close).toHaveCSS("opacity", "1");
+  }
+});
+
 for (const width of [320, 316, 312, 304, 240]) {
   for (const path of ["/opt/a", "/opt/a/another-very-long-current-directory-name"]) {
     test(`every breadcrumb ancestor is clickable at ${width}px for ${path}`, async ({ page }) => {

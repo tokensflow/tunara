@@ -103,7 +103,10 @@ function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: R
     const measure = (): IndicatorBox | null => {
       const target = list.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tab)}"]`);
       if (!target) return null;
-      const box = { transform: `translateX(${target.offsetLeft + 10}px)`, width: `${Math.max(0, target.offsetWidth - 20)}px` };
+      const box = {
+        transform: `translate(${target.offsetLeft + 10}px, ${target.offsetTop + target.offsetHeight}px)`,
+        width: `${Math.max(0, target.offsetWidth - 20)}px`,
+      };
       Object.assign(indicator.style, box);
       return box;
     };
@@ -117,7 +120,10 @@ function useTabIndicator(listRef: RefObject<HTMLElement | null>, indicatorRef: R
       ? animate(indicator, { transform: [from.transform, to.transform], width: [from.width, to.width] }, { duration, ease: [0.2, 0, 0, 1] })
       : null;
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => { placed.current = measure() ?? placed.current; }) : null;
-    for (const child of list.children) observer?.observe(child);
+    observer?.observe(list);
+    for (const child of list.children) {
+      if (child !== indicator) observer?.observe(child);
+    }
     return () => {
       slide?.cancel();
       observer?.disconnect();
@@ -206,11 +212,6 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
   const showScopeDescription = showSourceSummary || isRemote;
   const showContextBar = showSourceSummary || (isRemote && tab !== "files");
   const scopeTitle = `${session.dir}\n${t(scopeDescriptionKey)}`;
-
-  useEffect(() => {
-    const activeTab = tabListRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tab)}"]`);
-    activeTab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [tab]);
 
   useTabIndicator(tabListRef, indicatorRef, tab);
 

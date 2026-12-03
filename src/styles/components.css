@@ -1,5 +1,27 @@
 /* Static component geometry. Values that depend on props or state stay inline. */
 
+.inspector-toolbar {
+  container: inspector-toolbar / inline-size;
+  min-height: 58px;
+  padding-inline: 16px 12px;
+  gap: var(--sp-1);
+}
+.inspector-tab-list {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+  padding-block: 4px;
+  white-space: nowrap;
+}
+.inspector-tab-indicator { top: -1px; }
+.inspector-files-tab .inspector-tab-indicator { top: -5px; }
+
+@container inspector-toolbar (max-width: 252px) {
+  .inspector-tab-list { column-gap: 4px; }
+  .inspector-toolbar .inspector-tab-list .inspector-tab { padding-inline: 6px; }
+}
+
 /* src/app/App.tsx */
 .app-splash-div {
   display: flex;
