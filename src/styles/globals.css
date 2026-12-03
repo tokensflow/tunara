@@ -623,9 +623,6 @@ select.ui-control {
   border-radius: var(--r-btn);
   padding: 0;
 }
-.sidebar-new-terminal-label {
-  display: none;
-}
 .sidebar-search {
   display: flex;
   align-items: center;

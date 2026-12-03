@@ -81,8 +81,8 @@ test("a background terminal that cds into another repository shows that reposito
 
   act(() => useSessionsStore.getState().handleCwdChange("background", "/work/beta"));
 
-  await waitFor(() => expect(groupHeader("/work/beta").querySelector(".dir-group-title")?.textContent).toBe("beta"));
+  await waitFor(() => expect(groupHeader("/work/beta").querySelector(".dir-group-header-span")?.textContent).toBe("beta"));
   expect(groupHeader("/work/beta").querySelector(".dir-group-branch")?.textContent).toBe("main");
-  expect(groupHeader("/work/alpha").querySelector(".dir-group-title")?.textContent).toBe("alpha");
+  expect(groupHeader("/work/alpha").querySelector(".dir-group-header-span")?.textContent).toBe("alpha");
   expect(groupHeader("/work/alpha").querySelector(".dir-group-branch")?.textContent).toBe("main");
 });

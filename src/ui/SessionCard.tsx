@@ -379,20 +379,18 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           </div>
 
           {(cwdLabel || activity) && (
-          <div
-            className="session-card-impl-div-4"
-          >
-            {cwdLabel && (
-            <span className="session-card-impl-span-4">
-              {cwdLabel}
-            </span>
-            )}
-            {activity && (
-              <span data-session-activity className="session-card-impl-span-5">
-                {cwdLabel ? `· ${activity}` : activity}
-              </span>
-            )}
-          </div>
+            <div className="session-card-impl-div-4">
+              {cwdLabel && (
+                <span className="session-card-impl-span-4">
+                  {cwdLabel}
+                </span>
+              )}
+              {activity && (
+                <span data-session-activity className="session-card-impl-span-5">
+                  {cwdLabel ? `· ${activity}` : activity}
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>

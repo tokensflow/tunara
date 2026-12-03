@@ -1366,7 +1366,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(sidebar, /aria-label=\{t\("sidebar\.list\.aria_label"\)\}/);
   assert.doesNotMatch(sidebar, /底部：会话数/);
   assert.doesNotMatch(sidebar, />\s*会话\s*<\/span>/);
-  assert.match(read("src/styles/components.css"), /\.dir-group-header \{[^}]*padding: 8px 10px 10px;/s);
+  assert.match(read("src/styles/components.css"), /\.dir-group-header \{[^}]*padding: 6px 4px;/s);
   assert.match(sidebarHeader, /import \{ CloseIcon, SearchIcon \} from "\.\/shared"/);
   assert.match(sidebarHeader, /export function SidebarSearchIcon\(\) \{\n  return <SearchIcon \/>;\n\}/);
   assert.doesNotMatch(iconUsers, /<line x1="18" y1="6" x2="6" y2="18"/);
@@ -1375,7 +1375,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(terminalSearch, /<SearchIcon size=\{13\} color=\{hasResults \? "var\(--c-accent\)" : noMatch \? "var\(--c-error\)" : "var\(--c-text-5\)"\} \/>/);
   assert.match(palette, /<SearchIcon size=\{14\} \/>/);
   assert.doesNotMatch(sessionCard, /session-card-rail/);
-  assert.match(globals, /\.session-card \{\s*padding: 10px/);
+  assert.match(globals, /\.session-card \{\s*padding: 7px 8px/);
   assert.match(sessionCard, /data-session-card-id=\{session\.id\}/);
   assert.match(sessionCard, /tabIndex=\{tabIndex \?\? 0\}/);
   assert.match(sessionCard, /aria-current=\{active \? "page" : undefined\}/);

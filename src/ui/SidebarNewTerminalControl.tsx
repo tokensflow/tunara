@@ -43,7 +43,6 @@ export function SidebarNewTerminalControl({
             aria-label={t("common.new_terminal")}
           >
             <Icon icon={Plus} size={12} weight="bold" />
-            <span className="sidebar-new-terminal-label">{t("common.new_terminal")}</span>
           </button>
           </Tooltip>
           <Tooltip label={t("sidebar.new_menu")}>

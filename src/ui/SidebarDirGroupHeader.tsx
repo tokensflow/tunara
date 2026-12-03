@@ -89,7 +89,7 @@ export function DirGroupHeader({
       <span className="dir-group-copy" title={kind === "ssh" ? `${pathTitle} · ${t("workspace.ssh")}` : pathTitle}>
         <span className="dir-group-title">
           <span className="dir-group-header-span">
-            {kind === "ssh" ? label : workspace ? workspace.repositoryName : label}
+            {groupName}
           </span>
           <span
             title={t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}
