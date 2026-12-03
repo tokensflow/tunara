@@ -7,6 +7,7 @@ import { setLanguage } from "@/modules/i18n";
 import "@/styles/tokens.css";
 import "@/styles/globals.css";
 import "@/styles/files.css";
+import "@/styles/components.css";
 
 setLanguage("en");
 document.documentElement.lang = "en";

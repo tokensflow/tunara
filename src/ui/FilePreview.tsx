@@ -28,7 +28,7 @@ import {
   requestDirtyDraftFileAction,
   updateDirtyDraft,
 } from "@/modules/editor/dirty-draft-guard";
-import { parseMarkdownDocument, safeMarkdownLanguage, type MarkdownBlock as MarkdownReaderBlock } from "@/modules/editor/markdown-reader";
+import { markdownParagraphText, parseMarkdownDocument, safeMarkdownLanguage, type MarkdownBlock as MarkdownReaderBlock } from "@/modules/editor/markdown-reader";
 import { detectLanguage } from "@/modules/editor/language-detect";
 import { highlightSource, OVERLAY_MAX_LINES, type SyntaxSegment } from "@/modules/editor/syntax-highlight";
 import { parseTabularPreview, tabularKindFromName, type TabularPreview } from "@/modules/editor/tabular-preview";
@@ -174,17 +174,17 @@ function MarkdownPreview({ content, mdx = false, fill = false, findQuery = "", a
     <div
       ref={previewRef}
       onScroll={(event) => onScrollRatioChange?.(normalizedScrollPosition(event.currentTarget.scrollTop, event.currentTarget.scrollHeight, event.currentTarget.clientHeight))}
-      style={{ padding: "12px 14px 24px", overflow: "auto", overflowWrap: "anywhere", maxHeight: fill ? undefined : 240, flex: fill ? 1 : undefined, minHeight: fill ? 0 : undefined }}
-      className="no-scrollbar scroll-fade-y"
+      style={{ maxHeight: fill ? undefined : 240, flex: fill ? 1 : undefined, minHeight: fill ? 0 : undefined }}
+      className="markdown-preview no-scrollbar scroll-fade-y"
     >
       {document.toc.length > 0 && (
         <details open={document.toc.length <= 4} className="markdown-preview-details">
           <summary className="markdown-preview-summary">
             {t("preview.markdown.toc_count", { count: document.toc.length })}
           </summary>
-          <nav aria-label={t("preview.markdown.toc")} style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 7, maxHeight: "min(35vh, 240px)", overflowY: "auto" }}>
+          <nav aria-label={t("preview.markdown.toc")} style={{ maxHeight: "min(35vh, 240px)" }}>
             {document.toc.map((entry) => (
-              <a key={entry.id} href={`#${entry.id}`} onClick={(event) => { event.preventDefault(); focusMarkdownAnchor(entry.id); }} style={{ color: "var(--c-text-3)", fontSize: "var(--fs-secondary)", lineHeight: 1.45, paddingLeft: (entry.level - 1) * 12, textDecoration: "none", whiteSpace: "normal", overflowWrap: "anywhere" }}>
+              <a key={entry.id} href={`#${entry.id}`} onClick={(event) => { event.preventDefault(); focusMarkdownAnchor(entry.id); }} style={{ paddingLeft: (entry.level - 1) * 12 }}>
                 {entry.text}
               </a>
             ))}
@@ -226,8 +226,11 @@ function markdownImageSrc(destination: string): string | null {
 }
 
 function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQuery?: string; matchCursor?: MarkdownFindCursor }) {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|!\[[^\]]*\]\((?:\\\S|[^\\()\s]|\((?:\\\S|[^\\()\s])*\))*\)|\[[^\]]+\]\([^)]+\))/);
+  const parts = text.split(/(`[^`\n]+`|\*\*[^*]+\*\*|\*[^*]+\*|!\[[^\]]*\]\((?:\\\S|[^\\()\s]|\((?:\\\S|[^\\()\s])*\))*\)|\[[^\]]+\]\([^)\n]+\))/);
   const cursor = matchCursor ?? { current: 0, active: -1 };
+  const renderText = (value: string) => value.split(/(\n)/).map((part, index) => part === "\n"
+    ? <br key={index} />
+    : <HighlightedText key={index} text={part} query={findQuery} cursor={cursor} />);
   return (
     <>
       {parts.map((part, index) => {
@@ -240,10 +243,10 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
           );
         }
         if (part.startsWith("**") && part.endsWith("**")) {
-          return <strong key={key} className="inline-text-strong"><HighlightedText text={part.slice(2, -2)} query={findQuery} cursor={cursor} /></strong>;
+          return <strong key={key} className="inline-text-strong">{renderText(part.slice(2, -2))}</strong>;
         }
         if (part.startsWith("*") && part.endsWith("*")) {
-          return <em key={key} className="inline-text-em"><HighlightedText text={part.slice(1, -1)} query={findQuery} cursor={cursor} /></em>;
+          return <em key={key} className="inline-text-em">{renderText(part.slice(1, -1))}</em>;
         }
         if (index % 2 === 1 && part.startsWith("![")) {
           const labelEnd = part.indexOf("](");
@@ -251,20 +254,20 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
           const src = markdownImageSrc(part.slice(labelEnd + 2, -1));
           return src
             ? <img key={key} src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" className="inline-text-img" />
-            : <span key={key}><HighlightedText text={alt} query={findQuery} cursor={cursor} /></span>;
+            : <span key={key}>{renderText(alt)}</span>;
         }
-        const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        const linkMatch = part.match(/^\[([^\]]+)\]\(([^)\n]+)\)$/);
         if (linkMatch) {
           const href = linkMatch[2].trim();
           if (href.startsWith("#")) {
-            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} className="inline-text-a">{renderText(linkMatch[1])}</a>;
           }
           if (/^https?:\/\//i.test(href)) {
-            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="inline-text-a">{renderText(linkMatch[1])}</a>;
           }
-          return <span key={key}><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></span>;
+          return <span key={key}>{renderText(linkMatch[1])}</span>;
         }
-        return <span key={key}><HighlightedText text={part} query={findQuery} cursor={cursor} /></span>;
+        return <span key={key}>{renderText(part)}</span>;
       })}
     </>
   );
@@ -273,16 +276,11 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
 function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReaderBlock; findQuery: string; matchCursor: MarkdownFindCursor }) {
   switch (block.type) {
     case "heading": {
-      const style = block.level === 1
-        ? { fontSize: "var(--fs-reader-h1)", color: "var(--c-text-primary)", margin: "0 0 8px", paddingBottom: 5, borderBottom: "1px solid var(--c-border-2)" }
-        : block.level === 2
-          ? { fontSize: "var(--fs-reader-h2)", color: "var(--c-text-2)", margin: "14px 0 5px" }
-          : { fontSize: "var(--fs-reader-h3)", color: "var(--c-text-4)", margin: "10px 0 3px" };
       const children = <InlineText text={block.text} findQuery={findQuery} matchCursor={matchCursor} />;
-      if (block.level === 1) return <h1 id={block.id} tabIndex={-1} style={{ ...style, fontWeight: 700, scrollMarginTop: 12 }}>{children}</h1>;
-      if (block.level === 2) return <h2 id={block.id} tabIndex={-1} style={{ ...style, fontWeight: 650, scrollMarginTop: 12 }}>{children}</h2>;
+      if (block.level === 1) return <h1 id={block.id} tabIndex={-1} className="markdown-heading">{children}</h1>;
+      if (block.level === 2) return <h2 id={block.id} tabIndex={-1} className="markdown-heading">{children}</h2>;
       const Heading = `h${block.level}` as "h3" | "h4" | "h5" | "h6";
-      return <Heading id={block.id} tabIndex={-1} style={{ ...style, fontWeight: 600, scrollMarginTop: 12 }}>{children}</Heading>;
+      return <Heading id={block.id} tabIndex={-1} className="markdown-heading">{children}</Heading>;
     }
     case "paragraph":
       return <div className="markdown-block-div"><InlineText text={block.text} findQuery={findQuery} matchCursor={matchCursor} /></div>;
@@ -291,7 +289,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       return (
         <figure aria-label={staticT("preview.markdown.code")} className="markdown-block-figure">
           {language && <figcaption className="markdown-block-figcaption">{language.label}</figcaption>}
-          <pre tabIndex={0} aria-label={staticT("preview.markdown.code")} className="markdown-block-pre"><code className={language?.className} style={{ fontSize: "var(--fs-secondary)", fontFamily: "var(--font-mono)", color: "var(--c-text-2)" }}><HighlightedText text={block.text} query={findQuery} cursor={matchCursor} /></code></pre>
+          <pre tabIndex={0} aria-label={staticT("preview.markdown.code")} className="markdown-block-pre"><code className={language?.className}><HighlightedText text={block.text} query={findQuery} cursor={matchCursor} /></code></pre>
         </figure>
       );
     }
@@ -300,7 +298,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       return (
         <blockquote className="markdown-block-blockquote">
           {paragraphs.map((text, index) => (
-            <p key={index} style={{ margin: index === 0 ? 0 : "7px 0 0" }}><InlineText text={text} findQuery={findQuery} matchCursor={matchCursor} /></p>
+            <p key={index}><InlineText text={markdownParagraphText(text)} findQuery={findQuery} matchCursor={matchCursor} /></p>
           ))}
         </blockquote>
       );
@@ -315,7 +313,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
     case "ordered-list": {
       const markerDigits = String(block.start + block.items.length - 1).length;
       return (
-        <ol start={block.start === 1 ? undefined : block.start} style={{ paddingLeft: markerDigits === 1 ? 16 : `max(16px, ${markerDigits + 1}ch)`, margin: "4px 0" }}>
+        <ol className="markdown-block-ol" start={block.start === 1 ? undefined : block.start} style={{ paddingLeft: markerDigits === 1 ? 16 : `max(16px, ${markerDigits + 1}ch)` }}>
           {block.items.map((item, index) => <li key={`${index}:${item}`} className="markdown-block-li"><InlineText text={item} findQuery={findQuery} matchCursor={matchCursor} />{block.children?.[index]?.map((child) => <MarkdownBlock key={child.key} block={child} findQuery={findQuery} matchCursor={matchCursor} />)}</li>)}
         </ol>
       );
@@ -323,9 +321,9 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
     case "table":
       return (
         <div role="region" tabIndex={0} aria-label={staticT("preview.markdown.table")} className="markdown-block-div-2">
-          <table style={{ width: "max-content", minWidth: "100%", borderCollapse: "collapse", fontSize: "var(--fs-secondary)", color: "var(--c-text-3)" }}>
-            <thead><tr>{block.header.map((cell, column) => <th key={column} style={{ minWidth: 96, maxWidth: 280, background: "var(--c-bg-1)", borderBottom: "1px solid var(--c-border-2)", padding: "6px 8px", textAlign: block.alignments[column] ?? "left", fontWeight: 650 }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></th>)}</tr></thead>
-            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column} style={{ minWidth: 96, maxWidth: 280, borderTop: rowIndex === 0 ? "none" : "1px solid var(--c-border-1)", padding: "6px 8px", textAlign: block.alignments[column] ?? "left" }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></td>)}</tr>)}</tbody>
+          <table style={{ width: "max-content", minWidth: "100%" }}>
+            <thead><tr>{block.header.map((cell, column) => <th key={column} style={{ minWidth: 96, maxWidth: 280, textAlign: block.alignments[column] ?? "left" }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></th>)}</tr></thead>
+            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column} style={{ minWidth: 96, maxWidth: 280, textAlign: block.alignments[column] ?? "left" }}><InlineText text={cell} findQuery={findQuery} matchCursor={matchCursor} /></td>)}</tr>)}</tbody>
           </table>
         </div>
       );

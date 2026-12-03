@@ -149,6 +149,43 @@ function stripIndent(line: string, columns: number): string {
   return " ".repeat(Math.max(0, column - columns)) + line.slice(offset);
 }
 
+function foldProseLines(text: string): string {
+  return text.replace(/(?<! ) {2,}\n[ \t]*|(?<!\\)(\\+)\n([ \t]*)|\n/g, (lineEnding, backslashes: string | undefined, indentation: string) => {
+    if (!backslashes) return lineEnding === "\n" ? " " : "\n";
+
+    // Each pair leaves one literal backslash; an odd one marks a hard break.
+    const literalBackslashes = "\\".repeat(Math.floor(backslashes.length / 2));
+    const hasHardBreak = backslashes.length % 2 !== 0;
+    return literalBackslashes + (hasHardBreak ? "\n" : " " + indentation);
+  });
+}
+
+export function markdownParagraphText(source: string): string {
+  if (!/(?: {2}|\\)\n/.test(source)) return source.replace(/\n/g, " ");
+
+  const delimiters = Array.from(source.matchAll(/(?<!\\)(\\*)(`+)/g));
+  const closingEndByLength = new Map<number, number>();
+  const codeSpans: [start: number, end: number][] = [];
+  // Scan right to left so each opener can find the next matching backtick run.
+  for (const delimiter of delimiters.reverse()) {
+    const [matchedText, leadingBackslashes, backticks] = delimiter;
+    const openingLength = backticks.length - (leadingBackslashes.length % 2);
+    const closingEnd = closingEndByLength.get(openingLength);
+    if (closingEnd !== undefined) codeSpans.push([delimiter.index, closingEnd]);
+    closingEndByLength.set(backticks.length, delimiter.index + matchedText.length);
+  }
+
+  let paragraph = "";
+  let proseStart = 0;
+  for (const [codeStart, codeEnd] of codeSpans.reverse()) {
+    if (codeStart < proseStart) continue;
+    paragraph += foldProseLines(source.slice(proseStart, codeStart));
+    paragraph += source.slice(codeStart, codeEnd).replace(/\n/g, " ");
+    proseStart = codeEnd;
+  }
+  return paragraph + foldProseLines(source.slice(proseStart));
+}
+
 export function parseMarkdownDocument(source: string, options?: { mdx?: boolean }): ParsedMarkdownDocument {
   // Plain .md files often contain inline HTML (e.g. `<p align="center">`);
   // MDX constructs are only recognized when the caller marks the source .mdx.
@@ -288,7 +325,7 @@ export function parseMarkdownDocument(source: string, options?: { mdx?: boolean 
       if (indentation(lines[index]) < 4 && index + 1 < lines.length && lines[index].includes("|") && tableAlignments(lines[index + 1])) break;
       paragraph.push(lines[index++]);
     }
-    const text = paragraph.join(" ");
+    const text = markdownParagraphText(paragraph.join("\n"));
     blocks.push({ type: "paragraph", text, key: keys.make(`paragraph-${compact(text)}`) });
   }
 
