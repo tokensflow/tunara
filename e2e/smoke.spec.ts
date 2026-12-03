@@ -35,6 +35,39 @@ test("terminal insets leave the workspace statusbar unobscured", async ({ page, 
   })).toEqual({ barFitsWindow: true, screenFitsMount: true, controlsUnobscured: true });
 });
 
+test("the light translucent terminal corners match the surrounding rail on a black desktop", async ({ page, backend }) => {
+  await openLocalTerminal(page, backend);
+  await page.keyboard.press("Meta+,");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("radio", { name: "Light", exact: true }).click();
+  await dialog.getByRole("button", { name: "Advanced", exact: true }).click();
+  await dialog.getByRole("slider", { name: "Background opacity" }).fill("75");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("html")).toHaveCSS("--window-bg-alpha", "0.75");
+  await page.evaluate(() => document.documentElement.style.setProperty("background", "black", "important"));
+
+  const workspace = page.locator('[data-terminal-canvas="workspace"]');
+  const { x, y, width, height } = (await workspace.boundingBox())!;
+  const screenshot = await page.screenshot();
+  const { rail, canvas, corners, bottomGutter } = await page.evaluate(async ({ png, x, y, width, height }) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
+    context.drawImage(picture, 0, 0);
+    const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data);
+    const right = x + width - 2;
+    const bottom = y + height - 2;
+    const corners = [y + 1, bottom].flatMap((row) => [pixel(x + 1, row), pixel(right, row)]);
+    const bottomGutter = [x + 1, x + width / 2, right].map((column) => pixel(column, bottom + 9));
+    return { rail: pixel(x - 10, y + 1), canvas: pixel(x + width / 2, y + height / 2), corners, bottomGutter };
+  }, { png: screenshot.toString("base64"), x, y, width, height });
+
+  expect(rail[0]).toBeGreaterThan(0);
+  expect(canvas).toEqual([188, 189, 190, 255]);
+  expect(corners).toEqual([rail, rail, rail, rail]);
+  expect(bottomGutter).toEqual([rail, rail, rail]);
+});
+
 test("the terminal gutter accepts file drops and opens the context menu", async ({ page, backend }) => {
   await openLocalTerminal(page, backend);
   const canvas = page.locator("[data-terminal-canvas=true]");
