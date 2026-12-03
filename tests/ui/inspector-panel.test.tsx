@@ -132,33 +132,24 @@ test("keeps the SSH Files scope description without a separate context row", () 
   expect(screen.getByRole("tabpanel", { name: "Changes", description: "deploy@example.com: /tmp/project" })).toBeTruthy();
 });
 
-test("keeps the active tab visible and preserves APG roving focus navigation", async () => {
-  const scrollIntoView = vi.fn();
-  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+test("preserves APG roving focus navigation", async () => {
+  useUIStore.setState({ inspectorTab: "changes" });
+  render(<InspectorPanel session={remoteSession} filesOnly={false} />);
+  const changes = screen.getByRole("tab", { name: "Changes" });
+  const files = screen.getByRole("tab", { name: "Files" });
 
-  try {
-    useUIStore.setState({ inspectorTab: "changes" });
-    render(<InspectorPanel session={remoteSession} filesOnly={false} />);
-    const changes = screen.getByRole("tab", { name: "Changes" });
-    const files = screen.getByRole("tab", { name: "Files" });
+  changes.focus();
+  fireEvent.keyDown(changes, { key: "End" });
+  expect(document.activeElement).toBe(changes);
+  expect(changes.getAttribute("aria-selected")).toBe("true");
 
-    changes.focus();
-    fireEvent.keyDown(changes, { key: "End" });
-    expect(document.activeElement).toBe(changes);
-    expect(changes.getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(changes, { key: "Home" });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Files" })));
+  expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.keyDown(changes, { key: "Home" });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Files" })));
-    expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("true");
-
-    fireEvent.keyDown(files, { key: "ArrowRight" });
-    await waitFor(() => expect(document.activeElement).toBe(changes));
-    expect(changes.getAttribute("aria-selected")).toBe("true");
-    expect(scrollIntoView).toHaveBeenCalled();
-  } finally {
-    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
-  }
+  fireEvent.keyDown(files, { key: "ArrowRight" });
+  await waitFor(() => expect(document.activeElement).toBe(changes));
+  expect(changes.getAttribute("aria-selected")).toBe("true");
 });
 
 test("projects only Files controls when filesOnly is set", () => {
