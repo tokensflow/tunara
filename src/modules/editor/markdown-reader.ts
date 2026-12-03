@@ -149,6 +149,45 @@ function stripIndent(line: string, columns: number): string {
   return " ".repeat(Math.max(0, column - columns)) + line.slice(offset);
 }
 
+function foldProseLines(text: string): string {
+  return text.replace(/(?<! ) {2,}\n[ \t]*|(?<!\\)(\\+)\n[ \t]*|\n/g, (ending, escapes: string | undefined) => {
+    if (escapes) {
+      const literal = "\\".repeat(Math.floor(escapes.length / 2));
+      return escapes.length % 2 ? literal + "\n" : literal + " " + ending.slice(escapes.length + 1);
+    }
+    return ending === "\n" ? " " : "\n";
+  });
+}
+
+export function markdownParagraphText(source: string): string {
+  if (!/(?: {2}|\\)\n/.test(source)) return source.replace(/\n/g, " ");
+
+  const runs = Array.from(source.matchAll(/`+/g), ({ 0: ticks, index }) => ({ index, length: ticks.length }));
+  const nextByLength = new Map<number, number>();
+  const closing = new Array<number | undefined>(runs.length);
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const { index, length } = runs[i];
+    let start = index;
+    while (source[start - 1] === "\\") start--;
+    const openingLength = length - ((index - start) % 2);
+    closing[i] = nextByLength.get(openingLength);
+    nextByLength.set(length, i);
+  }
+  const parts: string[] = [];
+  let offset = 0;
+  for (let i = 0; i < runs.length; i++) {
+    const end = closing[i];
+    if (end === undefined) continue;
+    const start = runs[i].index;
+    const after = runs[end].index + runs[end].length;
+    parts.push(foldProseLines(source.slice(offset, start)), source.slice(start, after).replace(/\n/g, " "));
+    offset = after;
+    i = end;
+  }
+  parts.push(foldProseLines(source.slice(offset)));
+  return parts.join("");
+}
+
 export function parseMarkdownDocument(source: string, options?: { mdx?: boolean }): ParsedMarkdownDocument {
   // Plain .md files often contain inline HTML (e.g. `<p align="center">`);
   // MDX constructs are only recognized when the caller marks the source .mdx.
@@ -288,7 +327,7 @@ export function parseMarkdownDocument(source: string, options?: { mdx?: boolean 
       if (indentation(lines[index]) < 4 && index + 1 < lines.length && lines[index].includes("|") && tableAlignments(lines[index + 1])) break;
       paragraph.push(lines[index++]);
     }
-    const text = paragraph.join(" ");
+    const text = markdownParagraphText(paragraph.join("\n"));
     blocks.push({ type: "paragraph", text, key: keys.make(`paragraph-${compact(text)}`) });
   }
 

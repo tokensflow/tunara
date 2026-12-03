@@ -10,6 +10,22 @@ import {
   splitGfmTableRow,
 } from "../src/modules/editor/markdown-reader.ts";
 
+test("paragraphs preserve hard breaks but fold soft breaks", () => {
+  const { blocks } = parseMarkdownDocument([
+    "Spaces   ", "  Backslash\\", "Soft", "Continued", "Escaped\\\\", "Triple\\\\\\", "Done  ",
+    "", "Paragraph end\\", "", "Final spaces  ",
+  ].join("\r\n"));
+  assert.deepEqual(blocks.map(({ text }) => text), [
+    "Spaces\nBackslash\nSoft Continued Escaped\\ Triple\\\nDone  ", "Paragraph end\\", "Final spaces  ",
+  ]);
+});
+
+test("hard break markers are literal inside multiline code spans", () => {
+  const { blocks } = parseMarkdownDocument("`one  \ntwo\\\nthree`  \n``with ` and  \nmore``\\\nDone");
+  assert.equal(blocks[0].text, "`one   two\\ three`\n``with ` and   more``\nDone");
+  assert.equal(parseMarkdownDocument("`unclosed  \nNext").blocks[0].text, "`unclosed\nNext");
+});
+
 test("indented code preserves literal text, inner blanks, and remaining indentation", () => {
   const { blocks } = parseMarkdownDocument('Intro\n\n    <script>& **literal**\n      deeper\n\n\tlast\n    \n\nDone');
   assert.deepEqual(blocks.map(({ type, text }) => [type, text]), [

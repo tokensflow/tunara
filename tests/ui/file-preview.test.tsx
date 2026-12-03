@@ -291,6 +291,27 @@ describe("FilePreview editor behavior", () => {
     expect(document.querySelectorAll("li li")).toHaveLength(1);
   });
 
+  test("renders Markdown hard breaks but not soft breaks or literal markers", async () => {
+    const content = [
+      "Spaces  ", "Backslash\\", "Soft", "continued.", "Escaped\\\\", "literal.",
+      "", "**Bold  ", "still bold** and `literal  ", "code\\", "here`.",
+      "", "Paragraph end\\", "", "Final spaces  ",
+      "", "> Quoted  ", "> hard break.", "> Soft continuation.",
+    ].join("\n");
+    mockIPC((command) => command === "fs_read_file" ? { ...original, content } : null);
+
+    renderLocal("notes.md");
+    fireEvent.click(await screen.findByRole("tab", { name: "Preview" }));
+
+    const paragraphs = Array.from(document.querySelectorAll(".markdown-block-div"));
+    expect(paragraphs.map((paragraph) => paragraph.querySelectorAll("br").length)).toEqual([2, 1, 0, 0]);
+    expect(paragraphs[0].textContent).toBe("SpacesBackslashSoft continued. Escaped\\ literal.");
+    expect(paragraphs[1].querySelector("strong > br")).not.toBeNull();
+    expect(paragraphs[1].querySelector("code")?.textContent).toBe("literal   code\\ here");
+    expect(paragraphs[2].textContent).toBe("Paragraph end\\");
+    expect(document.querySelectorAll("blockquote br")).toHaveLength(1);
+  });
+
   test("keeps the Markdown mode switch and save flow keyboard-complete", async () => {
     let writes = 0;
     mockIPC((command) => {

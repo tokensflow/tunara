@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fsReadDir, fsReadFile, fsWriteTextFile, type ReadResult } from "@/modules/fs/fs-bridge";
 import {
   sshReadDir,
@@ -28,7 +28,7 @@ import {
   requestDirtyDraftFileAction,
   updateDirtyDraft,
 } from "@/modules/editor/dirty-draft-guard";
-import { parseMarkdownDocument, safeMarkdownLanguage, type MarkdownBlock as MarkdownReaderBlock } from "@/modules/editor/markdown-reader";
+import { markdownParagraphText, parseMarkdownDocument, safeMarkdownLanguage, type MarkdownBlock as MarkdownReaderBlock } from "@/modules/editor/markdown-reader";
 import { detectLanguage } from "@/modules/editor/language-detect";
 import { highlightSource, OVERLAY_MAX_LINES, type SyntaxSegment } from "@/modules/editor/syntax-highlight";
 import { parseTabularPreview, tabularKindFromName, type TabularPreview } from "@/modules/editor/tabular-preview";
@@ -226,8 +226,14 @@ function markdownImageSrc(destination: string): string | null {
 }
 
 function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQuery?: string; matchCursor?: MarkdownFindCursor }) {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|!\[[^\]]*\]\((?:\\\S|[^\\()\s]|\((?:\\\S|[^\\()\s])*\))*\)|\[[^\]]+\]\([^)]+\))/);
+  const parts = text.split(/(`[^`\n]+`|\*\*[^*]+\*\*|\*[^*]+\*|!\[[^\]]*\]\((?:\\\S|[^\\()\s]|\((?:\\\S|[^\\()\s])*\))*\)|\[[^\]]+\]\([^)\n]+\))/);
   const cursor = matchCursor ?? { current: 0, active: -1 };
+  const renderText = (value: string) => value.split("\n").map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 && <br />}
+      <HighlightedText text={line} query={findQuery} cursor={cursor} />
+    </Fragment>
+  ));
   return (
     <>
       {parts.map((part, index) => {
@@ -240,10 +246,10 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
           );
         }
         if (part.startsWith("**") && part.endsWith("**")) {
-          return <strong key={key} className="inline-text-strong"><HighlightedText text={part.slice(2, -2)} query={findQuery} cursor={cursor} /></strong>;
+          return <strong key={key} className="inline-text-strong">{renderText(part.slice(2, -2))}</strong>;
         }
         if (part.startsWith("*") && part.endsWith("*")) {
-          return <em key={key} className="inline-text-em"><HighlightedText text={part.slice(1, -1)} query={findQuery} cursor={cursor} /></em>;
+          return <em key={key} className="inline-text-em">{renderText(part.slice(1, -1))}</em>;
         }
         if (index % 2 === 1 && part.startsWith("![")) {
           const labelEnd = part.indexOf("](");
@@ -251,20 +257,20 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
           const src = markdownImageSrc(part.slice(labelEnd + 2, -1));
           return src
             ? <img key={key} src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" className="inline-text-img" />
-            : <span key={key}><HighlightedText text={alt} query={findQuery} cursor={cursor} /></span>;
+            : <span key={key}>{renderText(alt)}</span>;
         }
-        const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        const linkMatch = part.match(/^\[([^\]]+)\]\(([^)\n]+)\)$/);
         if (linkMatch) {
           const href = linkMatch[2].trim();
           if (href.startsWith("#")) {
-            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} onClick={(event) => { event.preventDefault(); focusMarkdownHref(href); }} className="inline-text-a">{renderText(linkMatch[1])}</a>;
           }
           if (/^https?:\/\//i.test(href)) {
-            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="inline-text-a"><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></a>;
+            return <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="inline-text-a">{renderText(linkMatch[1])}</a>;
           }
-          return <span key={key}><HighlightedText text={linkMatch[1]} query={findQuery} cursor={cursor} /></span>;
+          return <span key={key}>{renderText(linkMatch[1])}</span>;
         }
-        return <span key={key}><HighlightedText text={part} query={findQuery} cursor={cursor} /></span>;
+        return <span key={key}>{renderText(part)}</span>;
       })}
     </>
   );
@@ -300,7 +306,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       return (
         <blockquote className="markdown-block-blockquote">
           {paragraphs.map((text, index) => (
-            <p key={index} style={{ margin: index === 0 ? 0 : "7px 0 0" }}><InlineText text={text} findQuery={findQuery} matchCursor={matchCursor} /></p>
+            <p key={index} style={{ margin: index === 0 ? 0 : "7px 0 0" }}><InlineText text={markdownParagraphText(text)} findQuery={findQuery} matchCursor={matchCursor} /></p>
           ))}
         </blockquote>
       );
