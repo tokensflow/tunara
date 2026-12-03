@@ -2763,6 +2763,11 @@ html.dark[data-window-translucent] {
   --c-workspace-selection: color-mix(in srgb, var(--c-text-primary) 13%, transparent);
 }
 
+/* Continue the rail around the workspace without adding another layer under the terminal tint. */
+html[data-window-translucent] [data-terminal-canvas="workspace"] {
+  box-shadow: 0 0 0 var(--sp-4) var(--c-workspace-rail);
+}
+
 html[data-window-translucent] [data-terminal-canvas="true"],
 html[data-window-translucent] .tunara-statusbar {
   background: rgba(var(--terminal-canvas-rgb), var(--window-bg-alpha));

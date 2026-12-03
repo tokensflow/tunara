@@ -415,7 +415,7 @@ export default function App() {
         )}
 
         {hasSessions && (
-          <div style={{ flex: 1, display: terminalSurface ? "flex" : "none", minWidth: 0, minHeight: 0 }}>
+          <div className="terminal-workspace" style={{ display: terminalSurface ? "flex" : "none" }}>
             <MainArea
               key="terminal-main-area"
               sessions={sessions}
