@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/modules/i18n";
 import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
@@ -7,10 +7,10 @@ import { Segmented, Stepper } from "./controls";
 import { Check, Icon } from "@/ui/icons";
 
 const presets = [
-  { id: "porcelain", theme: "light", terminalTheme: "default", rail: "#e9ecf0", canvas: "#ffffff", ink: "#4976b0" },
-  { id: "warm_paper", theme: "light", terminalTheme: "warm-paper", rail: "#eee9df", canvas: "#fffdf8", ink: "#947246" },
-  { id: "obsidian", theme: "dark", terminalTheme: "default", rail: "#232a33", canvas: "#191e25", ink: "#8fa9cc" },
-  { id: "nord", theme: "dark", terminalTheme: "nord", rail: "#3b4252", canvas: "#2e3440", ink: "#88c0d0" },
+  { id: "porcelain", theme: "light", terminalTheme: "default" },
+  { id: "warm_paper", theme: "light", terminalTheme: "warm-paper" },
+  { id: "obsidian", theme: "dark", terminalTheme: "default" },
+  { id: "nord", theme: "dark", terminalTheme: "nord" },
 ] as const;
 
 const fonts = ["JetBrains Mono", "Menlo", "SF Mono", "Monaco", "Courier New"];
@@ -52,7 +52,7 @@ export function EverydayAppearance() {
       <h2 id="settings-section-appearance" className="settings-layout-heading">{t("settings.section.appearance")}</h2>
       <p className="settings-layout-hint">{t("settings.presets.hint")}</p>
       <div className="settings-presets" role="group" aria-label={t("settings.presets.title")}>
-        {presets.map(({ id, theme: presetTheme, terminalTheme: presetPalette, rail, canvas, ink }) => (
+        {presets.map(({ id, theme: presetTheme, terminalTheme: presetPalette }) => (
           <button
             type="button"
             key={id}
@@ -60,7 +60,7 @@ export function EverydayAppearance() {
             aria-pressed={theme === presetTheme && terminalTheme === presetPalette}
             onClick={() => useUIStore.setState({ theme: presetTheme, terminalTheme: presetPalette })}
           >
-            <span className="settings-preset-window" aria-hidden="true" style={{ "--preview-rail": rail, "--preview-canvas": canvas, "--preview-ink": ink } as CSSProperties}>
+            <span className="settings-preset-window" aria-hidden="true" data-preset={id}>
               <span className="settings-preset-traffic"><i /><i /><i /></span>
               <span className="settings-preset-sidebar"><i /><i /><i /></span>
               <span className="settings-preset-canvas"><i /><i /><i /></span>

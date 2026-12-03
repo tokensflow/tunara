@@ -210,18 +210,6 @@ function TitlebarImpl({
   const deviceTitle = deviceCaption
     ? [deviceCaption.detail || deviceCaption.label, deviceConnectionLabel].filter(Boolean).join(" · ")
     : "";
-  const deviceIdentityStyle = {
-    height: "var(--h-titlebar-control)",
-    maxWidth: "100%",
-    padding: "0 8px",
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
-    transform: titlebarControlTransform,
-  } satisfies React.CSSProperties;
-
   return (
     <div
       className="tunara-titlebar titlebar-impl-div"
@@ -231,14 +219,7 @@ function TitlebarImpl({
     >
       <div
         className="titlebar-leading"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexShrink: 0,
-          height: "100%",
-          boxSizing: "border-box",
-          transform: titlebarControlTransform,
-        }}
+        style={{ transform: titlebarControlTransform }}
       >
         {trafficLightWidth > 0 && <div style={{ width: trafficLightWidth, flexShrink: 0 }} />}
         {sessions.length > 0 && (
@@ -272,7 +253,7 @@ function TitlebarImpl({
           data-titlebar-device-kind={deviceCaption.kind}
           title={deviceTitle}
           aria-label={deviceAccessibleName}
-          style={deviceIdentityStyle}
+          style={{ transform: titlebarControlTransform }}
         >
           <DeviceIdentityContent
             label={deviceCaption.label}
@@ -284,14 +265,7 @@ function TitlebarImpl({
 
       <div
         className="titlebar-trailing"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          paddingRight: 12,
-          flexShrink: 0,
-          transform: titlebarControlTransform,
-        }}
+        style={{ transform: titlebarControlTransform }}
       >
         {sessions.length > 0 && <Tooltip label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} shortcut={togglePanelShortcut}>
           <button type="button" onClick={onTogglePanel} aria-label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} aria-pressed={panelVisible} className="hover-bg titlebar-impl-button titlebar-panel-toggle">

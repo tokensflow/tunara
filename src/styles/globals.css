@@ -522,7 +522,10 @@ select.ui-control {
 .settings-advanced-summary { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .settings-preset-caption { display: flex; align-items: center; gap: 4px; padding: 8px 3px 2px; }
 .settings-preset-caption strong { font-size: var(--fs-meta); font-weight: 550; }
-.settings-preset-window { display: block; position: relative; height: 64px; overflow: hidden; border-radius: var(--r-btn); background: var(--preview-rail); border: 1px solid rgb(127 127 127 / .15); }
+.settings-preset-window { --preview-rail: #e9ecf0; --preview-canvas: #ffffff; --preview-ink: #4976b0; display: block; position: relative; height: 64px; overflow: hidden; border-radius: var(--r-btn); background: var(--preview-rail); border: 1px solid rgb(127 127 127 / .15); }
+.settings-preset-window[data-preset="warm_paper"] { --preview-rail: #eee9df; --preview-canvas: #fffdf8; --preview-ink: #947246; }
+.settings-preset-window[data-preset="obsidian"] { --preview-rail: #232a33; --preview-canvas: #191e25; --preview-ink: #8fa9cc; }
+.settings-preset-window[data-preset="nord"] { --preview-rail: #3b4252; --preview-canvas: #2e3440; --preview-ink: #88c0d0; }
 .settings-preset-traffic { position: absolute; top: 6px; left: 6px; display: flex; gap: 3px; }
 .settings-preset-traffic i { width: 3px; height: 3px; border-radius: var(--r-pill); background: var(--preview-ink); opacity: .4; }
 .settings-preset-sidebar { position: absolute; top: 19px; left: 6px; width: 22%; display: grid; gap: 5px; }
