@@ -10,6 +10,7 @@ import { useTransferStore } from "@/modules/ssh/transfer-store";
 import { InspectorPanel } from "@/ui/InspectorPanel";
 import type { Session } from "@/ui/types";
 import { openResource, resourceRefForSession } from "@/modules/resources/resource-ref";
+import { ExplorerNav } from "@/ui/file-explorer/chrome";
 
 function openFileActions() {
   fireEvent.click(screen.getByRole("button", { name: "More file actions" }));
@@ -17,6 +18,22 @@ function openFileActions() {
 }
 
 describe("FileExplorer directory navigation", () => {
+  test("a deep remote trail keeps the host at the real root and retains the collapsed ancestor", () => {
+    const navigate = vi.fn();
+    render(<ExplorerNav t={(key) => key} disabled={false} canGoBack={false} canGoForward={false}
+      onGoBack={vi.fn()} onGoForward={vi.fn()} onRefresh={vi.fn()} onNavigate={navigate}
+      currentPath="/srv/apps/releases/current/web" breadcrumbRoot="/" breadcrumbHome={null}
+      sourceLabel="deploy@example.test" />);
+    const host = screen.getByRole("button", { name: "deploy@example.test" });
+    expect(host.getAttribute("title")).toBe("/");
+    fireEvent.click(host);
+    expect(navigate).toHaveBeenLastCalledWith("/", "out");
+    const collapsed = screen.getByRole("button", { name: "…" });
+    expect(collapsed.getAttribute("title")).toBe("/srv/apps");
+    fireEvent.click(collapsed);
+    expect(navigate).toHaveBeenLastCalledWith("/srv/apps", "out");
+  });
+
   test.each([false, true])("jumps to absolute directories and pins files without opening them (remote=%s)", async (remote) => {
     mockIPC((command, payload) => {
       if (command === "ssh_fs_home" || command === "fs_resolve_dir") return "/home/dev";

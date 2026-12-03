@@ -89,6 +89,11 @@ export function ExplorerNav({
     editButtonRef.current?.focus();
   }
 
+  const segments = breadcrumbSegments(currentPath, breadcrumbRoot, breadcrumbHome);
+  if (sourceLabel && segments[0]?.targetPath !== breadcrumbRoot) {
+    segments.unshift({ label: sourceLabel, targetPath: breadcrumbRoot });
+  }
+
   return (
     <>
       <nav className="explorer-nav" aria-label={t("explorer.chrome.nav")}>
@@ -136,7 +141,7 @@ export function ExplorerNav({
             }}
           />
         ) : <div className="explorer-breadcrumbs" title={currentPath}>
-          {breadcrumbSegments(currentPath, breadcrumbRoot, breadcrumbHome).map((seg, idx, arr) => {
+          {segments.map((seg, idx, arr) => {
             const isCurrent = seg.targetPath === currentPath;
             const showSeparator = idx < arr.length - 1;
             return (
@@ -152,7 +157,7 @@ export function ExplorerNav({
                   className={isCurrent ? "explorer-breadcrumb-current" : "hover-bg explorer-breadcrumb-link"}
                   title={seg.targetPath}
                 >
-                  {idx === 0 && sourceLabel ? <span title={sourceTitle ?? sourceLabel}>{sourceLabel}</span> : seg.label}
+                  {seg.targetPath === breadcrumbRoot && sourceLabel ? <span title={sourceTitle ?? sourceLabel}>{sourceLabel}</span> : seg.label}
                 </button>
                 {showSeparator && <span className="explorer-breadcrumb-sep" aria-hidden="true">›</span>}
               </span>
