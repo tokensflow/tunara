@@ -17,7 +17,9 @@ function shellTintBootPlugin(): Plugin {
 
 /** These chrome icons are only rendered at the regular weight. */
 const PHOSPHOR_REGULAR_ONLY = new Set([
-  "ClipboardText", "FolderSimplePlus", "Gear", "MagnifyingGlass", "TerminalWindow",
+  "ClipboardText", "FolderSimplePlus", "Gear", "GitBranch", "HardDrives", "List",
+  "MagnifyingGlass", "NotePencil", "ShareNetwork", "SidebarSimple", "Square",
+  "TerminalWindow", "TextT",
 ]);
 
 function trimPhosphorWeights(code: string, keepBold: boolean): string | null {
