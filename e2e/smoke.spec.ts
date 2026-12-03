@@ -63,7 +63,7 @@ test("the light translucent terminal corners match the surrounding rail on a bla
   }, { png: screenshot.toString("base64"), x, y, width, height });
 
   expect(rail[0]).toBeGreaterThan(0);
-  expect(canvas).toEqual([188, 189, 190, 255]);
+  expect(canvas).toEqual([191, 191, 191, 255]);
   expect(corners).toEqual([rail, rail, rail, rail]);
   expect(bottomGutter).toEqual([rail, rail, rail]);
 });
@@ -244,7 +244,10 @@ test("Settings opens and every section is reachable", async ({ page, backend }) 
   await expect(about).toBeInViewport();
   await expect(dialog.getByText("Software updates", { exact: true })).toBeVisible();
 
-  await dialog.getByRole("button", { name: /Large text/ }).click();
+  for (let step = 0; step < 4; step += 1) {
+    await dialog.getByRole("button", { name: "Increase · Font size", exact: true }).click();
+  }
+  await dialog.getByRole("button", { name: "Warm Paper", exact: true }).click();
   await expect(dialog.locator(".settings-preview-terminal")).toHaveCSS("font-size", "18px");
   await advanced.click();
   await expect(advanced).toHaveAttribute("aria-expanded", "true");

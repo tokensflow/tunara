@@ -42,15 +42,15 @@ async function mockListing(page: Page) {
   });
 }
 
-async function expectListingBreadcrumb(page: Page, inSource = true) {
+async function expectListingBreadcrumb(page: Page, inSource = true, rootLabel = "/") {
   const breadcrumbs = page.getByRole("navigation", { name: "Directory" }).locator(".explorer-breadcrumbs");
   await expect(breadcrumbs).toHaveAttribute("title", inSource ? "/home/e2e/src" : "/home/e2e");
-  await expect(breadcrumbs.getByRole("button")).toHaveText(["/", "home", "e2e", ...(inSource ? ["src"] : [])]);
+  await expect(breadcrumbs.getByRole("button")).toHaveText([rootLabel, "home", "e2e", ...(inSource ? ["src"] : [])]);
 }
 
-async function browseFiles(page: Page, capture: string) {
+async function browseFiles(page: Page, capture: string, rootLabel = "/") {
   await page.getByRole("tab", { name: "Files", exact: true }).click();
-  const root = page.getByRole("navigation", { name: "Directory" }).getByRole("button", { name: "/", exact: true });
+  const root = page.getByRole("navigation", { name: "Directory" }).getByRole("button", { name: rootLabel, exact: true });
   await expect(root).toBeVisible();
   if (await root.isEnabled()) await root.click();
   await page.getByRole("treeitem", { name: "home", exact: true }).press("Enter");
@@ -60,7 +60,7 @@ async function browseFiles(page: Page, capture: string) {
   await folder.click();
   const file = page.getByRole("treeitem", { name: "file-tree.tsx", exact: true });
   await expect(file).toBeVisible();
-  await expectListingBreadcrumb(page);
+  await expectListingBreadcrumb(page, true, rootLabel);
   await expect(folder).toHaveCount(0);
   await expect(page.getByRole("treeitem", { name: "README.md", exact: true })).toHaveCount(0);
   await capturePanel(page, capture);
@@ -272,7 +272,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await dialog.locator("#ssh-connect-host").fill("deploy@example.test");
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
-  const { file, list } = await browseFiles(page, "ssh");
+  const { file, list } = await browseFiles(page, "ssh", "deploy@example.test");
   const snapshot = page.getByText("SSH disconnected · Read-only snapshot", { exact: true });
   await expect(snapshot).toHaveCount(0);
   await file.press("Control+Space");
@@ -280,7 +280,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await page.evaluate(() => window.__TUNARA_E2E__!.disconnectPty(1));
   await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
   await expect(snapshot.or(page.getByText("Remote files are unavailable", { exact: true }))).toBeVisible();
-  await expectListingBreadcrumb(page);
+  await expectListingBreadcrumb(page, true, "deploy@example.test");
   await capturePanel(page, "disconnect");
   await expect(snapshot).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit path" })).toBeDisabled();
@@ -299,7 +299,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await dialog.getByRole("button", { name: "Reconnect", exact: true }).click();
   await expect.poll(() => backend.openPtyIds()).toEqual([2]);
   await expect(page.getByRole("treeitem", { name: "refreshed.ts" })).toBeVisible();
-  await expectListingBreadcrumb(page);
+  await expectListingBreadcrumb(page, true, "deploy@example.test");
   await expect(file.getByRole("button", { name: "More actions: file-tree.tsx" })).toBeVisible();
   await file.hover();
   await expect(file.getByRole("button", { name: "Send path to terminal: file-tree.tsx" })).toBeVisible();

@@ -143,7 +143,10 @@ impl AppearanceConfig {
         ) {
             self.theme = "system".into();
             self.terminal_theme = "default".into();
-        } else if !matches!(self.terminal_theme.as_str(), "default" | "warm-paper" | "nord") {
+        } else if !matches!(
+            self.terminal_theme.as_str(),
+            "default" | "warm-paper" | "nord"
+        ) {
             self.terminal_theme = "default".into();
         }
         self.accent = DEFAULT_ACCENT.into();
