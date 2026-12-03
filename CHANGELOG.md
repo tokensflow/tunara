@@ -8,6 +8,16 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.4.4] - 2026-12-03
+
+### 改进
+- 优化工作区视觉层级、画布留白、会话与 SSH 列表，精简检查面板并让常用操作更易发现。（#305）
+- 新增 Porcelain、Warm Paper、Obsidian 和 Nord 外观预设，保留字体设置与半透明背景。（#305）
+
+### 修复
+- 修复 SSH 文件面板中主机面包屑跳转到错误目录、窄面板路径按钮被遮挡的问题。（#305）
+- Markdown 预览支持行末两个空格或反斜杠产生的硬换行，保留普通换行折叠与代码内容。（#306）
+
 ## [3.4.3] - 2026-12-03
 
 ### 改进
