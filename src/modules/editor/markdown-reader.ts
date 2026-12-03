@@ -150,34 +150,40 @@ function stripIndent(line: string, columns: number): string {
 }
 
 function foldProseLines(text: string): string {
-  return text.replace(/(?<! ) {2,}\n[ \t]*|(?<!\\)(\\+)\n([ \t]*)|\n/g, (ending, escapes: string | undefined, indent: string) => {
-    if (escapes) {
-      const literal = "\\".repeat(Math.floor(escapes.length / 2));
-      return literal + (escapes.length % 2 ? "\n" : " " + indent);
-    }
-    return ending === "\n" ? " " : "\n";
+  return text.replace(/(?<! ) {2,}\n[ \t]*|(?<!\\)(\\+)\n([ \t]*)|\n/g, (lineEnding, backslashes: string | undefined, indentation: string) => {
+    if (!backslashes) return lineEnding === "\n" ? " " : "\n";
+
+    // Each pair leaves one literal backslash; an odd one marks a hard break.
+    const literalBackslashes = "\\".repeat(Math.floor(backslashes.length / 2));
+    const hasHardBreak = backslashes.length % 2 !== 0;
+    return literalBackslashes + (hasHardBreak ? "\n" : " " + indentation);
   });
 }
 
 export function markdownParagraphText(source: string): string {
   if (!/(?: {2}|\\)\n/.test(source)) return source.replace(/\n/g, " ");
 
-  const nextEnd = new Map<number, number>();
-  const spans: [number, number][] = [];
-  for (const { 0: run, 1: escapes, 2: ticks, index } of [...source.matchAll(/(?<!\\)(\\*)(`+)/g)].reverse()) {
-    const end = nextEnd.get(ticks.length - escapes.length % 2);
-    if (end !== undefined) spans.push([index, end]);
-    nextEnd.set(ticks.length, index + run.length);
+  const delimiters = Array.from(source.matchAll(/(?<!\\)(\\*)(`+)/g));
+  const closingEndByLength = new Map<number, number>();
+  const codeSpans: [start: number, end: number][] = [];
+  // Scan right to left so each opener can find the next matching backtick run.
+  for (const delimiter of delimiters.reverse()) {
+    const [matchedText, leadingBackslashes, backticks] = delimiter;
+    const openingLength = backticks.length - (leadingBackslashes.length % 2);
+    const closingEnd = closingEndByLength.get(openingLength);
+    if (closingEnd !== undefined) codeSpans.push([delimiter.index, closingEnd]);
+    closingEndByLength.set(backticks.length, delimiter.index + matchedText.length);
   }
 
-  let text = "";
-  let offset = 0;
-  for (const [start, end] of spans.reverse()) {
-    if (start < offset) continue;
-    text += foldProseLines(source.slice(offset, start)) + source.slice(start, end).replace(/\n/g, " ");
-    offset = end;
+  let paragraph = "";
+  let proseStart = 0;
+  for (const [codeStart, codeEnd] of codeSpans.reverse()) {
+    if (codeStart < proseStart) continue;
+    paragraph += foldProseLines(source.slice(proseStart, codeStart));
+    paragraph += source.slice(codeStart, codeEnd).replace(/\n/g, " ");
+    proseStart = codeEnd;
   }
-  return text + foldProseLines(source.slice(offset));
+  return paragraph + foldProseLines(source.slice(proseStart));
 }
 
 export function parseMarkdownDocument(source: string, options?: { mdx?: boolean }): ParsedMarkdownDocument {

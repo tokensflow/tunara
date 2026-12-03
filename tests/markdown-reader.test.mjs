@@ -26,6 +26,11 @@ test("hard break markers are literal inside multiline code spans", () => {
   assert.equal(parseMarkdownDocument("`unclosed  \nNext").blocks[0].text, "`unclosed\nNext");
 });
 
+test("hard break parsing only consumes backslashes at a newline", () => {
+  const { blocks } = parseMarkdownDocument("a\\\\\nb\n\na\\*b\\*");
+  assert.deepEqual(blocks.map(({ text }) => text), ["a\\ b", "a\\*b\\*"]);
+});
+
 test("indented code preserves literal text, inner blanks, and remaining indentation", () => {
   const { blocks } = parseMarkdownDocument('Intro\n\n    <script>& **literal**\n      deeper\n\n\tlast\n    \n\nDone');
   assert.deepEqual(blocks.map(({ type, text }) => [type, text]), [

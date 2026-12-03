@@ -312,6 +312,19 @@ describe("FilePreview editor behavior", () => {
     expect(document.querySelectorAll("blockquote br")).toHaveLength(1);
   });
 
+  test("renders Markdown hard break escapes without unescaping them again", async () => {
+    const content = "a\\\\\nb\n\na\\*b\\*";
+    mockIPC((command) => command === "fs_read_file" ? { ...original, content } : null);
+
+    renderLocal("notes.md");
+    fireEvent.click(await screen.findByRole("tab", { name: "Preview" }));
+
+    const [escapedLineEnd, escapedAsterisks] = document.querySelectorAll(".markdown-block-div");
+    expect(escapedLineEnd.textContent).toBe("a\\ b");
+    expect(escapedLineEnd.querySelector("br")).toBeNull();
+    expect(escapedAsterisks.textContent?.match(/\\/g)).toHaveLength(2);
+  });
+
   test("keeps the Markdown mode switch and save flow keyboard-complete", async () => {
     let writes = 0;
     mockIPC((command) => {
