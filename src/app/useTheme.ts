@@ -6,6 +6,22 @@ import { getTerminalTheme } from "@/styles/terminalTheme";
 import { tryGetCurrentWindow } from "@/ui/lib/current-window";
 import { isMac } from "@/ui/lib/platform";
 
+const CLEAR_OPACITY_FLOOR_LIGHT = 0.72;
+const CLEAR_OPACITY_FLOOR_DARK = 0.75;
+
+function applyWindowSurface(root: HTMLElement, opacity: number, blur: boolean, dark: boolean) {
+  if (opacity < 1) {
+    const surfaceOpacity = blur ? opacity : Math.max(opacity, dark ? CLEAR_OPACITY_FLOOR_DARK : CLEAR_OPACITY_FLOOR_LIGHT);
+    root.dataset.windowTranslucent = blur ? "blur" : "clear";
+    root.style.setProperty("--window-bg-opacity", `${Math.round(surfaceOpacity * 100)}%`);
+    root.style.setProperty("--window-bg-alpha", String(surfaceOpacity));
+  } else {
+    delete root.dataset.windowTranslucent;
+    root.style.removeProperty("--window-bg-opacity");
+    root.style.removeProperty("--window-bg-alpha");
+  }
+}
+
 export function useTheme() {
   const theme = useUIStore((s) => s.theme);
   const accent = useUIStore((s) => s.accent);
@@ -56,21 +72,24 @@ export function useTheme() {
   }, []);
 
   const backgroundOpacity = useUIStore((s) => s.backgroundOpacity);
-  const nativeBlurEnabled = useUIStore((s) => s.backgroundOpacity < 1 && s.backgroundBlur);
+  const backgroundBlur = useUIStore((s) => s.backgroundBlur);
+  const nativeBlurEnabled = backgroundOpacity < 1 && backgroundBlur;
   useEffect(() => {
     if (!isMac) return;
     const root = document.documentElement;
-    const translucent = backgroundOpacity < 1;
-    if (translucent) {
-      root.dataset.windowTranslucent = "";
-      root.style.setProperty("--window-bg-opacity", `${Math.round(backgroundOpacity * 100)}%`);
-      root.style.setProperty("--window-bg-alpha", String(backgroundOpacity));
-    } else {
-      delete root.dataset.windowTranslucent;
-      root.style.removeProperty("--window-bg-opacity");
-      root.style.removeProperty("--window-bg-alpha");
+    const apply = (systemDark: boolean) => {
+      const dark = theme === "dark" || (theme === "system" && systemDark);
+      applyWindowSurface(root, backgroundOpacity, backgroundBlur, dark);
+    };
+    if (theme === "system" && backgroundOpacity < 1 && !backgroundBlur) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      apply(mq.matches);
+      const on = (e: MediaQueryListEvent) => apply(e.matches);
+      mq.addEventListener("change", on);
+      return () => mq.removeEventListener("change", on);
     }
-  }, [backgroundOpacity]);
+    apply(false);
+  }, [backgroundOpacity, backgroundBlur, theme]);
 
   useEffect(() => {
     if (!isMac) return;

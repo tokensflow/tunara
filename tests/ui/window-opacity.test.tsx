@@ -118,3 +118,65 @@ test("keeps the native window appearance in step with the app theme", () => {
   act(() => useUIStore.getState().setTheme("system"));
   expect(appearances).toEqual(["light", "dark", null]);
 });
+
+test("applies a theme-aware contrast floor when background blur is off", () => {
+  mockIPC(() => undefined);
+  useUIStore.setState({ theme: "light", backgroundOpacity: 0.3, backgroundBlur: false });
+  renderHook(() => useTheme());
+  const root = document.documentElement;
+
+  expect(root.dataset.windowTranslucent).toBe("clear");
+  expect(root.style.getPropertyValue("--window-bg-opacity")).toBe("72%");
+  expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.72");
+
+  act(() => useUIStore.getState().setBackgroundOpacity(0.75));
+  expect(root.style.getPropertyValue("--window-bg-opacity")).toBe("75%");
+  expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.75");
+
+  act(() => {
+    useUIStore.getState().setTheme("dark");
+    useUIStore.getState().setBackgroundOpacity(0.3);
+  });
+  expect(root.dataset.windowTranslucent).toBe("clear");
+  expect(root.style.getPropertyValue("--window-bg-opacity")).toBe("75%");
+  expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.75");
+
+  act(() => useUIStore.getState().setBackgroundBlur(true));
+  expect(root.dataset.windowTranslucent).toBe("blur");
+  expect(root.style.getPropertyValue("--window-bg-opacity")).toBe("30%");
+  expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
+});
+
+test("updates the clear contrast floor when system appearance changes", () => {
+  mockIPC(() => undefined);
+  const listeners = new Set<(e: MediaQueryListEvent) => void>();
+  let dark = false;
+  const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+    matches: query === "(prefers-color-scheme: dark)" ? dark : false,
+    media: query,
+    onchange: null,
+    addEventListener: (_: string, fn: EventListenerOrEventListenerObject) => {
+      if (query === "(prefers-color-scheme: dark)" && typeof fn === "function") listeners.add(fn as (e: MediaQueryListEvent) => void);
+    },
+    removeEventListener: (_: string, fn: EventListenerOrEventListenerObject) => {
+      if (typeof fn === "function") listeners.delete(fn as (e: MediaQueryListEvent) => void);
+    },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => true,
+  }));
+  try {
+    useUIStore.setState({ theme: "system", backgroundOpacity: 0.3, backgroundBlur: false });
+    renderHook(() => useTheme());
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.72");
+
+    dark = true;
+    act(() => {
+      for (const fn of listeners) fn({ matches: true } as MediaQueryListEvent);
+    });
+    expect(root.style.getPropertyValue("--window-bg-alpha")).toBe("0.75");
+  } finally {
+    matchMedia.mockRestore();
+  }
+});

@@ -51,6 +51,22 @@ test("dark translucent secondary text is lifted, never dimmed", () => {
   }
 });
 
+test("clear translucent mode reinforces text contrast in both light and dark themes", () => {
+  const lightness = (value) => Number(value.match(/oklch\(([\d.]+)%/)[1]);
+  const light = ruleBody(tokensCss, ":root");
+  const dark = ruleBody(tokensCss, ".dark");
+  const lightClear = ruleBody(globalsCss, 'html:not(.dark)[data-window-translucent="clear"]');
+  const darkClear = ruleBody(globalsCss, 'html.dark[data-window-translucent="clear"]');
+  for (const token of ["--c-text-2", "--c-text-3", "--c-text-4", "--c-text-5", "--c-text-6", "--c-text-7", "--c-accent-text"]) {
+    assert.ok(lightness(declaration(lightClear, token)) < lightness(declaration(light, token)), `light ${token}`);
+    assert.ok(lightness(declaration(darkClear, token)) > lightness(declaration(dark, token)), `dark ${token}`);
+  }
+  for (const tier of [3, 4, 5, 6]) {
+    const token = `--c-text-${tier}`;
+    assert.ok(lightness(declaration(darkClear, token)) > lightness(declaration(darkTranslucent, token)), `dark clear ${token}`);
+  }
+});
+
 test("the status bar shares the terminal canvas tint instead of punching a hole", () => {
   assert.match(globalsCss, /html\[data-window-translucent\] \[data-terminal-canvas="true"\],\nhtml\[data-window-translucent\] \.tunara-statusbar \{\n  background: rgba\(var\(--terminal-canvas-rgb\), var\(--window-bg-alpha\)\);/);
   const holes = globalsCss.slice(globalsCss.indexOf("html[data-window-translucent] .tunara-translucent-layer,"));
