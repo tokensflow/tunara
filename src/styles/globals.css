@@ -2750,6 +2750,26 @@ html.dark[data-window-translucent] {
   --c-workspace-selection: color-mix(in srgb, var(--c-text-primary) 13%, transparent);
 }
 
+/* Without native vibrancy, reinforce text contrast against opposing wallpapers. */
+html:not(.dark)[data-window-translucent="clear"] {
+  --c-text-2: oklch(28% 0.013 255);
+  --c-text-3: oklch(30% 0.013 255);
+  --c-text-4: oklch(31.5% 0.012 255);
+  --c-text-5: oklch(33% 0.012 255);
+  --c-text-6: oklch(34.5% 0.011 255);
+  --c-text-7: oklch(36% 0.01 255);
+  --c-accent-text: oklch(34% 0.085 255);
+}
+html.dark[data-window-translucent="clear"] {
+  --c-text-2: oklch(91% 0.008 250);
+  --c-text-3: oklch(90% 0.008 250);
+  --c-text-4: oklch(89% 0.008 250);
+  --c-text-5: oklch(88% 0.008 250);
+  --c-text-6: oklch(87.5% 0.008 250);
+  --c-text-7: oklch(87% 0.008 250);
+  --c-accent-text: oklch(88% 0.055 255);
+}
+
 /* Continue the rail around the workspace without adding another layer under the terminal tint. */
 html[data-window-translucent] [data-terminal-canvas="workspace"] {
   box-shadow: 0 0 0 var(--sp-4) var(--c-workspace-rail);
