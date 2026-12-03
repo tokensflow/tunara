@@ -499,6 +499,11 @@
 }
 
 /* src/ui/FilePreview.tsx */
+.markdown-preview {
+  padding: 12px 14px 24px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 .markdown-preview-details {
   border-left: 2px solid var(--c-border-2);
   padding: 2px 0 2px 10px;
@@ -510,6 +515,42 @@
   font-size: var(--fs-secondary);
   font-weight: 650;
   line-height: 1.5;
+}
+.markdown-preview-details > nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 7px;
+  overflow-y: auto;
+}
+.markdown-preview-details > nav > a {
+  color: var(--c-text-3);
+  font-size: var(--fs-secondary);
+  line-height: 1.45;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.markdown-heading {
+  font-size: var(--fs-reader-h3);
+  color: var(--c-text-4);
+  margin: 10px 0 3px;
+  font-weight: 600;
+  scroll-margin-top: 12px;
+}
+h1.markdown-heading {
+  font-size: var(--fs-reader-h1);
+  color: var(--c-text-primary);
+  margin: 0 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--c-border-2);
+  font-weight: 700;
+}
+h2.markdown-heading {
+  font-size: var(--fs-reader-h2);
+  color: var(--c-text-2);
+  margin: 14px 0 5px;
+  font-weight: 650;
 }
 .inline-text-code {
   font-family: var(--font-mono);
@@ -562,6 +603,11 @@
   overflow-x: auto;
   margin: 0;
 }
+.markdown-block-pre > code {
+  font-size: var(--fs-secondary);
+  font-family: var(--font-mono);
+  color: var(--c-text-2);
+}
 .markdown-block-blockquote {
   border-top: 1px solid var(--c-border-1);
   border-bottom: 1px solid var(--c-border-1);
@@ -572,9 +618,18 @@
   font-size: var(--fs-secondary);
   line-height: 1.65;
 }
+.markdown-block-blockquote > p {
+  margin: 0;
+}
+.markdown-block-blockquote > p + p {
+  margin-top: 7px;
+}
+.markdown-block-ul,
+.markdown-block-ol {
+  margin: 4px 0;
+}
 .markdown-block-ul {
   padding-left: 16px;
-  margin: 4px 0;
   list-style: disc;
 }
 .markdown-block-li {
@@ -587,6 +642,22 @@
   margin: 8px 0 12px;
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-card);
+}
+.markdown-block-div-2 > table {
+  border-collapse: collapse;
+  font-size: var(--fs-secondary);
+  color: var(--c-text-3);
+}
+.markdown-block-div-2 :is(th, td) {
+  padding: 6px 8px;
+}
+.markdown-block-div-2 th {
+  background: var(--c-bg-1);
+  border-bottom: 1px solid var(--c-border-2);
+  font-weight: 650;
+}
+.markdown-block-div-2 tbody > tr + tr > td {
+  border-top: 1px solid var(--c-border-1);
 }
 .markdown-block-div-3 {
   border-top: 1px solid var(--c-border-2);
