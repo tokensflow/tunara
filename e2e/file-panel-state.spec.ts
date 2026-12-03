@@ -111,6 +111,34 @@ for (const target of ["directory", "file"] as const) {
   });
 }
 
+test("the current Files folder stays readable when toolbar actions appear at default width", async ({ page }) => {
+  await page.goto("/");
+  await mockListing(page);
+  await page.getByRole("button", { name: "Local terminal" }).click();
+  await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  const resize = page.getByRole("separator", { name: /Resize inspector/ });
+  await expect(resize).toHaveAttribute("aria-valuenow", "320");
+
+  const nav = page.getByRole("navigation", { name: "Directory" });
+  await nav.hover();
+  await nav.getByRole("button", { name: "Edit path" }).click();
+  const path = nav.getByRole("textbox", { name: "Directory path" });
+  await path.fill("/home/e2e/src/modules/terminal");
+  await path.press("Enter");
+  const current = nav.getByRole("button", { name: "terminal", exact: true });
+  await expect(current).toHaveAttribute("aria-current", "page");
+
+  await resize.focus();
+  await page.mouse.move(640, 12);
+  const widthAtRest = (await current.boundingBox())!.width;
+  await nav.hover();
+  const refresh = nav.getByRole("button", { name: "Refresh file list", exact: true });
+  await expect(refresh).toBeInViewport();
+  expect(await current.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect((await current.boundingBox())!.width).toBe(widthAtRest);
+});
+
 test("a long current folder keeps its parent clickable at minimum Files width", async ({ page }) => {
   await page.goto("/");
   const folder = "a-very-long-current-directory-name-that-must-not-hide-its-parent";
