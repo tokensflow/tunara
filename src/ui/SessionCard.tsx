@@ -131,6 +131,9 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
     : t(`sidebar.session.status.${displayRunState}`);
   const multiplexer = sessionTerminalMultiplexer(session);
   const activity = multiplexer ? "" : sidebarActivityLabel(session);
+  // Local sessions are already grouped by cwd. Only SSH sessions need a
+  // per-session path because a host group can contain different directories.
+  const cwdLabel = session.remote ? sidebarCwdLabel(session) : "";
   const paneSummary = useMultiplexerSummary(!session.remote && statusMultiplexer(multiplexer) ? session.id : null);
   const multiplexerLabel = !multiplexer ? ""
     : paneSummary?.blocked ? `${terminalMultiplexerLabel(multiplexer)} · ${t("sidebar.session.multiplexer.herdr_blocked", { count: paneSummary.blocked })}`
@@ -152,7 +155,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
     readerDirty ? t("sidebar.session.unsaved") : "",
     session.remote ? `${t("sidebar.session.remote")}, ${sshEndpointLabel(session.remote)}` : t("sidebar.session.local"),
   ]).join(", ");
-  const detailTitle = [subtitle, session.lastCommand, session.shellTitle, multiplexerHint]
+  const detailTitle = [session.dir, subtitle, session.lastCommand, session.shellTitle, multiplexerHint]
     .filter(Boolean)
     .join(" · ");
 
@@ -333,7 +336,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
                 className="session-card-title"
                 style={{
-                  fontWeight: session.unread ? 700 : 550,
+                  fontWeight: session.unread ? 700 : active ? 600 : 500,
                   fontFamily: isCommand ? "var(--font-mono)" : "var(--font-ui)",
                 }}
               >
@@ -375,30 +378,22 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
             )}
           </div>
 
-          {/* 行2只保留目录；分支、命令和 diff 在选择按钮的 title 中。 */}
+          {(cwdLabel || activity) && (
           <div
             className="session-card-impl-div-4"
           >
-            {session.remote && (
-              // Remote marker: host identity lives on the group header; this
-              // glyph plus tooltip still distinguish transport on the card.
-              <span
-                title={sshEndpointLabel(session.remote)}
-                className="session-card-impl-span-3"
-                aria-hidden="true"
-              >
-                ⇄
-              </span>
-            )}
+            {cwdLabel && (
             <span className="session-card-impl-span-4">
-              {sidebarCwdLabel(session)}
+              {cwdLabel}
             </span>
+            )}
             {activity && (
               <span data-session-activity className="session-card-impl-span-5">
-                · {activity}
+                {cwdLabel ? `· ${activity}` : activity}
               </span>
             )}
           </div>
+          )}
         </div>
       </div>
 
