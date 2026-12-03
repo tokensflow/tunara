@@ -8,6 +8,11 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.4.2] - 2026-12-03
+
+### 改进
+- 重构会话侧栏的项目与终端层级：会话缩进显示，计数紧跟项目名，移除本地会话重复的目录行，并保留 SSH 独立路径和运行状态。（#296）
+
 ## [3.4.1] - 2026-12-03
 
 ### 改进
