@@ -89,17 +89,17 @@ export function DirGroupHeader({
       <span className="dir-group-copy" title={kind === "ssh" ? `${pathTitle} · ${t("workspace.ssh")}` : pathTitle}>
         <span className="dir-group-title">
           <span className="dir-group-header-span">
-            {kind === "ssh" ? label : workspace ? workspace.repositoryName : label}
+            {groupName}
+          </span>
+          <span
+            title={t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}
+            className="dir-group-header-span-7"
+          >
+            {agentCount > 0 ? `${count} · ${t("workspace.agent_count_short", { count: agentCount })}` : count}
           </span>
         </span>
       </span>
       <SessionCueDot cue={cue} />
-      <span
-        title={t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}
-        className="dir-group-header-span-7"
-      >
-        {agentCount > 0 ? `${count} · ${t("workspace.agent_count_short", { count: agentCount })}` : count}
-      </span>
     </>
   );
 
@@ -169,7 +169,7 @@ export function DirGroupHeader({
       {workspace && (
         <div className="dir-group-branch" title={[workspace.worktreeName, workspace.detached ? t("workspace.detached_short") : workspace.branch].filter(Boolean).join(" · ")}>
           <Icon icon={GitBranch} size={12} />
-          {workspace.worktreeName !== groupName && (
+          {workspace.worktreeName !== groupName && workspace.worktreeName !== workspace.branch && (
             <span className="dir-group-header-span-4">{workspace.worktreeName}</span>
           )}
           <span className="dir-group-header-span-5">

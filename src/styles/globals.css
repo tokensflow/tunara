@@ -590,7 +590,7 @@ select.ui-control {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
@@ -622,9 +622,6 @@ select.ui-control {
   width: 22px;
   border-radius: var(--r-btn);
   padding: 0;
-}
-.sidebar-new-terminal-label {
-  display: none;
 }
 .sidebar-search {
   display: flex;
@@ -2523,7 +2520,7 @@ select:focus-visible {
 }
 
 .session-card {
-  padding: 10px;
+  padding: 7px 8px;
 }
 .session-card:has(.session-card-close) { padding-inline-end: 34px; }
 .session-state-dot {
