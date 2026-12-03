@@ -8,6 +8,11 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.4.4] - 2026-12-03
+
+### 修复
+- Markdown 预览支持硬换行：行尾两个空格或反斜杠会在预览中换行。（#306）
+
 ## [3.4.3] - 2026-12-03
 
 ### 改进
