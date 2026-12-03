@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useT } from "@/modules/i18n";
 import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
 import { getTerminalTheme, isDarkTheme } from "@/styles/terminalTheme";
 import { Segmented, Stepper } from "./controls";
+import { Check, Icon } from "@/ui/icons";
 
 const presets = [
-  { id: "classic", theme: "light", fontSize: 14 },
-  { id: "night", theme: "dark", fontSize: 14 },
-  { id: "large_text", theme: "light", fontSize: 18 },
+  { id: "porcelain", theme: "light", terminalTheme: "default", rail: "#e9ecf0", canvas: "#ffffff", ink: "#4976b0" },
+  { id: "warm_paper", theme: "light", terminalTheme: "warm-paper", rail: "#eee9df", canvas: "#fffdf8", ink: "#947246" },
+  { id: "obsidian", theme: "dark", terminalTheme: "default", rail: "#232a33", canvas: "#191e25", ink: "#8fa9cc" },
+  { id: "nord", theme: "dark", terminalTheme: "nord", rail: "#3b4252", canvas: "#2e3440", ink: "#88c0d0" },
 ] as const;
 
 const fonts = ["JetBrains Mono", "Menlo", "SF Mono", "Monaco", "Courier New"];
@@ -16,6 +18,7 @@ const fonts = ["JetBrains Mono", "Menlo", "SF Mono", "Monaco", "Courier New"];
 export function EverydayAppearance() {
   const t = useT();
   const theme = useUIStore((s) => s.theme);
+  const terminalTheme = useUIStore((s) => s.terminalTheme);
   const setTheme = useUIStore((s) => s.setTheme);
   const fontFamily = useUIStore((s) => s.fontFamily);
   const setFontFamily = useUIStore((s) => s.setFontFamily);
@@ -37,7 +40,7 @@ export function EverydayAppearance() {
     return () => media.removeEventListener("change", onChange);
   }, [theme]);
 
-  const palette = getTerminalTheme(theme === "system" ? (systemIsDark ? "dark" : "light") : theme);
+  const palette = getTerminalTheme(theme === "system" ? (systemIsDark ? "dark" : "light") : theme, undefined, terminalTheme);
 
   function commitFont() {
     setFontFamily(fontDraft);
@@ -49,22 +52,23 @@ export function EverydayAppearance() {
       <h2 id="settings-section-appearance" className="settings-layout-heading">{t("settings.section.appearance")}</h2>
       <p className="settings-layout-hint">{t("settings.presets.hint")}</p>
       <div className="settings-presets" role="group" aria-label={t("settings.presets.title")}>
-        {presets.map(({ id, theme: presetTheme, fontSize: presetSize }) => (
+        {presets.map(({ id, theme: presetTheme, terminalTheme: presetPalette, rail, canvas, ink }) => (
           <button
             type="button"
             key={id}
             className="settings-preset"
-            aria-pressed={theme === presetTheme && fontSize === presetSize}
-            onClick={() => useUIStore.setState({ theme: presetTheme, fontSize: presetSize })}
+            aria-pressed={theme === presetTheme && terminalTheme === presetPalette}
+            onClick={() => useUIStore.setState({ theme: presetTheme, terminalTheme: presetPalette })}
           >
-            <span className="settings-preset-icon" data-preset={id} aria-hidden="true">
-              {id === "large_text" ? "Aa" : <svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" strokeLinecap="round"><path d="M3 5h16M3 9h10" /></svg>}
+            <span className="settings-preset-window" aria-hidden="true" style={{ "--preview-rail": rail, "--preview-canvas": canvas, "--preview-ink": ink } as CSSProperties}>
+              <span className="settings-preset-traffic"><i /><i /><i /></span>
+              <span className="settings-preset-sidebar"><i /><i /><i /></span>
+              <span className="settings-preset-canvas"><i /><i /><i /></span>
             </span>
-            <span>
+            <span className="settings-preset-caption">
               <strong>{t(`settings.presets.${id}`)}</strong>
-              <span className="settings-layout-hint">{t(`settings.appearance.theme.${presetTheme}`)} · {presetSize} px</span>
+              <span className="settings-preset-check" aria-hidden="true"><Icon icon={Check} size={13} weight="bold" /></span>
             </span>
-            <span className="settings-preset-check" aria-hidden="true">✓</span>
           </button>
         ))}
       </div>

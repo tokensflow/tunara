@@ -1401,52 +1401,6 @@ export function FileExplorer({
           {mutationPrepareError}
         </div>
       )}
-      {isRemote && (
-        <ExplorerRemoteTools
-          t={t}
-          hostBadge={remoteHost && (
-            <span className="inspector-context-badge" title={remoteHostTitle ?? remoteHost}>{remoteHost}</span>
-          )}
-          searchToggle={searchToggle}
-          active={active}
-          bindingKey={treeRequestContext}
-          showPlaces={Boolean(prefsKey)}
-          followTerminalCwd={followTerminalCwd}
-          onToggleFollowCwd={() => {
-            if (!prefsKey) return;
-            useSessionsStore.getState().patchHostFilePrefs(prefsKey, (prefs) => ({ ...prefs, followTerminalCwd: !prefs.followTerminalCwd }));
-          }}
-          isFavorite={hostPrefs.favoritePaths.includes(currentPath)}
-          onToggleFavorite={() => {
-            if (!prefsKey) return;
-            useSessionsStore.getState().patchHostFilePrefs(prefsKey, (prefs) => toggleHostFavoritePath(prefs, currentPath));
-          }}
-          listingRoot={remoteExplorerListingRoot()}
-          homeDir={homeDir}
-          favoritePaths={hostPrefs.favoritePaths}
-          recentPaths={hostPrefs.recentPaths}
-          onJumpToPath={navigateTo}
-          remoteDisconnected={remoteDisconnected}
-          uploadBusy={upload !== null}
-          onUploadFile={() => { void uploadToRemoteDirectory(currentPath); }}
-          showFolderTransfer={Boolean(binding)}
-          onUploadFolder={() => { void uploadFolderToRemoteDirectory(currentPath); }}
-          selectionMode={selectionMode}
-          downloadSelectionUnavailable={isSearching}
-          onToggleSelectionMode={() => {
-            if (selectionMode) exitDownloadSelection();
-            else setSelectingDownloads(true);
-          }}
-          selectedDownloadCount={binding && hasCachedListing ? selectedDownloads.size : 0}
-          batchDownloadPreparing={batchDownloadPreparing}
-          onDownloadSelected={() => { void downloadSelectedFiles(); }}
-          activeTransferNotice={activeTransferNotice}
-          onOpenTransfers={() => {
-            useUIStore.getState().setPanelVisible(true);
-            useUIStore.getState().setInspectorTab("transfers", { sessionId });
-          }}
-        />
-      )}
       <ExplorerNav
         t={t}
         disabled={remoteDisconnected}
@@ -1457,9 +1411,54 @@ export function FileExplorer({
         currentPath={currentPath}
         breadcrumbRoot={breadcrumbRoot}
         breadcrumbHome={isRemote ? homeDir : localHomeDir}
+        sourceLabel={isRemote ? remoteHost : undefined}
+        sourceTitle={remoteHostTitle}
         onNavigate={navigateTo}
         onRefresh={refresh}
         searchToggle={!isRemote && searchToggle}
+        tools={isRemote && (
+          <ExplorerRemoteTools
+            t={t}
+            searchToggle={searchToggle}
+            active={active}
+            bindingKey={treeRequestContext}
+            showPlaces={Boolean(prefsKey)}
+            followTerminalCwd={followTerminalCwd}
+            onToggleFollowCwd={() => {
+              if (!prefsKey) return;
+              useSessionsStore.getState().patchHostFilePrefs(prefsKey, (prefs) => ({ ...prefs, followTerminalCwd: !prefs.followTerminalCwd }));
+            }}
+            isFavorite={hostPrefs.favoritePaths.includes(currentPath)}
+            onToggleFavorite={() => {
+              if (!prefsKey) return;
+              useSessionsStore.getState().patchHostFilePrefs(prefsKey, (prefs) => toggleHostFavoritePath(prefs, currentPath));
+            }}
+            listingRoot={remoteExplorerListingRoot()}
+            homeDir={homeDir}
+            favoritePaths={hostPrefs.favoritePaths}
+            recentPaths={hostPrefs.recentPaths}
+            onJumpToPath={navigateTo}
+            remoteDisconnected={remoteDisconnected}
+            uploadBusy={upload !== null}
+            onUploadFile={() => { void uploadToRemoteDirectory(currentPath); }}
+            showFolderTransfer={Boolean(binding)}
+            onUploadFolder={() => { void uploadFolderToRemoteDirectory(currentPath); }}
+            selectionMode={selectionMode}
+            downloadSelectionUnavailable={isSearching}
+            onToggleSelectionMode={() => {
+              if (selectionMode) exitDownloadSelection();
+              else setSelectingDownloads(true);
+            }}
+            selectedDownloadCount={binding && hasCachedListing ? selectedDownloads.size : 0}
+            batchDownloadPreparing={batchDownloadPreparing}
+            onDownloadSelected={() => { void downloadSelectedFiles(); }}
+            activeTransferNotice={activeTransferNotice}
+            onOpenTransfers={() => {
+              useUIStore.getState().setPanelVisible(true);
+              useUIStore.getState().setInspectorTab("transfers", { sessionId });
+            }}
+          />
+        )}
       />
       <ExplorerSearchRow
         t={t}

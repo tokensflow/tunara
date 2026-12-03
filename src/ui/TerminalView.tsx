@@ -94,6 +94,7 @@ function TerminalViewImpl({
   sessionIdRef.current = sessionId;
   const getBlockMenuEntries = useTerminalBlockMenu(blocks, sessionIdRef);
   const theme = useUIStore((s) => s.theme);
+  const terminalTheme = useUIStore((s) => s.terminalTheme);
   const fontSize = useUIStore((s) => s.fontSize);
   const fontFamily = useUIStore((s) => s.fontFamily);
   const nerdFontFallback = useUIStore((s) => s.nerdFontFallback);
@@ -103,7 +104,7 @@ function TerminalViewImpl({
   const screenReaderMode = useUIStore((s) => s.terminalScreenReaderMode); const optionAsMeta = useUIStore((s) => s.terminalOptionAsMeta); const accent = useUIStore((s) => s.accent);
   const backgroundOpacity = useUIStore((s) => terminalThemeOpacity(s.backgroundOpacity));
   useTerminalRuntimeSync({
-    sessionId, active, termReady: ptyReady, termRef, fitRef, ptyRef, fontSize, fontFamily, nerdFontFallback, scrollback, cursorStyle, cursorBlink, screenReaderMode, optionAsMeta, theme, accent, backgroundOpacity,
+    sessionId, active, termReady: ptyReady, termRef, fitRef, ptyRef, fontSize, fontFamily, nerdFontFallback, scrollback, cursorStyle, cursorBlink, screenReaderMode, optionAsMeta, theme, accent, terminalTheme, backgroundOpacity,
   });
   useTerminalWebgl(termRef, active, webglRef, sessionId, ptyReady, fitRef, ptyRef);
   useEffect(() => {
@@ -132,6 +133,7 @@ function TerminalViewImpl({
         scrollback,
         theme,
         accent,
+        terminalTheme: useUIStore.getState().terminalTheme,
         cursorBlink,
         cursorStyle,
         screenReaderMode,

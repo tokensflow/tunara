@@ -1,7 +1,7 @@
 import { Terminal, type ILinkHandler } from "@xterm/xterm";
 import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "@/ui/types";
-import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity } from "@/styles/terminalTheme";
+import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity, type TerminalPalette } from "@/styles/terminalTheme";
 import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "./terminal-font.ts";
 
 interface TerminalInstanceOptions {
@@ -11,6 +11,7 @@ interface TerminalInstanceOptions {
   scrollback: number;
   theme: ThemeType;
   accent: string;
+  terminalTheme?: TerminalPalette;
   cursorBlink: boolean;
   cursorStyle: CursorStyle;
   screenReaderMode: boolean;
@@ -27,6 +28,7 @@ export function createTerminalInstance({
   scrollback,
   theme,
   accent,
+  terminalTheme,
   cursorBlink,
   cursorStyle,
   screenReaderMode,
@@ -42,7 +44,7 @@ export function createTerminalInstance({
     ),
     fontSize,
     lineHeight: 1.05,
-    theme: withBackgroundOpacity(getTerminalTheme(theme, accent), backgroundOpacity),
+    theme: withBackgroundOpacity(getTerminalTheme(theme, accent, terminalTheme), backgroundOpacity),
     allowTransparency: backgroundOpacity < 1,
     minimumContrastRatio: getTerminalMinimumContrastRatio(theme),
     cursorBlink,

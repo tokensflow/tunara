@@ -57,6 +57,7 @@ export interface AppearanceSettings {
   downloadMaxTotalBytes: number;
   theme: ThemeType;
   accent: string;
+  terminalTheme: import("@/styles/terminalTheme").TerminalPalette;
   cursorStyle: CursorStyle;
   cursorBlink: boolean;
   fontSize: number;
@@ -101,6 +102,7 @@ export const DEFAULT_SETTINGS: Readonly<AppearanceSettings> = {
   downloadMaxTotalBytes: 1024 ** 3,
   theme: "light",
   accent: DEFAULT_ACCENT,
+  terminalTheme: "default",
   cursorStyle: "bar",
   cursorBlink: true,
   fontSize: 14,
@@ -177,6 +179,7 @@ function sanitizeConfig(config: RawTunaraConfig | undefined): AppearanceSettings
     downloadMaxFileBytes: Math.floor(clampNumber(raw?.download_max_file_bytes, 1024 ** 2, 1024 ** 3, DEFAULT_SETTINGS.downloadMaxFileBytes)),
     downloadMaxTotalBytes: Math.floor(clampNumber(raw?.download_max_total_bytes, 1024 ** 3, 10 * 1024 ** 3, DEFAULT_SETTINGS.downloadMaxTotalBytes)),
     theme: sanitizeTheme(raw?.theme, raw?.terminal_theme),
+    terminalTheme: raw?.terminal_theme === "warm-paper" || raw?.terminal_theme === "nord" ? raw.terminal_theme : "default",
     cursorStyle: isCursorStyle(raw?.cursor_style) ? raw.cursor_style : DEFAULT_SETTINGS.cursorStyle,
     cursorBlink: typeof raw?.cursor_blink === "boolean" ? raw.cursor_blink : DEFAULT_SETTINGS.cursorBlink,
     fontSize: clampNumber(raw?.font_size, MIN_FONT_SIZE, MAX_FONT_SIZE, DEFAULT_SETTINGS.fontSize),
@@ -219,7 +222,7 @@ function settingsToRawConfig(s: AppearanceSettings): RawTunaraConfig {
       scrollback: s.scrollback,
       sidebar_width: s.sidebarWidth,
       panel_width: s.panelWidth,
-      terminal_theme: "default",
+      terminal_theme: s.terminalTheme,
       external_editor: s.externalEditor,
       bell_notification: s.bellNotification,
       terminal_clipboard_write: s.terminalClipboardWrite,
@@ -699,6 +702,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     resetAppearance: () => set({
       theme: DEFAULT_SETTINGS.theme,
       accent: DEFAULT_SETTINGS.accent,
+      terminalTheme: DEFAULT_SETTINGS.terminalTheme,
       cursorStyle: DEFAULT_SETTINGS.cursorStyle,
       cursorBlink: DEFAULT_SETTINGS.cursorBlink,
       fontSize: DEFAULT_SETTINGS.fontSize,
@@ -735,6 +739,7 @@ export async function loadUserConfig(): Promise<void> {
     persistBootAppearance({
       theme: sanitized.theme,
       accent: sanitized.accent,
+      terminalTheme: sanitized.terminalTheme,
     });
     configHydrating = false;
   } catch (e) {
@@ -748,16 +753,16 @@ export async function loadUserConfig(): Promise<void> {
 }
 
 useUIStore.subscribe(
-  (s) => [s.theme, s.accent] as const,
-  ([theme, accent]) => {
+  (s) => [s.theme, s.accent, s.terminalTheme] as const,
+  ([theme, accent, terminalTheme]) => {
     const state = useUIStore.getState();
     if (!state.configLoaded || configHydrating) return;
-    persistBootAppearance({ theme, accent });
+    persistBootAppearance({ theme, accent, terminalTheme });
   },
-  { equalityFn: (a, b) => a[0] === b[0] && a[1] === b[1] },
+  { equalityFn: (a, b) => a.every((value, index) => value === b[index]) },
 );
 
-const PERSIST_KEYS: (keyof AppearanceSettings)[] = ["downloadMaxFiles", "downloadMaxFileBytes", "downloadMaxTotalBytes", "theme", "accent", "cursorStyle", "cursorBlink", "fontSize", "fontFamily", "defaultTerminalFolder", "fontLigatures", "nerdFontFallback", "scrollback", "sidebarWidth", "panelWidth", "externalEditor", "bellNotification", "terminalClipboardWrite", "terminalScreenReaderMode", "terminalHostModifier", "terminalOptionAsMeta", "terminalRenderer", "backgroundOpacity", "backgroundBlur", "keybindings", "language", "globalShortcut"];
+const PERSIST_KEYS: (keyof AppearanceSettings)[] = ["downloadMaxFiles", "downloadMaxFileBytes", "downloadMaxTotalBytes", "theme", "accent", "terminalTheme", "cursorStyle", "cursorBlink", "fontSize", "fontFamily", "defaultTerminalFolder", "fontLigatures", "nerdFontFallback", "scrollback", "sidebarWidth", "panelWidth", "externalEditor", "bellNotification", "terminalClipboardWrite", "terminalScreenReaderMode", "terminalHostModifier", "terminalOptionAsMeta", "terminalRenderer", "backgroundOpacity", "backgroundBlur", "keybindings", "language", "globalShortcut"];
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let configPersistQueue = Promise.resolve();

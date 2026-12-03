@@ -1,5 +1,5 @@
 import type { ThemeType } from "../ui/types.ts";
-import { SHELL_TINT_KEYS } from "./terminalTheme.ts";
+import { SHELL_TINT_KEYS, sanitizeTerminalPalette, type TerminalPalette } from "./terminalTheme.ts";
 
 /** localStorage key read by the synchronous index.html boot script. */
 export const BOOT_APPEARANCE_STORAGE_KEY = "tunara.boot.appearance";
@@ -15,11 +15,12 @@ export const REMOVED_TERMINAL_THEMES: readonly string[] = Object.freeze([
   "rose-pine-dawn",
 ]);
 
-export const DEFAULT_ACCENT = "#5b7fa6";
+export const DEFAULT_ACCENT = "#4976b0";
 
 export interface BootAppearance {
   theme: ThemeType;
   accent: string;
+  terminalTheme?: TerminalPalette;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -78,12 +79,14 @@ export function applyBootShellTint(
   theme: ThemeType,
   accent: string,
   systemDark = typeof window !== "undefined" && (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false),
+  terminalTheme: TerminalPalette = "default",
 ): void {
   const style = root.style;
   for (const key of SHELL_TINT_KEYS) style.removeProperty(key);
 
   const dark = resolveDark(theme, systemDark);
   root.classList.toggle("dark", dark);
+  root.dataset.terminalTheme = terminalTheme;
 
   const nextAccent = sanitizeBootAccent(accent);
   style.setProperty("--c-accent", nextAccent);
@@ -111,6 +114,7 @@ export function readBootAppearance(): BootAppearance | null {
     return {
       theme: sanitizeBootTheme(parsed.theme, parsed.terminalTheme),
       accent: sanitizeBootAccent(parsed.accent),
+      terminalTheme: sanitizeTerminalPalette(parsed.terminalTheme),
     };
   } catch {
     return null;
@@ -134,6 +138,7 @@ export function renderBootInlineScript(): string {
           var accent = ${JSON.stringify(DEFAULT_ACCENT)};
           var SHELL_TINT_KEYS = ${JSON.stringify(SHELL_TINT_KEYS)};
           var root = document.documentElement;
+          root.dataset.terminalTheme = terminalTheme === "warm-paper" || terminalTheme === "nord" ? terminalTheme : "default";
           var style = root.style;
           for (var i = 0; i < SHELL_TINT_KEYS.length; i++) style.removeProperty(SHELL_TINT_KEYS[i]);
           var dark = theme === "dark" ? true : theme === "light" ? false : systemDark;
@@ -152,4 +157,3 @@ export function renderBootInlineScript(): string {
           style.setProperty("--c-accent-selection", accent + (dark ? "66" : "44"));
         `.trim();
 }
-

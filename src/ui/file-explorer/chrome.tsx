@@ -46,9 +46,12 @@ export function ExplorerNav({
   currentPath,
   breadcrumbRoot,
   breadcrumbHome,
+  sourceLabel,
+  sourceTitle,
   onNavigate,
   onRefresh,
   searchToggle,
+  tools,
 }: {
   t: Translate;
   disabled: boolean;
@@ -59,9 +62,12 @@ export function ExplorerNav({
   currentPath: string;
   breadcrumbRoot: string;
   breadcrumbHome: string | null;
+  sourceLabel?: string;
+  sourceTitle?: string;
   onNavigate: (path: string, direction?: "in" | "out") => void;
   onRefresh: () => void;
   searchToggle?: ReactNode;
+  tools?: ReactNode;
 }) {
   const [draft, setDraft] = useState<{ path: string; origin: string; invalid: boolean } | null>(null);
   const editing = !disabled && draft?.origin === currentPath;
@@ -146,13 +152,14 @@ export function ExplorerNav({
                   className={isCurrent ? "explorer-breadcrumb-current" : "hover-bg explorer-breadcrumb-link"}
                   title={seg.targetPath}
                 >
-                  {seg.label}
+                  {idx === 0 && sourceLabel ? <span title={sourceTitle ?? sourceLabel}>{sourceLabel}</span> : seg.label}
                 </button>
                 {showSeparator && <span className="explorer-breadcrumb-sep" aria-hidden="true">›</span>}
               </span>
             );
           })}
         </div>}
+        {tools}
         {searchToggle}
         <div className="explorer-nav-actions">
           <PanelIconButton
@@ -271,7 +278,6 @@ export function ExplorerSearchRow({
 
 export function ExplorerRemoteTools({
   t,
-  hostBadge,
   searchToggle,
   active,
   bindingKey,
@@ -300,7 +306,6 @@ export function ExplorerRemoteTools({
   onOpenTransfers,
 }: {
   t: Translate;
-  hostBadge?: ReactNode;
   searchToggle: ReactNode;
   active: boolean;
   bindingKey: string;
@@ -404,7 +409,6 @@ export function ExplorerRemoteTools({
 
   return (
     <div className="explorer-tools" role="toolbar" aria-label={t("explorer.chrome.tools")}>
-      {hostBadge}
       <div className="explorer-places" role="group" aria-label={t("explorer.chrome.places")}>
         <PanelIconButton
           title={t("explorer.paths")}

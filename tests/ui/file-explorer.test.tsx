@@ -495,7 +495,7 @@ describe("FileExplorer directory navigation", () => {
     expect(useSessionsStore.getState().hostFilePrefs["deploy@example:22"]?.favoritePaths).toEqual(["/srv/app"]);
   });
 
-  test("groups chrome into directory, search, and remote tool bands", async () => {
+  test("combines remote tools and source into the directory bar with optional search", async () => {
     useSessionsStore.setState({
       activeSessionId: "remote",
       hostFilePrefs: {},
@@ -523,7 +523,7 @@ describe("FileExplorer directory navigation", () => {
     expect(within(nav).getByRole("button", { name: "Refresh file list" })).toBeTruthy();
     expect(within(nav).queryByRole("button", { name: "Follow terminal directory" })).toBeNull();
     expect(within(nav).queryByRole("button", { name: "Show dotfiles" })).toBeNull();
-    expect(within(nav).queryByRole("button", { name: "Upload file…" })).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Upload file…" })).toBeTruthy();
 
     const toggle = screen.getByRole("button", { name: "Show file search" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -537,9 +537,9 @@ describe("FileExplorer directory navigation", () => {
     expect(within(search).queryByRole("button", { name: "Refresh file list" })).toBeNull();
 
     const tools = screen.getByRole("toolbar", { name: "Remote file tools" });
-    expect(within(tools).getByTitle("deploy@example").textContent).toBe("deploy@example");
+    expect(within(nav).getByTitle("deploy@example").textContent).toBe("deploy@example");
     expect(within(tools).getByRole("button", { name: "Hide file search" })).toBe(toggle);
-    expect(tools.nextElementSibling).toBe(nav);
+    expect(nav.contains(tools)).toBe(true);
     expect(nav.nextElementSibling).toBe(search);
     expect(within(tools).getByRole("group", { name: "Remote locations" })).toBeTruthy();
     expect(within(tools).getByRole("group", { name: "File transfers" })).toBeTruthy();

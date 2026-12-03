@@ -81,7 +81,7 @@ test("opening SSH does not depend on a presentation-mode restore", () => {
   });
 });
 
-test("titlebar workspace menu no longer offers Pure Mode", () => {
+test("titlebar offers persistent settings without Pure Mode", () => {
   render(
     <Titlebar
       sessions={[]}
@@ -97,9 +97,9 @@ test("titlebar workspace menu no longer offers Pure Mode", () => {
       onOpenSettings={() => {}}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.queryByRole("menuitem", { name: /Pure Mode/ })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Settings" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
 });
 
 test("command palette keeps mouse-free terminal recovery actions", () => {

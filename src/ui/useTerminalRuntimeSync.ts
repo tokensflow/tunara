@@ -4,7 +4,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { PtySession } from "@/modules/terminal/lib/pty-bridge";
 import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "./types";
-import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity } from "@/styles/terminalTheme";
+import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity, type TerminalPalette } from "@/styles/terminalTheme";
 import { requestGlobalTerminalAtlasRebuild } from "@/modules/terminal/lib/terminal-atlas-refresh";
 import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { isTypingOutsidePane, issueFocusReturnToken, runBindingAwareContinuation, setLogicalActiveTerminalPane } from "@/modules/terminal/lib/binding-aware-async-action";
@@ -36,6 +36,7 @@ interface TerminalRuntimeSyncOptions {
   optionAsMeta?: boolean;
   theme: ThemeType;
   accent: string;
+  terminalTheme?: TerminalPalette;
   backgroundOpacity?: number;
 }
 
@@ -56,6 +57,7 @@ export function useTerminalRuntimeSync({
   optionAsMeta = false,
   theme,
   accent,
+  terminalTheme,
   backgroundOpacity = 1,
 }: TerminalRuntimeSyncOptions) {
   const themeOpacity = terminalThemeOpacity(backgroundOpacity);
@@ -114,7 +116,7 @@ export function useTerminalRuntimeSync({
     term.options.macOptionIsMeta = optionAsMeta;
     const resolvedTheme = theme === "system" ? (systemIsDark ? "dark" : "light") : theme;
     term.options.allowTransparency = themeOpacity < 1;
-    term.options.theme = withBackgroundOpacity(getTerminalTheme(resolvedTheme, accent), themeOpacity);
+    term.options.theme = withBackgroundOpacity(getTerminalTheme(resolvedTheme, accent, terminalTheme), themeOpacity);
     term.options.minimumContrastRatio = getTerminalMinimumContrastRatio(resolvedTheme);
     try {
       fit?.fit();
@@ -135,5 +137,5 @@ export function useTerminalRuntimeSync({
     } catch {
       /* noop */
     }
-  }, [active, accent, themeOpacity, cursorBlink, cursorStyle, fitRef, fontFamily, fontSize, nerdFontFallback, optionAsMeta, ptyRef, screenReaderMode, scrollback, sessionId, systemIsDark, termReady, termRef, theme]);
+  }, [active, accent, terminalTheme, themeOpacity, cursorBlink, cursorStyle, fitRef, fontFamily, fontSize, nerdFontFallback, optionAsMeta, ptyRef, screenReaderMode, scrollback, sessionId, systemIsDark, termReady, termRef, theme]);
 }

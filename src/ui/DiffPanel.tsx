@@ -609,7 +609,7 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
         ) : loading && !statusIncomplete ? (
           <PanelLoadingState label={t("diff.loading")} />
         ) : notGit ? (
-          <PanelEmptyState label={t("diff.empty.not_git")} sublabel={displayPath} />
+          <PanelEmptyState compact={false} label={t("diff.empty.not_git")} sublabel={displayPath} action={<button type="button" className="panel-action-button" onClick={() => useUIStore.getState().setInspectorTab("files", { sessionId: session.id })}>{t("inspector.tab.files")}</button>} />
         ) : !hasChanges ? (
           !statusIncomplete && <PanelEmptyState icon={checkIcon} label={t("diff.empty.clean")} />
         ) : (

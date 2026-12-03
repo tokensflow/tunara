@@ -19,6 +19,7 @@ import {
 import { sessionTerminalMultiplexer, zellijSessionName } from "@/modules/session/terminal-multiplexer";
 import { useMultiplexerStatusPolling, type MultiplexerPollTarget } from "@/state/multiplexer-status";
 import { statusMultiplexer } from "@/modules/session/multiplexer-status";
+import { formatShortcut } from "./formatShortcut";
 
 // Session menu source anchors: label: t("sidebar.session.rename"), icon: "rename"; label: t("common.close_session"), icon: "close"
 interface DragState {
@@ -45,6 +46,7 @@ export function Sidebar({
   onCloseSession,
 }: SidebarProps) {
   const t = useT();
+  const commandShortcut = useUIStore((s) => s.keybindings.commandPalette);
   const [search, setSearch] = useState("");
   const [drag, setDrag] = useState<DragState | null>(null);
   const [reorderAnnouncement, setReorderAnnouncement] = useState("");
@@ -246,6 +248,7 @@ export function Sidebar({
               <CloseIcon size={11} strokeWidth={2.4} />
             </button>
           )}
+          {!search && <button type="button" className="sidebar-search-shortcut" onClick={() => useUIStore.getState().setOverlay("command-palette")} aria-label={t("sidebar.search.commands")} title={t("sidebar.search.commands")}><kbd>{formatShortcut(commandShortcut)}</kbd></button>}
         </div>
         {q && <div className="sidebar-div-3">{t("sidebar.search.no_drag")}</div>}
       </div>}

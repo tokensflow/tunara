@@ -20,6 +20,8 @@ test("contrastRatio computes WCAG relative luminance for hex pairs", () => {
 });
 
 function parseOklch(block, key) {
+  const alias = block.match(new RegExp(`${key}:\\s*var\\((--[\\w-]+)\\)`));
+  if (alias) return parseOklch(block, alias[1]);
   const match = block.match(new RegExp(`${key}:\\s*oklch\\(([\\d.]+)%\\s+([\\d.]+)\\s+([\\d.]+)\\)`));
   assert.ok(match, `missing OKLCH token ${key}`);
   return [Number(match[1]) / 100, Number(match[2]), Number(match[3])];
@@ -128,7 +130,7 @@ function mixHex(foreground, background, amount) {
 }
 
 test("theme-aware primary controls stay AA for the default slate accent", () => {
-  const accent = "#5b7fa6";
+  const accent = "#4976b0";
   for (const [name, dark] of [["light", false], ["dark", true]]) {
     const base = dark ? "#dfe6ed" : "#303a45";
     const text = dark ? "#252e38" : "#ffffff";
@@ -143,7 +145,7 @@ test("accent text and on-accent text stay AA for the default slate accent", () =
   const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
   const lightBlock = css.slice(css.indexOf(":root {"), css.indexOf(".dark {"));
   const darkBlock = css.slice(css.indexOf(".dark {"), css.indexOf(".hover-bg"));
-  const accent = "#5b7fa6";
+  const accent = "#4976b0";
   const surfaceKeys = ["--c-bg-white", "--c-bg-1", "--c-bg-2", "--c-bg-3", "--c-bg-hover"];
 
   for (const [theme, block, base, amount] of [["light", lightBlock, "#ffffff", 0.12], ["dark", darkBlock, "#18181b", 0.18]]) {
@@ -179,15 +181,16 @@ test("boot appearance helpers round-trip through localStorage", () => {
   try {
     persistBootAppearance({
       theme: "dark",
-      accent: "#5b7fa6",
+      accent: "#4976b0",
     });
     assert.equal(storage.get(BOOT_APPEARANCE_STORAGE_KEY), JSON.stringify({
       theme: "dark",
-      accent: "#5b7fa6",
+      accent: "#4976b0",
     }));
     assert.deepEqual(readBootAppearance(), {
       theme: "dark",
-      accent: "#5b7fa6",
+      terminalTheme: "default",
+      accent: "#4976b0",
     });
   } finally {
     globalThis.localStorage = original;
@@ -215,7 +218,8 @@ test("removed named themes in a boot cache fall back to System", () => {
     }));
     assert.deepEqual(readBootAppearance(), {
       theme: "system",
-      accent: "#5b7fa6",
+      terminalTheme: "default",
+      accent: "#4976b0",
     });
   } finally {
     globalThis.localStorage = original;
@@ -225,6 +229,7 @@ test("removed named themes in a boot cache fall back to System", () => {
 test("applyBootShellTint writes accent variables and strips leftover named-theme tokens", () => {
   const props = new Map([["--c-bg-1", "#1e1e2e"]]);
   const root = {
+    dataset: {},
     classList: {
       dark: false,
       toggle(_cls, on) {
@@ -241,10 +246,10 @@ test("applyBootShellTint writes accent variables and strips leftover named-theme
     },
   };
 
-  applyBootShellTint(root, "light", "#5b7fa6", false);
+  applyBootShellTint(root, "light", "#4976b0", false);
 
   assert.equal(root.classList.dark, false);
   assert.equal(props.get("--c-bg-1"), undefined);
-  assert.equal(props.get("--c-accent"), "#5b7fa6");
+  assert.equal(props.get("--c-accent"), "#4976b0");
   assert.ok(SHELL_TINT_KEYS.includes("--c-bg-1"));
 });

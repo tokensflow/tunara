@@ -2,9 +2,10 @@
 
 .inspector-toolbar {
   container: inspector-toolbar / inline-size;
-  min-height: 58px;
-  padding-inline: 16px 12px;
+  min-height: 42px;
+  padding-inline: 8px;
   gap: var(--sp-1);
+  border-bottom: 1px solid var(--c-border-1);
 }
 .inspector-tab-list {
   flex: 1;
@@ -14,8 +15,7 @@
   padding-block: 4px;
   white-space: nowrap;
 }
-.inspector-tab-indicator { top: -1px; }
-.inspector-files-tab .inspector-tab-indicator { top: -5px; }
+.inspector-tab-indicator { bottom: -1px; }
 
 @container inspector-toolbar (max-width: 252px) {
   .inspector-tab-list { column-gap: 4px; }
@@ -700,13 +700,16 @@
   min-width: 0;
   margin-bottom: var(--sp-2);
   border: 1px solid var(--c-border-1);
-  border-radius: 12px;
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-workspace);
 }
 .main-area-div-2 {
   flex: 1;
   position: relative;
   min-height: 0;
 }
+.terminal-workspace[data-sidebar-visible="false"] { margin-left: var(--sp-2); }
+.terminal-workspace { margin-right: var(--sp-2); }
 .main-area-div-3 {
   height: var(--h-statusbar);
   display: flex;
@@ -944,7 +947,15 @@
 .session-icon-div {
   position: relative;
   flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-btn);
+  background: color-mix(in srgb, var(--c-text-3) 7%, transparent);
 }
+.session-icon-div[data-kind="ssh"] { background: var(--c-accent-bg-light); }
+.session-icon-div[data-kind="agent"] { background: color-mix(in srgb, var(--session-icon-color) 10%, transparent); }
 .session-terminal-icon {
   width: 24px;
   height: 24px;
@@ -977,7 +988,7 @@
 .session-card-content {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   position: relative;
   z-index: 1;
 }
@@ -1285,9 +1296,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 3px 0 0 9px;
-  padding-left: 9px;
-  border-left: 1px solid var(--c-border-1);
+  margin: 4px 0 0;
+  padding-left: 0;
 }
 .sidebar-session-group-div-3 {
   height: 2px;
@@ -1371,11 +1381,24 @@
 .titlebar-impl-div {
   height: var(--h-titlebar);
   background: var(--c-workspace-rail);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 280px) minmax(76px, 1fr);
   align-items: center;
   flex-shrink: 0;
   position: relative;
 }
+.titlebar-leading { grid-column: 1; }
+.titlebar-trailing { grid-column: 3; justify-content: flex-end; }
+.titlebar-command-pill {
+  grid-column: 2;
+  justify-self: center;
+  border: 1px solid var(--c-border-1);
+  border-radius: var(--r-pill);
+  background: var(--c-workspace-field);
+  cursor: pointer;
+  color: var(--c-text-2);
+}
+.titlebar-panel-toggle[aria-pressed="true"] { color: var(--c-accent-text); background: var(--c-accent-bg-light); }
 .titlebar-impl-button {
   width: var(--w-titlebar-control);
   height: var(--h-titlebar-control);
