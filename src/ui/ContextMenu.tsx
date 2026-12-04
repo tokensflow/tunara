@@ -51,6 +51,8 @@ export function isMenuItem(entry: MenuEntry): entry is MenuItem {
 interface ContextMenuProps {
   items: MenuEntry[];
   position: { x: number; y: number };
+  /** "end" treats position.x as the menu's right edge, for menus dropped from a trailing button. */
+  align?: "start" | "end";
   onClose: () => void;
   terminalFocusReturnToken?: TerminalFocusReturnToken | null;
   returnFocusToken?: ModalFocusReturnToken;
@@ -96,6 +98,7 @@ function resolveFocusToken(token: ModalFocusReturnToken | undefined): HTMLElemen
 export function ContextMenu({
   items,
   position,
+  align = "start",
   onClose,
   terminalFocusReturnToken,
   returnFocusToken,
@@ -127,14 +130,14 @@ export function ContextMenu({
     const rect = el.getBoundingClientRect();
     const maxX = window.innerWidth - rect.width - MENU_VIEWPORT_MARGIN;
     const maxY = window.innerHeight - rect.height - MENU_VIEWPORT_MARGIN;
-    let x = position.x;
+    let x = align === "end" ? position.x - rect.width : position.x;
     let y = position.y;
     if (x > maxX) x = position.x - rect.width;
     if (y > maxY) y = position.y - rect.height;
     x = Math.max(MENU_VIEWPORT_MARGIN, Math.min(x, maxX));
     y = Math.max(MENU_VIEWPORT_MARGIN, Math.min(y, maxY));
     setPos((current) => current.x === x && current.y === y ? current : { x, y });
-  }, [items, position.x, position.y]);
+  }, [items, position.x, position.y, align]);
 
   useEffect(() => {
     onCloseRef.current = onClose;

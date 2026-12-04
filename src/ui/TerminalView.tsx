@@ -29,6 +29,8 @@ import { registerTerminalPasteProtection } from "@/modules/terminal/lib/terminal
 import { schedulePendingInput } from "@/modules/terminal/lib/terminal-pending-input";
 import { registerTerminalClipboardHandler } from "@/modules/terminal/lib/terminal-clipboard";
 import { registerTerminalDeviceAttributesHandler } from "@/modules/terminal/lib/terminal-device-attributes";
+import { registerTerminalColorSchemeHandler } from "@/modules/terminal/lib/terminal-color-scheme";
+import { registerTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
 import { registerTerminalOsc9Handler } from "@/modules/terminal/lib/terminal-osc9";
 import { parseTerminalNotificationOsc777 } from "@/modules/terminal/lib/terminal-notification"; import { observeTerminalResize } from "@/modules/terminal/lib/terminal-resize";
 import { createWebglAtlasRebuilder, recordTerminalAtlasOutputPressure, registerTerminalAtlasRebuilder, registerTerminalAtlasRefresh, requestGlobalTerminalAtlasRebuild } from "@/modules/terminal/lib/terminal-atlas-refresh";
@@ -395,6 +397,7 @@ function TerminalViewImpl({
       cleanups.push(() => scrollSnapshotDisposable.dispose());
       const resizeSnapshotDisposable = term.onResize(() => snapshotScheduler.scheduleViewport());
       cleanups.push(() => resizeSnapshotDisposable.dispose());
+      cleanups.push(registerTerminalGridSize(term, () => sessionIdRef.current));
       cleanups.push(snapshotScheduler.dispose);
       const cwd = dir === "~" ? undefined : dir;
       useSessionsStore.getState().handleConnectionEvent(sessionIdRef.current, {
@@ -536,12 +539,13 @@ function TerminalViewImpl({
         isOsc52ClipboardWriteAllowed: () => useUIStore.getState().terminalClipboardWrite,
         sendInput: writePty,
       }));
+      cleanups.push(registerTerminalColorSchemeHandler(term, { sendInput: writePty }));
       const resizePty = (cols: number, rows: number) => {
         ptyRef.current!.resize(cols, rows).catch(() => {
           /* Resize can race with process exit or pane teardown. */
         });
       };
-      const submitCommandBuffer = (submitted: string) => {
+      const submitCommandBuffer = (submitted: string) => { if (term.buffer.active.type === "alternate") return; // full-screen TUI input is not a shell command
         const trimmed = cleanTerminalText(submitted).trim();
         const currentAgent = getCurrentSession()?.agent;
         if (!currentAgent && trimmed) pendingSubmittedShellCommand = trimmed;

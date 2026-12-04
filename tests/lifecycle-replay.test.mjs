@@ -330,6 +330,12 @@ test("terminal input buffer handles editing keys and terminal escape noise", () 
     submissions: ["abcd"],
     bracketedPasteActive: false,
   });
+  // DECRQSS reply (DCS ... ST) emitted through onData must not leak "1$r0m".
+  assert.deepEqual(scanTerminalInputBuffer("", "ab\x1bP1$r0m\x1b\\cd\n"), {
+    buffer: "",
+    submissions: ["abcd"],
+    bracketedPasteActive: false,
+  });
   assert.deepEqual(scanTerminalInputBuffer("", "one\ntwo\r"), {
     buffer: "",
     submissions: ["one", "two"],
@@ -941,6 +947,10 @@ test("command palette surfaces recently used terminal directories without duplic
     { dir: "/tmp/project ", label: "project " },
   ]);
   assert.deepEqual(sanitizeRecentDirs(["   ", "/tmp/project "]), ["/tmp/project "]);
+  // One folder recorded as "~/…" by a config default and as an absolute path by OSC 7.
+  assert.deepEqual(collectRecentTerminalDirs(["~/Projects/aurora", "/Users/me/Projects/aurora/", "/Users/me/Projects/api"], "/Users/me/Projects/api"), [
+    { dir: "~/Projects/aurora", label: "aurora" },
+  ]);
 });
 
 test("command palette recent commands are deduped and prepared for safe prefill", () => {

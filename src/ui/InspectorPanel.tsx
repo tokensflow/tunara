@@ -24,7 +24,7 @@ import {
   PanelIconButton,
   PanelLoadingState,
 } from "./shared";
-import { DotsThree, Icon } from "@/ui/icons";
+import { DotsThree, GitBranch, Icon } from "@/ui/icons";
 import { ContextMenu } from "./ContextMenu";
 import { WorkspaceSourceChip } from "./WorkspaceSource";
 import { currentWorkspaceWorktree } from "@/modules/git/workspace-context";
@@ -210,7 +210,9 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
     || (!session.workspace && session.branch),
   );
   const showScopeDescription = showSourceSummary || isRemote;
-  const showContextBar = showSourceSummary || (isRemote && tab !== "files");
+  // Files and Changes keep the same header height: the titlebar already names the
+  // host, so neither repeats it in a separate row (the scope stays in aria-describedby).
+  const showContextBar = isRemote && tab !== "files" && tab !== "changes";
   const scopeTitle = `${session.dir}\n${t(scopeDescriptionKey)}`;
 
   useTabIndicator(tabListRef, indicatorRef, tab);
@@ -338,7 +340,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
               <WorkspaceSourceChip session={session} />
               {!session.workspace && session.branch && (
                 <span className="inspector-source-branch">
-                  ⎇ {session.branch}
+                  <Icon icon={GitBranch} size={12} /><span className="inspector-source-branch-name">{session.branch}</span>
                 </span>
               )}
             </div>

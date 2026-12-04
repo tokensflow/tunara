@@ -235,6 +235,7 @@ test("Settings opens and every section is reachable", async ({ page, backend }) 
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Appearance", exact: true })).toBeInViewport();
+  await dialog.getByRole("navigation").getByRole("button", { name: "General", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Default folder" })).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Open config file" })).toBeInViewport();
   const advanced = dialog.getByRole("button", { name: "Advanced", exact: true });

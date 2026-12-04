@@ -352,6 +352,8 @@ export async function openPty(
     cols,
     rows,
     cwd: cwd ?? null,
+    // Seeds COLORFGBG so TUIs that read it at startup match the applied theme.
+    colorScheme: typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light",
     onEvent: channel,
   });
   acknowledger.setId(id);

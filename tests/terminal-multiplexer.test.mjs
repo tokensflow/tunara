@@ -11,6 +11,8 @@ test("detects multiplexers by program name, not substrings", () => {
   assert.equal(detectTerminalMultiplexer("vim tmux.conf"), null);
   assert.equal(detectTerminalMultiplexer("herdr-notes"), null);
   assert.equal(detectTerminalMultiplexer(""), null);
+  assert.equal(detectTerminalMultiplexer("cd ~/Projects/aurora && herdr"), "herdr");
+  assert.equal(detectTerminalMultiplexer("tmux kill-server; vim notes.md"), null);
 });
 
 test("only a running, non-Agent session reports its multiplexer", () => {

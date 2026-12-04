@@ -818,10 +818,11 @@ export function SshConnect({ onClose }: SshConnectProps) {
                 <PanelEmptyState label={t(loadingConfig ? "ssh.config.loading" : configEntries.length > 0 ? "ssh.search_empty" : "ssh.config.empty")} compact />
               ))}
             </div>
-            <div id="ssh-connect-suggestions" className="ssh-connect-options" role="listbox" aria-label={t("ssh.source.saved")}>
+            <div id="ssh-connect-suggestions" className="ssh-connect-options" role="listbox" aria-label={t("ssh.source.saved")} hidden={savedSuggestions.length === 0}>
               {savedSuggestions.map(renderSuggestion)}
             </div>
-            {target.trim() && savedSuggestions.length === 0 && configMatches.length === 0 && !configOpen && !loadingConfig && (
+            {/* "No match" only means something when there are hosts to match; a first-time user typing a new target needs no warning. */}
+            {target.trim() && entries.length > 0 && savedSuggestions.length === 0 && configMatches.length === 0 && !configOpen && !loadingConfig && (
               <PanelEmptyState label={t("ssh.search_empty")} compact />
             )}
           </section>

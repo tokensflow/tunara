@@ -141,7 +141,7 @@ export function ResumeIcon({ size = 9 }: { size?: number }) {
   return <Icon icon={Play} size={size} weight="bold" />;
 }
 
-export function FolderIcon({ size = 16, color = "var(--c-text-4)" }: { size?: number; color?: string }) {
+export function FolderIcon({ size = 16, color = "var(--c-file-folder)" }: { size?: number; color?: string }) {
   return <Icon icon={FolderSimple} size={size} color={color} />;
 }
 

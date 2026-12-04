@@ -341,7 +341,7 @@ impl PtyState {
         Arc<Session>,
     ) {
         let channel = Channel::<PtyMessage>::new(|_| Ok(()));
-        let session = session::spawn(80, 24, None, channel, Some(logical_id), None)
+        let session = session::spawn(80, 24, None, channel, Some(logical_id), None, None)
             .expect("spawn binding fixture")
             .0;
         let binding = self
@@ -403,6 +403,7 @@ pub fn pty_open(
     cols: u16,
     rows: u16,
     cwd: Option<String>,
+    color_scheme: Option<String>,
     on_event: Channel<PtyMessage>,
 ) -> Result<u32, String> {
     if let Some(logical_id) = logical_session_id.as_deref() {
@@ -422,6 +423,9 @@ pub fn pty_open(
         on_event,
         logical_session_id.as_deref(),
         if sock.is_empty() { None } else { Some(sock) },
+        color_scheme
+            .as_deref()
+            .and_then(shell_init::colorfgbg_for_scheme),
     )
     .map_err(|e| {
         log::error!("pty_open failed: {e}");
@@ -526,7 +530,7 @@ mod tests {
 
     fn binding_test_session(logical_id: &str) -> Arc<Session> {
         let channel = Channel::<PtyMessage>::new(|_| Ok(()));
-        session::spawn(80, 24, None, channel, Some(logical_id), None)
+        session::spawn(80, 24, None, channel, Some(logical_id), None, None)
             .expect("spawn binding fixture")
             .0
     }
@@ -749,7 +753,7 @@ mod tests {
                 let _ = tx.send(body);
                 Ok(())
             });
-            let (session, _) = session::spawn(80, 24, None, channel, Some(&logical_id), None)
+            let (session, _) = session::spawn(80, 24, None, channel, Some(&logical_id), None, None)
                 .expect("spawn real local shell");
             let id = state.insert(session, Some(&logical_id));
             probes.push((id, marker, rx));
@@ -803,8 +807,9 @@ mod tests {
             let _ = tx.send(body);
             Ok(())
         });
-        let (session, _) = session::spawn(80, 24, None, channel, Some("m1-local-output"), None)
-            .expect("spawn real local shell");
+        let (session, _) =
+            session::spawn(80, 24, None, channel, Some("m1-local-output"), None, None)
+                .expect("spawn real local shell");
         session
             .write(
                 format!(

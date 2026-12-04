@@ -9,10 +9,14 @@ const MULTIPLEXER_LABELS: Record<TerminalMultiplexer, string> = {
   screen: "screen",
 };
 
-/** First program in a command line, skipping `VAR=value` prefixes, `env`, `exec` and `command`. */
+/**
+ * Program of the last command in a `&&` / `||` / `;` chain (the one left in the foreground, as in
+ * `cd repo && herdr`), skipping `VAR=value` prefixes, `env`, `exec` and `command`.
+ */
 export function detectTerminalMultiplexer(command: string | undefined): TerminalMultiplexer | null {
   if (!command) return null;
-  const words = command.trim().split(/\s+/);
+  const last = command.split(/&&|\|\||;/).map((part) => part.trim()).filter(Boolean).pop() ?? "";
+  const words = last.split(/\s+/);
   let index = 0;
   while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || ["env", "exec", "command"].includes(words[index]))) {
     index += 1;

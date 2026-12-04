@@ -20,7 +20,8 @@ import {
 } from "@/modules/session/split-layout";
 import { recordTerminalFocusIntent } from "@/modules/terminal/lib/binding-aware-async-action";
 import { ReaderPane } from "./ReaderPane";
-import { Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
+import { useTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
+import { GitBranch, Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
 
 function clearPendingInput(id: string) {
   useSessionsStore.getState().updateSession(id, { pendingInput: undefined, pendingInputSubmit: undefined });
@@ -173,6 +174,9 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
     return { display: "none" };
   }
 
+  const gridSize = useTerminalGridSize(active?.id);
+  const phase = active?.connection?.phase;
+  const connectionTone = !active?.remote || phase === "ready" ? "ok" : phase === "failed" || phase === "disconnected" || phase === "exited" ? "err" : "warn";
   return (
     <div
       data-terminal-canvas="workspace"
@@ -230,16 +234,35 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
         className="tunara-statusbar main-area-div-3"
         
       >
-        <span className="main-area-span" title={active?.dir ?? ""}>
+        <button
+          type="button"
+          className="main-area-span statusbar-path"
+          title={active?.dir ? `${active.dir} · ${t("statusbar.open_in_files")}` : undefined}
+          disabled={!active}
+          onClick={() => {
+            if (!active) return;
+            const ui = useUIStore.getState();
+            ui.setPanelVisible(true);
+            ui.setInspectorTab("files", { sessionId: active.id });
+          }}
+        >
           {compactPath(active?.dir ?? "")}
-        </span>
+        </button>
+        {active && (
+          <span className="statusbar-meta" data-tone={connectionTone}>
+            <span aria-hidden="true" className="statusbar-meta-dot" />
+            {active.remote ? t("workspace.ssh") : t("statusbar.local")}
+            {gridSize && <span className="statusbar-meta-size">{gridSize.cols}×{gridSize.rows}</span>}
+          </span>
+        )}
 
         {active?.branch && (
           <>
         <span aria-hidden="true" className="main-area-span-2" />
 
         <span className="main-area-span-3">
-          ⎇ {active.branch}
+          <Icon icon={GitBranch} size={12} />
+          <span className="statusbar-branch-name">{active.branch}</span>
         </span>
           </>
         )}

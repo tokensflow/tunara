@@ -18,7 +18,7 @@ export function useTheme() {
 
     const apply = (dark: boolean) => {
       applyBootShellTint(root, theme, accent, dark, terminalTheme);
-      const background = getTerminalTheme(dark ? "dark" : "light", accent, terminalTheme).background;
+      const background = getTerminalTheme(dark ? "dark" : "light", undefined, terminalTheme).background;
       root.style.setProperty("--terminal-canvas-bg", background);
       if (isMac) {
         const rgb = Number.parseInt(background.slice(1), 16);

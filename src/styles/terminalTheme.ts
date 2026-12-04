@@ -19,10 +19,10 @@ export const LIGHT_THEME = {
 };
 
 export const DARK_THEME = {
-  background: "#191e25",
+  background: "#12161c",
   foreground: "#dfe3e8",
   cursor: "#dfe3e8",
-  cursorAccent: "#191e25",
+  cursorAccent: "#12161c",
   selectionBackground: "#8fa9cc66",
   black: "#3d4550", red: "#f47067", green: "#8edb8c", yellow: "#e3b341",
   blue: "#6ea8fe", magenta: "#d2a8ff", cyan: "#56d4dd", white: "#dde2e8",
@@ -92,13 +92,33 @@ export function sanitizeTerminalPalette(value: unknown): TerminalPalette {
   return value === "warm-paper" || value === "nord" ? value : "default";
 }
 
+export interface PresetAccent {
+  accent: string;
+  /** Accent-coloured small text; omitted where tokens.css already fits. */
+  text?: string;
+  /** Text on an accent fill. */
+  onAccent?: string;
+}
+
+/** Each preset carries its own accent temperature so the shell, the selection
+ *  bar and the terminal selection change together with the canvas. */
+export const PRESET_ACCENTS: Readonly<Record<TerminalPalette, { light: PresetAccent; dark: PresetAccent }>> = Object.freeze({
+  default: { light: { accent: "#4976b0" }, dark: { accent: "#6ea3ec", text: "#8bb8f5", onAccent: "#0f1720" } },
+  "warm-paper": { light: { accent: "#9a6b35", text: "#7a5022", onAccent: "#ffffff" }, dark: { accent: "#c8945a", text: "#dcb07c", onAccent: "#1c140b" } },
+  nord: { light: { accent: "#5e81ac", text: "#46648c", onAccent: "#ffffff" }, dark: { accent: "#88c0d0", text: "#88c0d0", onAccent: "#1f2530" } },
+});
+
+export function presetAccent(palette: TerminalPalette, dark: boolean): PresetAccent {
+  return PRESET_ACCENTS[palette][dark ? "dark" : "light"];
+}
+
 export function getTerminalTheme(appTheme: ThemeType, accent?: string, palette: TerminalPalette = "default") {
   const dark = isDarkTheme(appTheme);
   const neutral = dark ? DARK_THEME : LIGHT_THEME;
   const surface = palette === "warm-paper"
     ? dark ? ["#24211e", "#e8e1d9"] : ["#fffdf8", "#302b25"]
     : palette === "nord"
-      ? dark ? ["#2e3440", "#eceff4"] : ["#f8fafc", "#2e3440"]
+      ? dark ? ["#222732", "#eceff4"] : ["#f8fafc", "#2e3440"]
       : null;
   const base = surface ? { ...neutral, background: surface[0], foreground: surface[1], cursor: surface[1], cursorAccent: surface[0] } : neutral;
   if (accent) {

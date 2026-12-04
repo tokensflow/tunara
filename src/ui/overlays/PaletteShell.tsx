@@ -48,7 +48,7 @@ export function PaletteShell({
           maxWidth: "90vw",
           maxHeight,
           background: "var(--c-bg-white)",
-          border: "1px solid var(--c-control-border)",
+          border: "1px solid var(--c-border-2)",
           borderRadius: "var(--r-overlay)",
           boxShadow: "var(--shadow-overlay)",
           zIndex: "var(--z-palette)",
@@ -91,7 +91,7 @@ export function PaletteInput({
 }: PaletteInputProps) {
   return (
     <input
-      className="ui-control palette-input-input"
+      className="ui-native-control palette-input-input"
       ref={inputRef}
       type="text"
       role="combobox"
@@ -111,8 +111,10 @@ export function PaletteInput({
       }}
       aria-label={ariaLabel}
       placeholder={placeholder}
-      spellCheck={spellCheck}
-      
+      spellCheck={spellCheck ?? false}
+      autoCorrect="off"
+      autoCapitalize="off"
+      autoComplete="off"
     />
   );
 }

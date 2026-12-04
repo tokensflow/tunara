@@ -11,6 +11,7 @@ import {
   type RemoteState,
 } from "@/modules/git/git-bridge";
 import { useSessionsStore } from "@/state/sessions";
+import { sshConnectInProgress } from "@/modules/session/sidebar-groups";
 import { useUIStore } from "@/state/ui";
 import { getNumberRecordValue, hasTrueRecordKey } from "@/state/record-keys";
 import { openInEditorWithToast } from "./lib/open-in-editor";
@@ -20,7 +21,7 @@ import { normalizeLocalRepoPath } from "@/modules/git/lib/path-normalize";
 import { currentWorkspaceWorktree } from "@/modules/git/workspace-context";
 import { summarizeChangedFiles } from "@/modules/session/session-insights";
 import { CloseIcon, RefreshIcon, PanelEmptyState, PanelIconButton, PanelLoadingState } from "./shared";
-import { ArrowSquareOut, CaretRight, Check, CopySimple, Icon } from "@/ui/icons";
+import { ArrowSquareOut, CaretRight, Check, CopySimple, FolderSimple, GitBranch, Icon } from "@/ui/icons";
 import { buildMiniDiffRows, collectHunkTexts, filterRowsByQuery } from "./lib/diff-parse";
 import { computeVirtualSlice } from "./lib/diff-virtual";
 import { highlightDiffBodies, type SyntaxSegment } from "@/modules/editor/syntax-highlight";
@@ -571,7 +572,7 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
       {!embedded && (
         <div className="diff-panel-div">
           <span className="diff-panel-span">{t("diff.title")}</span>
-          <span className="diff-panel-span-2">⎇ {branch || "-"}</span>
+          <span className="diff-panel-span-2"><Icon icon={GitBranch} size={12} />{branch || "-"}</span>
           {hasChanges && summary && (
             <span className="diff-panel-span-3">{summary}</span>
           )}
@@ -604,12 +605,14 @@ export function DiffPanel({ session, onClose, embedded }: DiffPanelProps) {
 
       <div data-diff-scroll-root  className="scroll-fade-y diff-panel-div-3">
         {statusIncomplete && <PanelEmptyState label={t("diff.mini.truncated")} />}
-        {remoteDisconnected ? (
+        {remoteDisconnected && sshConnectInProgress(session) ? (
+          <PanelLoadingState label={t("ssh.connecting")} />
+        ) : remoteDisconnected ? (
           <PanelEmptyState label={t("diff.empty.remote_unavailable")} sublabel={t("diff.empty.remote_unavailable_hint")} />
         ) : loading && !statusIncomplete ? (
           <PanelLoadingState label={t("diff.loading")} />
         ) : notGit ? (
-          <PanelEmptyState compact={false} label={t("diff.empty.not_git")} sublabel={displayPath} action={<button type="button" className="panel-action-button" onClick={() => useUIStore.getState().setInspectorTab("files", { sessionId: session.id })}>{t("inspector.tab.files")}</button>} />
+          <PanelEmptyState compact={false} label={t("diff.empty.not_git")} sublabel={displayPath} action={<button type="button" className="ui-button panel-empty-action" onClick={() => useUIStore.getState().setInspectorTab("files", { sessionId: session.id })}><Icon icon={FolderSimple} size={14} />{t("diff.empty.browse_files")}</button>} />
         ) : !hasChanges ? (
           !statusIncomplete && <PanelEmptyState icon={checkIcon} label={t("diff.empty.clean")} />
         ) : (

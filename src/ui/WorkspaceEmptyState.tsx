@@ -22,7 +22,7 @@ interface WorkspaceEmptyStateProps {
 interface LaunchButtonProps {
   icon: IconGlyph;
   label: string;
-  detail: string;
+  detail?: string;
   onClick: () => void;
   title?: string;
   variant?: "primary" | "action" | "row";
@@ -38,13 +38,13 @@ function LaunchButton({ icon, label, detail, onClick, title, variant = "row" }: 
       data-primary={variant === "primary" || undefined}
       title={title}
       aria-label={label}
-      aria-describedby={title ? undefined : detailId}
+      aria-describedby={title || !detail ? undefined : detailId}
       onClick={onClick}
     >
       <span className="workspace-empty-icon"><Icon icon={icon} size={isRow ? 14 : 16} /></span>
       <span className="workspace-empty-copy">
         <strong>{label}</strong>
-        <small id={detailId}>{detail}</small>
+        {detail && <small id={detailId}>{detail}</small>}
       </span>
       <Icon icon={isRow ? CaretRight : ArrowRight} className="workspace-empty-arrow" size={isRow ? 12 : 16} />
     </button>
@@ -119,13 +119,14 @@ export function WorkspaceEmptyState({
                   {hosts.map((entry) => {
                     const { profile } = entry;
                     const endpoint = `${profile.user}@${profile.host}${profile.port === 22 ? "" : `:${profile.port}`}`;
+                    const label = hostProfileButtonLabel(profile);
                     return (
                       <LaunchButton
                         key={`${entry.key}:${profile.host}`}
                         icon={HardDrives}
                         title={endpoint}
-                        label={hostProfileButtonLabel(profile)}
-                        detail={endpoint}
+                        label={label}
+                        detail={label === endpoint ? undefined : endpoint}
                         onClick={() => useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel))}
                       />
                     );

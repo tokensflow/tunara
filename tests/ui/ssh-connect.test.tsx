@@ -701,7 +701,7 @@ describe("SSH connection sheet", () => {
     render(<SshConnect onClose={vi.fn()} />);
     openAdvanced();
     fireEvent.change(document.getElementById("ssh-connect-port")!, { target: { value: "2200" } });
-    const lab = await within(screen.getByRole("listbox")).findByRole("option", { name: /Lab/ });
+    const lab = await within(await screen.findByRole("listbox")).findByRole("option", { name: /Lab/ });
     fireEvent.click(within(lab).getByRole("button", { name: /Lab/ }));
     expect((document.getElementById("ssh-connect-port") as HTMLInputElement).value).toBe("2222");
     fireEvent.change(hostInput(), { target: { value: "Other" } });

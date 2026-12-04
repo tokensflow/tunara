@@ -358,10 +358,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 data-herdr-blocked={paneSummary?.blocked ? "true" : undefined}
                 title={multiplexerHint}
                 className="session-card-meta-badge"
-                style={{
-                  color: paneSummary?.blocked ? "var(--c-warning-text)" : "var(--c-text-4)",
-                  background: paneSummary?.blocked ? "var(--c-warning-bg)" : "var(--c-bg-3)",
-                }}
+                style={paneSummary?.blocked ? { color: "var(--c-warning-text)", background: "var(--c-warning-bg)", borderColor: "transparent" } : undefined}
               >
                 {multiplexerLabel}
               </span>

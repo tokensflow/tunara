@@ -51,7 +51,9 @@ export function sidebarCwdLabel(session: Pick<Session, "dir" | "remote">): strin
 /** Program name of the running foreground command, e.g. `vim` for `sudo vim /etc/hosts`. */
 export function sidebarActivityLabel(session: Pick<Session, "agent" | "runState" | "lastCommand">): string {
   if (session.agent || session.runState !== "running") return "";
-  const tokens = session.lastCommand?.trim().split(/\s+/) ?? [];
+  // In `cd repo && lazygit` the program left running is the last one in the chain.
+  const last = session.lastCommand?.split(/&&|\|\||;/).map((part) => part.trim()).filter(Boolean).pop();
+  const tokens = last?.split(/\s+/) ?? [];
   const program = tokens.find((token) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token) && token !== "sudo" && token !== "exec" && token !== "command");
   return program?.split("/").pop() ?? "";
 }
@@ -153,6 +155,12 @@ export function sshConnectionPhaseTone(
   if (phase === "failed" || phase === "disconnected" || phase === "exited") return "error";
   if (phase === "needsUserAction" || phase === "verifyingHostKey") return "warning";
   return "progress";
+}
+
+/** True while an SSH session is still connecting (no PTY yet, but not failed or closed). */
+export function sshConnectInProgress(session: Pick<Session, "remote" | "connection">): boolean {
+  const phase = sshCardConnectionPhase(session);
+  return phase !== null && sshConnectionPhaseTone(phase) !== "error";
 }
 
 export function localDirFromGroup(group: Pick<SidebarGroup, "kind" | "sessions">): string | null {

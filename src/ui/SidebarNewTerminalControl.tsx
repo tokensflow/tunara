@@ -18,9 +18,11 @@ export function SidebarNewTerminalControl({
   const [menu, setMenu] = useState<{ items: MenuEntry[]; position: { x: number; y: number } } | null>(null);
 
   const openNewMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+    // Drop the menu from the whole split button, right edges aligned, so it stays inside the sidebar.
+    const group = event.currentTarget.closest(".sidebar-new-terminal > div") ?? event.currentTarget;
+    const rect = group.getBoundingClientRect();
     setMenu({
-      position: { x: rect.right, y: rect.bottom },
+      position: { x: rect.right, y: rect.bottom + 4 },
       items: [
         ...(onNewTerminalInDirectory
           ? [{ id: "new-terminal-directory", label: t("titlebar.new_terminal_in_directory"), icon: "folder" as const, action: onNewTerminalInDirectory }]
@@ -58,7 +60,7 @@ export function SidebarNewTerminalControl({
           </Tooltip>
         </div>
       </div>
-      {menu && <ContextMenu items={menu.items} position={menu.position} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu items={menu.items} position={menu.position} align="end" onClose={() => setMenu(null)} />}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { useT } from "@/modules/i18n";
 import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
 import { getTerminalTheme, isDarkTheme } from "@/styles/terminalTheme";
-import { Segmented, Stepper } from "./controls";
+import { IS_MAC, Segmented, Stepper } from "./controls";
 import { Check, Icon } from "@/ui/icons";
 
 const presets = [
@@ -25,6 +25,8 @@ export function EverydayAppearance() {
   const fontSize = useUIStore((s) => s.fontSize);
   const setFontSize = useUIStore((s) => s.setFontSize);
   const nerdFontFallback = useUIStore((s) => s.nerdFontFallback);
+  const glass = useUIStore((s) => s.backgroundOpacity < 1);
+  const setWindowMaterial = useUIStore((s) => s.setWindowMaterial);
   const [fontDraft, setFontDraft] = useState(fontFamily);
   const composingFont = useRef(false);
   useEffect(() => { setFontDraft(fontFamily); }, [fontFamily]);
@@ -113,6 +115,23 @@ export function EverydayAppearance() {
               <Stepper display={`${fontSize} px`} valueMinWidth={40} decrementLabel={`${t("common.decrement")} · ${t("settings.appearance.font_size")}`} incrementLabel={`${t("common.increment")} · ${t("settings.appearance.font_size")}`} onDecrement={() => setFontSize(fontSize - 1)} onIncrement={() => setFontSize(fontSize + 1)} />
             </div>
           </div>
+          {IS_MAC && (
+            <div className="settings-material-row">
+              <div>
+                <h3 className="settings-layout-label">{t("settings.material.title")}</h3>
+                <p className="settings-layout-hint">{t("settings.material.hint")}</p>
+              </div>
+              <Segmented
+                ariaLabel={t("settings.material.title")}
+                options={[
+                  { id: "solid", label: t("settings.material.solid") },
+                  { id: "glass", label: t("settings.material.glass") },
+                ]}
+                value={glass ? "glass" : "solid"}
+                onChange={setWindowMaterial}
+              />
+            </div>
+          )}
         </div>
         <figure className="settings-preview" aria-labelledby="settings-preview-title">
           <figcaption>

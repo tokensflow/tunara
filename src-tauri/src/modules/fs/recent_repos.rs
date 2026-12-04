@@ -75,9 +75,34 @@ pub struct RecentGitRepo {
 pub fn fs_scan_recent_repos() -> Vec<RecentGitRepo> {
     let roots: Vec<PathBuf> = DEFAULT_ROOTS
         .iter()
-        .map(|root| expand_tilde(root))
+        .map(|root| on_disk_spelling(&expand_tilde(root)))
         .collect();
     scan_recent_git_repos_with(&roots, ScanLimits::default())
+}
+
+/// On case-insensitive volumes (the macOS default) `~/projects` also opens
+/// `~/Projects`, and every repo found under it would carry the lowercase
+/// spelling, which then shows up as a separate recent folder. Use the name the
+/// parent directory actually lists when only the case differs.
+fn on_disk_spelling(path: &Path) -> PathBuf {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return path.to_path_buf();
+    };
+    let Ok(entries) = fs::read_dir(parent) else {
+        return path.to_path_buf();
+    };
+    let wanted = name.to_string_lossy();
+    let mut case_match = None;
+    for entry in entries.flatten() {
+        let listed = entry.file_name();
+        if listed == name {
+            return path.to_path_buf();
+        }
+        if case_match.is_none() && listed.to_string_lossy().eq_ignore_ascii_case(&wanted) {
+            case_match = Some(listed);
+        }
+    }
+    case_match.map_or_else(|| path.to_path_buf(), |listed| parent.join(listed))
 }
 
 pub fn scan_recent_git_repos_with(roots: &[PathBuf], limits: ScanLimits) -> Vec<RecentGitRepo> {
@@ -225,7 +250,7 @@ fn mtime_millis(path: &Path) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{scan_recent_git_repos_with, ScanLimits};
+    use super::{on_disk_spelling, scan_recent_git_repos_with, ScanLimits};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -284,6 +309,15 @@ mod tests {
         let missing = dir.path.join("does-not-exist");
         let found = scan_recent_git_repos_with(&[missing], limits());
         assert!(found.is_empty());
+    }
+
+    #[test]
+    fn scan_roots_take_the_on_disk_spelling() {
+        let dir = TestDir::new();
+        fs::create_dir(dir.path.join("Projects")).unwrap();
+        assert_eq!(on_disk_spelling(&dir.path.join("projects")), dir.path.join("Projects"));
+        assert_eq!(on_disk_spelling(&dir.path.join("Projects")), dir.path.join("Projects"));
+        assert_eq!(on_disk_spelling(&dir.path.join("code")), dir.path.join("code"));
     }
 
     #[test]

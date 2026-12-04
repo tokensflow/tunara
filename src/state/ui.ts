@@ -32,11 +32,15 @@ import {
 } from "@/modules/session/reader-state";
 import { DEFAULT_ACCENT } from "@/styles/shell-tint-boot";
 import type { TerminalHostModifier } from "@/modules/terminal/lib/terminal-input-router";
+import { isDarkTheme } from "@/styles/terminalTheme";
 import {
   DEFAULT_TERMINAL_RENDERER,
   sanitizeTerminalRendererPreference,
   type TerminalRendererPreference,
 } from "@/modules/terminal/lib/terminal-renderer-policy";
+
+/** Light-glass default: enough tint to stay legible over busy wallpapers. */
+export const GLASS_BACKGROUND_OPACITY = 0.82;
 
 const REMOVED_TERMINAL_THEMES = [
   "catppuccin",
@@ -414,6 +418,7 @@ interface UIState extends AppearanceSettings {
   setTerminalRenderer: (renderer: TerminalRendererPreference) => void;
   setBackgroundOpacity: (opacity: number) => void;
   setBackgroundBlur: (enabled: boolean) => void;
+  setWindowMaterial: (material: "solid" | "glass") => void;
   resetAppearance: () => void;
   setLanguage: (lang: Language) => void;
 }
@@ -697,7 +702,16 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     setTerminalHostModifier: (terminalHostModifier) => set({ terminalHostModifier }),
     setTerminalOptionAsMeta: (terminalOptionAsMeta) => set({ terminalOptionAsMeta: typeof terminalOptionAsMeta === "boolean" ? terminalOptionAsMeta : DEFAULT_SETTINGS.terminalOptionAsMeta }),
     setTerminalRenderer: (terminalRenderer) => set({ terminalRenderer: sanitizeTerminalRendererPreference(terminalRenderer) }),
-    setBackgroundOpacity: (opacity) => set({ backgroundOpacity: sanitizeBackgroundOpacity(opacity) }),
+    // Turning transparency on in a light theme also turns on the native blur:
+    // an unblurred light window lets dark windows behind it grey the canvas.
+    setBackgroundOpacity: (opacity) => set((s) => {
+      const backgroundOpacity = sanitizeBackgroundOpacity(opacity);
+      const turningOn = s.backgroundOpacity >= 1 && backgroundOpacity < 1;
+      return turningOn && !isDarkTheme(s.theme) ? { backgroundOpacity, backgroundBlur: true } : { backgroundOpacity };
+    }),
+    setWindowMaterial: (material) => set((s) => material === "glass"
+      ? { backgroundOpacity: s.backgroundOpacity < 1 ? s.backgroundOpacity : GLASS_BACKGROUND_OPACITY, backgroundBlur: true }
+      : { backgroundOpacity: 1 }),
     setBackgroundBlur: (backgroundBlur) => set({ backgroundBlur: backgroundBlur === true }),
     resetAppearance: () => set({
       theme: DEFAULT_SETTINGS.theme,

@@ -44,8 +44,9 @@
   --c-bg-hover-solid: oklch(93.2% 0.006 250);
 
   /* Workspace planes; the canvas also backs the xterm palette in terminalTheme.ts. */
-  --c-workspace-rail-solid: oklch(94.2% 0.006 250);
-  --c-workspace-tools-solid: oklch(96.8% 0.005 250);
+  /* Porcelain: cool-grey shell, pure white canvas. */
+  --c-workspace-rail-solid: #eceff4;
+  --c-workspace-tools-solid: #f5f7fa;
   --c-workspace-canvas: var(--terminal-canvas-bg, #ffffff);
   --c-workspace-rail: var(--c-workspace-rail-solid);
   --c-workspace-tools: var(--c-workspace-tools-solid);
@@ -54,6 +55,9 @@
   --c-workspace-selection: var(--c-workspace-selection-solid);
   --shadow-workspace: 0 1px 2px rgb(15 23 42 / .04), 0 6px 20px -6px rgb(15 23 42 / .06);
   --c-search-recess: rgb(15 23 42 / .045);
+  /* Keycaps: a hairline and a 1px drop instead of a control-weight frame. */
+  --c-kbd-bg: color-mix(in oklch, var(--c-text-primary) 4%, var(--c-bg-white-solid));
+  --c-kbd-border: color-mix(in oklch, var(--c-text-primary) 12%, transparent);
 
   /* ── 线/边框 ── */
   --c-border-1: oklch(90.5% 0.006 250);
@@ -72,7 +76,9 @@
   --c-file-image: oklch(48% 0.07 330);
   --c-file-config: oklch(48% 0.07 280);
   --c-file-script: oklch(48% 0.07 145);
-  --c-file-log: oklch(48% 0.07 55);
+  --c-file-log: oklch(51% 0.08 60);
+  /* Folders read as the preset's accent, lighter than body text. */
+  --c-file-folder: color-mix(in oklch, var(--c-accent) 78%, var(--c-text-4));
 
   /* ── 语义色 ── */
   --c-success: #187257;
@@ -168,13 +174,17 @@
   --lh-ui: 1.4;
   --lh-copy: 1.55;
 
-  /* ── 圆角 ── */
-  --r-btn: 6px;
-  --r-input: 6px;
-  --r-menu: 6px;
-  --r-card: 10px;
-  --r-overlay: 16px;
-  --r-badge: 6px;
+  /* ── 圆角：4 级同心刻度 ── */
+  --r-sm: 4px;   /* 微标、kbd */
+  --r-md: 7px;   /* 按钮、输入框、列表行 */
+  --r-lg: 11px;  /* 卡片、画布、浮岛面板 */
+  --r-xl: 16px;  /* 弹窗 */
+  --r-btn: var(--r-md);
+  --r-input: var(--r-md);
+  --r-menu: var(--r-md);
+  --r-card: var(--r-lg);
+  --r-overlay: var(--r-xl);
+  --r-badge: var(--r-sm);
   --r-pill: 100px;
 
   /* ── 间距 ── */
@@ -271,7 +281,7 @@
   --h-btn-sm: 24px;
   --h-btn-md: 30px;
   --h-btn-lg: 34px;
-  --r-badge-sm: 4px;
+  --r-badge-sm: var(--r-sm);
 
   /* ── 命令面板 ── */
   --w-palette: 480px;
@@ -286,8 +296,13 @@
    Keep the dark/light condition weightless so the later translucent layer wins.
    Solid twins also feed opaque overlays when macOS vibrancy is enabled. */
 html[data-terminal-theme="warm-paper"]:where(:not(.dark)) {
-  --c-workspace-rail-solid: #eee9df;
-  --c-workspace-tools-solid: #f5f1e9;
+  --c-workspace-rail-solid: #efebe3;
+  --c-workspace-tools-solid: #f7f4ee;
+  --c-border-1: #e4ddd0;
+  --c-border-1-solid: #e4ddd0;
+  --c-border-2: #d8cfbf;
+  --c-border-2-solid: #d8cfbf;
+  --c-search-recess: rgb(60 44 24 / .05);
   --c-bg-white: #fffdf8;
   --c-bg-white-solid: #fffdf8;
   --c-bg-1: #f8f4ec;
@@ -300,6 +315,8 @@ html[data-terminal-theme="warm-paper"]:where(:not(.dark)) {
   --c-bg-hover-solid: #e8e1d6;
   --c-workspace-selection-solid: #fffdf8;
   --c-text-primary: #302b25;
+  /* Primary buttons mix the accent into a warm ink, not the cool default slate. */
+  --c-btn-primary-bg: #3b3026;
 }
 html:where(.dark)[data-terminal-theme="warm-paper"] {
   --c-workspace-rail-solid: #302c27;
@@ -315,6 +332,8 @@ html:where(.dark)[data-terminal-theme="warm-paper"] {
   --c-bg-hover: #403a33;
   --c-bg-hover-solid: #403a33;
   --c-text-primary: #e8e1d9;
+  --c-btn-primary-bg: #ece3d6;
+  --c-btn-primary-text: #2b241c;
 }
 html[data-terminal-theme="nord"]:where(:not(.dark)) {
   --c-workspace-rail-solid: #e5e9f0;
@@ -331,24 +350,27 @@ html[data-terminal-theme="nord"]:where(:not(.dark)) {
   --c-bg-hover-solid: #dce3ed;
   --c-workspace-selection-solid: #f8fafc;
   --c-text-primary: #2e3440;
+  --c-btn-primary-bg: #2e3440;
 }
+/* Dusk blue: Nord indigo-grey shell around a #222732 canvas. */
 html:where(.dark)[data-terminal-theme="nord"] {
-  --c-workspace-rail-solid: #3b4252;
-  --c-workspace-tools-solid: #343b49;
-  --c-bg-white: #2e3440;
-  --c-bg-white-solid: #2e3440;
-  --c-bg-1: #343b49;
-  --c-bg-1-solid: #343b49;
-  --c-bg-2: #3b4252;
-  --c-bg-2-solid: #3b4252;
-  --c-bg-3: #434c5e;
-  --c-bg-3-solid: #434c5e;
-  --c-bg-hover: #4c566a;
-  --c-bg-hover-solid: #4c566a;
-  --c-border-1: #4c566a;
-  --c-border-1-solid: #4c566a;
-  --c-border-2: #606e85;
-  --c-border-2-solid: #606e85;
+  --c-workspace-rail-solid: #262c38;
+  --c-workspace-tools-solid: #2c3340;
+  --c-workspace-selection-solid: #343d4d;
+  --c-bg-white: #2a303d;
+  --c-bg-white-solid: #2a303d;
+  --c-bg-1: #2c3340;
+  --c-bg-1-solid: #2c3340;
+  --c-bg-2: #323a49;
+  --c-bg-2-solid: #323a49;
+  --c-bg-3: #3b4352;
+  --c-bg-3-solid: #3b4352;
+  --c-bg-hover: #3a4352;
+  --c-bg-hover-solid: #3a4352;
+  --c-border-1: #384152;
+  --c-border-1-solid: #384152;
+  --c-border-2: #4a5468;
+  --c-border-2-solid: #4a5468;
   --c-text-primary: #eceff4;
   --c-text-2: #d8dee9;
 }
@@ -392,7 +414,7 @@ html[data-reduce-motion] {
   --c-file-image: oklch(72% 0.07 330);
   --c-file-config: oklch(72% 0.07 280);
   --c-file-script: oklch(72% 0.07 145);
-  --c-file-log: oklch(72% 0.07 55);
+  --c-file-log: oklch(76% 0.08 60);
 
   --c-bg-white: oklch(22% 0.013 255);
   --c-bg-white-solid: oklch(22% 0.013 255);
@@ -407,9 +429,10 @@ html[data-reduce-motion] {
   --c-bg-3-solid: oklch(29.5% 0.016 255);
   --c-bg-hover: oklch(31.5% 0.016 255);
   --c-bg-hover-solid: oklch(31.5% 0.016 255);
-  --c-workspace-rail-solid: oklch(25.5% 0.016 255);
-  --c-workspace-tools-solid: oklch(24% 0.015 255);
-  --c-workspace-canvas: var(--terminal-canvas-bg, #191e25);
+  /* Obsidian: deep carbon shell around a #12161c canvas. */
+  --c-workspace-rail-solid: #171b22;
+  --c-workspace-tools-solid: #1b2028;
+  --c-workspace-canvas: var(--terminal-canvas-bg, #12161c);
   --c-workspace-selection-solid: color-mix(in oklch, var(--c-text-primary) 9%, var(--c-workspace-rail-solid));
 
   --c-border-1: oklch(29% 0.014 255);
@@ -557,12 +580,39 @@ html[data-reduce-motion] {
 .split-handle-line { transition: background var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out); }
 
 .session-card {
+  --session-card-bg: var(--c-workspace-rail);
+  position: relative;
   border: 1px solid transparent;
   transition: background-color var(--dur-workspace) var(--ease-out);
   cursor: inherit;
 }
-.session-card:hover { background: var(--c-bg-hover); }
-.session-card:has(.session-card-select[aria-current="page"]) { background: var(--c-workspace-selection); border-color: var(--c-border-1); box-shadow: var(--shadow-card); }
+.session-card:hover { --session-card-bg: var(--c-bg-hover-solid); background: var(--c-bg-hover); }
+.session-card:has(.session-card-select[aria-current="page"]) {
+  --session-card-bg: var(--c-workspace-selection-solid);
+  background: var(--c-workspace-selection);
+  border-color: var(--c-border-1);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / .9);
+}
+.dark .session-card:has(.session-card-select[aria-current="page"]) { box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / .06); }
+/* 2.5px rounded accent bar marks the current session. */
+.session-card:has(.session-card-select[aria-current="page"])::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 12px;
+  bottom: 12px;
+  width: 2.5px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+}
+.session-state-dot--overlay {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px var(--session-card-bg, var(--c-workspace-rail));
+}
 .session-card-close:active { transform: scale(var(--press-scale)); }
 
 /* Context menu items */

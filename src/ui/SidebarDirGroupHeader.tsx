@@ -106,10 +106,11 @@ export function DirGroupHeader({
   return (
     <div
       className="dir-group-header"
+      data-kind={kind}
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
       role="group"
-      aria-label={`${kind === "ssh" ? `${label}, ${t("workspace.ssh")}` : pathTitle}, ${t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}`}
+      aria-label={`${kind === "ssh" ? `${pathTitle}, ${t("workspace.ssh")}` : pathTitle}, ${t("workspace.group_counts", { sessions: String(count), agents: String(agentCount) })}`}
       // The collapse button is the tab stop when present; key events still
       // bubble here for the keyboard context menu.
       tabIndex={onToggleCollapse ? undefined : 0}

@@ -1,5 +1,5 @@
 import type { RecentTerminalDir } from "../../ui/overlays/command-palette-recents.ts";
-import { collectRecentTerminalDirs } from "../../ui/overlays/command-palette-recents.ts";
+import { collectRecentTerminalDirs, recentDirKey } from "../../ui/overlays/command-palette-recents.ts";
 
 export interface NearbyGitRepo {
   path: string;
@@ -12,13 +12,13 @@ export function nearbyReposNotInRecents(
   suggested: readonly NearbyGitRepo[],
   limit = 6,
 ): NearbyGitRepo[] {
-  const seen = new Set(recents.map((entry) => normalizeDir(entry.dir)));
+  const seen = new Set(recents.map((entry) => recentDirKey(entry.dir)));
   const out: NearbyGitRepo[] = [];
   if (!Array.isArray(suggested)) return out;
   for (const repo of suggested) {
     const path = repo.path.trim();
     if (!path) continue;
-    const key = normalizeDir(path);
+    const key = recentDirKey(path);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
@@ -33,9 +33,4 @@ export function nearbyReposNotInRecents(
 
 export function emptyStateRecentDirs(recentDirs: string[], limit = 3): RecentTerminalDir[] {
   return collectRecentTerminalDirs(recentDirs, undefined, limit);
-}
-
-function normalizeDir(dir: string): string {
-  if (dir === "~") return "~";
-  return dir.replace(/\/+$/, "") || dir;
 }

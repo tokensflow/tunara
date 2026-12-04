@@ -83,7 +83,10 @@ export function TerminalSearchBar({
         }}
         aria-label={t("term.search.placeholder")}
         placeholder={t("term.search.placeholder")}
-        
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
+        autoComplete="off"
       />
 
       <div className="terminal-search-bar-div-2" />

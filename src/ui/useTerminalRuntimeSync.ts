@@ -4,7 +4,8 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { PtySession } from "@/modules/terminal/lib/pty-bridge";
 import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "./types";
-import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity, type TerminalPalette } from "@/styles/terminalTheme";
+import { notifyTerminalAppearance } from "@/modules/terminal/lib/terminal-color-scheme";
+import { getTerminalMinimumContrastRatio, getTerminalTheme, presetAccent, withBackgroundOpacity, type TerminalPalette } from "@/styles/terminalTheme";
 import { requestGlobalTerminalAtlasRebuild } from "@/modules/terminal/lib/terminal-atlas-refresh";
 import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { isTypingOutsidePane, issueFocusReturnToken, runBindingAwareContinuation, setLogicalActiveTerminalPane } from "@/modules/terminal/lib/binding-aware-async-action";
@@ -116,8 +117,11 @@ export function useTerminalRuntimeSync({
     term.options.macOptionIsMeta = optionAsMeta;
     const resolvedTheme = theme === "system" ? (systemIsDark ? "dark" : "light") : theme;
     term.options.allowTransparency = themeOpacity < 1;
-    term.options.theme = withBackgroundOpacity(getTerminalTheme(resolvedTheme, accent, terminalTheme), themeOpacity);
+    // Selection follows the preset's accent temperature, like the shell around it.
+    const presetSelection = presetAccent(terminalTheme ?? "default", resolvedTheme === "dark").accent;
+    term.options.theme = withBackgroundOpacity(getTerminalTheme(resolvedTheme, presetSelection, terminalTheme), themeOpacity);
     term.options.minimumContrastRatio = getTerminalMinimumContrastRatio(resolvedTheme);
+    notifyTerminalAppearance(term);
     try {
       fit?.fit();
       if (active && ptyRef.current) ptyRef.current.resize(term.cols, term.rows).catch(() => {});

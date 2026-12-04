@@ -56,7 +56,7 @@ test("provides separate terminal RGB and alpha values for WebKit without color-m
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setTheme("dark"));
-  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("25, 30, 37");
+  expect(style.getPropertyValue("--terminal-canvas-rgb")).toBe("18, 22, 28");
   expect(style.getPropertyValue("--window-bg-alpha")).toBe("0.3");
 
   act(() => useUIStore.getState().setBackgroundOpacity(1));
@@ -179,4 +179,20 @@ test("updates the clear contrast floor when system appearance changes", () => {
   } finally {
     matchMedia.mockRestore();
   }
+});
+
+test("turning transparency on in a light theme also turns on the native blur", () => {
+  const ui = useUIStore.getState();
+  act(() => { ui.setTheme("light"); ui.setBackgroundOpacity(1); ui.setBackgroundBlur(false); });
+  act(() => useUIStore.getState().setBackgroundOpacity(0.8));
+  expect(useUIStore.getState().backgroundBlur).toBe(true);
+
+  // An explicit opt-out while already translucent is kept, and dark themes are untouched.
+  act(() => useUIStore.getState().setBackgroundBlur(false));
+  act(() => useUIStore.getState().setBackgroundOpacity(0.7));
+  expect(useUIStore.getState().backgroundBlur).toBe(false);
+  act(() => { useUIStore.getState().setBackgroundOpacity(1); useUIStore.getState().setTheme("dark"); });
+  act(() => useUIStore.getState().setBackgroundOpacity(0.8));
+  expect(useUIStore.getState().backgroundBlur).toBe(false);
+  act(() => useUIStore.getState().setBackgroundOpacity(1));
 });

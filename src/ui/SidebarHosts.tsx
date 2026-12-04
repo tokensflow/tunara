@@ -7,7 +7,9 @@ import { representativeSession } from "@/modules/session/sidebar-groups";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import type { Session } from "./types";
 import { useSshProfilesPanel } from "./useSshProfilesPanel";
-import { CaretRight, HardDrives, Icon } from "@/ui/icons";
+import { CaretRight, HardDrives, Icon, Plus } from "@/ui/icons";
+import { useSessionsStore } from "@/state/sessions";
+import { Tooltip } from "./Tooltip";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { isFixedTerminalMenuEvent } from "@/modules/config/keybindings";
 
@@ -53,18 +55,6 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
       </button>
       {expanded && (
         <div className="sidebar-hosts-div">
-          <button
-            type="button"
-            className="hover-bg sidebar-hosts-manage"
-            aria-current={mainSurface === "ssh-hosts" ? "page" : undefined}
-            onClick={() => useUIStore.getState().openSshHosts()}
-          >
-            <span className="sidebar-hosts-manage-icon" aria-hidden="true">
-              <Icon icon={HardDrives} size={13} />
-            </span>
-            <span>{t("sidebar.hosts.manage")}</span>
-            <Icon icon={CaretRight} size={11} weight="bold" style={{ marginLeft: "auto" }} />
-          </button>
           {loading && profiles.length === 0 && <span className="sidebar-hosts-state" role="status">{t("sidebar.hosts.loading")}</span>}
           {!loading && profiles.length === 0 && <span className="sidebar-hosts-state">{t("sidebar.hosts.empty")}</span>}
           {visibleProfiles.map((entry) => {
@@ -78,9 +68,14 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
             const sources = [source === "saved" ? t("ssh.source.saved") : t("ssh.source.config")];
             if (entry.configProfile) sources.push(t("ssh.source.config"));
             const detail = [endpoint, ...sources].join(" · ");
+            const newOnHost = () => {
+              if (latest) useSessionsStore.getState().duplicateOnHost(latest.id);
+              else useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel));
+            };
             return (
+              <div key={`${entry.key}:${profile.host}`} className="sidebar-host-item">
               <button
-                key={`${entry.key}:${profile.host}`}
+                type="button"
                 className="hover-bg sidebar-host-row"
                 data-status={online ? "online" : connecting ? "connecting" : "offline"}
                 aria-label={name}
@@ -116,10 +111,16 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
                 <span className="sidebar-host-copy">
                   <strong>{name}</strong>
                   <small>
-                    <span className="sidebar-host-endpoint">:{profile.port} · SSH</span>
+                    <span className="sidebar-host-endpoint">{profile.user} · :{profile.port}</span>
                   </small>
                 </span>
               </button>
+              <Tooltip label={t("sidebar.session.duplicate_host")}>
+                <button type="button" className="sidebar-host-new hover-bg" aria-label={`${t("sidebar.session.duplicate_host")} · ${name}`} onClick={newOnHost}>
+                  <Icon icon={Plus} size={11} weight="bold" />
+                </button>
+              </Tooltip>
+              </div>
             );
           })}
           {profiles.length > visibleProfiles.length && (
@@ -127,6 +128,18 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
               {t("sidebar.hosts.more", { count: profiles.length - visibleProfiles.length })}
             </button>
           )}
+          <button
+            type="button"
+            className="hover-bg sidebar-hosts-manage"
+            aria-current={mainSurface === "ssh-hosts" ? "page" : undefined}
+            onClick={() => useUIStore.getState().openSshHosts()}
+          >
+            <span className="sidebar-hosts-manage-icon" aria-hidden="true">
+              <Icon icon={HardDrives} size={13} />
+            </span>
+            <span>{t("sidebar.hosts.manage")}</span>
+            <Icon icon={CaretRight} size={11} weight="bold" style={{ marginLeft: "auto" }} />
+          </button>
         </div>
       )}
       {menu && <ContextMenu items={menu.items} position={menu.position} returnFocusToken={menu.trigger} onClose={() => setMenu(null)} />}

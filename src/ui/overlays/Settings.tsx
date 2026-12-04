@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { confirm as tauriConfirmDialog } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
@@ -18,6 +18,18 @@ import { useAppUpdate } from "./useAppUpdate";
 import { Modal, MODAL_COLUMN_LAYOUT } from "./Modal";
 
 const advancedSections = ["appearance-options", "terminal", "ssh", "advanced"] as const;
+const navSections = [
+  { id: "appearance", label: "settings.section.appearance" },
+  { id: "general", label: "settings.nav.general" },
+  { id: "about", label: "settings.section.about" },
+  { id: "terminal", label: "settings.section.terminal" },
+  { id: "ssh", label: "settings.section.ssh" },
+  { id: "advanced", label: "settings.advanced.cli" },
+] as const;
+
+function scrollBehavior(): ScrollBehavior {
+  return document.documentElement.hasAttribute("data-reduce-motion") ? "auto" : "smooth";
+}
 
 function SettingsSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -78,6 +90,13 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [openConfigError, setOpenConfigError] = useState(false);
   const [section, setSection] = useState<string | null>(null);
+  const [currentSection, setCurrentSection] = useState("appearance");
+  const advancedRef = useRef<HTMLButtonElement>(null);
+  const goTo = (id: string) => {
+    if (advancedSections.some((target) => target === id)) setAdvancedOpen(true);
+    setCurrentSection(id);
+    setSection(id);
+  };
 
   useEffect(() => {
     const target = consumePendingSettingsSection();
@@ -90,17 +109,24 @@ export function Settings({ onClose }: { onClose: () => void }) {
     if (!section) return;
     const target = document.getElementById(`settings-section-${section}`);
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
+    target?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
     setSection(null);
   }, [section]);
 
   return (
-    <Modal labelledBy="settings-title" onRequestClose={onClose} initialFocus="container" className="settings-dialog" style={{ ...MODAL_COLUMN_LAYOUT, width: 860, maxWidth: "calc(100vw - 32px)" }}>
+    <Modal labelledBy="settings-title" onRequestClose={onClose} initialFocus="container" className="settings-dialog" style={{ ...MODAL_COLUMN_LAYOUT, width: 720, maxWidth: "calc(100vw - 32px)" }}>
+      <div className="settings-body">
+      <nav className="settings-nav" aria-label={t("settings.title")}>
+        <h1 id="settings-title">{t("settings.title")}</h1>
+        {navSections.map(({ id, label }) => (
+          <button key={id} type="button" className="settings-nav-item" aria-current={currentSection === id ? "true" : undefined} onClick={() => goTo(id)}>
+            {t(label)}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-main">
       <div className="settings-dialog-header">
-        <div>
-          <h1 id="settings-title">{t("settings.title")}</h1>
-          <p className="settings-layout-hint">{t("settings.everyday.subtitle")}</p>
-        </div>
+        <p className="settings-layout-hint">{t("settings.everyday.subtitle")}</p>
         <button type="button" onClick={onClose} aria-label={t("common.close")} className="settings-close hover-bg">
           <CloseIcon size={13} strokeWidth={2.2} />
         </button>
@@ -108,6 +134,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
 
       <div id="settings-tabpanel" className="scroll-fade-y">
         <EverydayAppearance />
+        <section id="settings-section-general" tabIndex={-1} className="settings-group" aria-label={t("settings.nav.general")}>
         <DefaultFolderSetting />
         <section className="settings-everyday-row" aria-labelledby="settings-shortcuts-title">
           <div>
@@ -135,6 +162,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             {t("settings.everyday.open_config")}
           </button>
         </section>
+        </section>
 
         <SettingsSection id="about" title={t("settings.section.about")}>
           <AppSettings {...appUpdate} />
@@ -147,7 +175,13 @@ export function Settings({ onClose }: { onClose: () => void }) {
           aria-controls="settings-advanced-panel"
           aria-labelledby="settings-advanced-title"
           aria-describedby="settings-advanced-hint"
-          onClick={() => setAdvancedOpen(!advancedOpen)}
+          ref={advancedRef}
+          onClick={() => {
+            const opening = !advancedOpen;
+            setAdvancedOpen(opening);
+            // Bring the revealed options into view instead of leaving them below the fold.
+            if (opening) requestAnimationFrame(() => advancedRef.current?.scrollIntoView?.({ block: "start", behavior: scrollBehavior() }));
+          }}
         >
           <svg aria-hidden="true" className="settings-advanced-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round">
             <path d="M2 5h12M2 11h12M6 3v4m4 2v4" />
@@ -166,6 +200,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="settings-dialog-footer">
         <kbd className="settings-key-hint">{t("common.escape")}</kbd>
         <button type="button" onClick={onClose} className="settings-done hover-primary">{t("common.done")}</button>
+      </div>
+      </div>
       </div>
     </Modal>
   );

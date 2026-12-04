@@ -19,10 +19,16 @@ for (const theme of ["Light", "Dark"] as const) {
       for (let cycle = 0; cycle < 2; cycle += 1) {
         await button.click();
         await expect(button).toHaveAttribute("aria-pressed", "true");
+        // Pressed toggles use the preset's on-accent ink (white on the light
+        // slate accent, dark ink on the brighter dark-theme accent).
         await expect.poll(async () => button.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return style.color;
-        })).toBe("rgb(255, 255, 255)");
+          const probe = document.createElement("span");
+          probe.style.color = "var(--c-on-accent)";
+          element.parentElement!.appendChild(probe);
+          const expected = getComputedStyle(probe).color;
+          probe.remove();
+          return getComputedStyle(element).color === expected;
+        })).toBe(true);
 
         const colors = await button.evaluate((element) => {
           const style = getComputedStyle(element);

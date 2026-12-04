@@ -7,7 +7,7 @@ import { tryGetCurrentWindow } from "@/ui/lib/current-window";
 import { handleBorderlessTitlebarMouseDown } from "@/ui/lib/titlebar-drag";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
-import { Gear, Icon, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
+import { CaretDown, Gear, Icon, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
 import {
   CONNECTION_TONE_COLORS,
   groupSessionsForSidebar,
@@ -260,6 +260,7 @@ function TitlebarImpl({
             kind={deviceCaption.kind}
             connectionPhase={deviceCaption.connectionPhase}
           />
+          <Icon icon={CaretDown} size={10} weight="bold" className="titlebar-command-chevron" aria-hidden="true" />
         </button>
       )}
 

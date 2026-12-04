@@ -57,7 +57,8 @@ export function scanTerminalInputBuffer(
     } else if (bracketedPasteActive && (ch === "\r" || ch === "\n")) {
       if (!(ch === "\n" && data[i - 1] === "\r")) nextBuffer += "\n";
     } else if (ch === ESC) {
-      i = data[i + 1] === "]"
+      // OSC and DCS (terminal replies such as DECRQSS) end with BEL or ST.
+      i = data[i + 1] === "]" || data[i + 1] === "P"
         ? skipOscSequence(data, i)
         : skipEscapeSequence(data, i);
     } else if (ch === "\r" || ch === "\n") {

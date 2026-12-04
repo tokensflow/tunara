@@ -13,15 +13,21 @@ export function collectRecentTerminalDirs(
   activeDir: string | undefined,
   limit = 5,
 ): RecentTerminalDir[] {
-  const seen = new Set<string>();
+  const seen = new Set<string>(activeDir ? [recentDirKey(activeDir)] : []);
   return recentDirs
     .flatMap((value) => {
       const dir = value;
-      if (!dir.trim() || dir === activeDir || seen.has(dir)) return [];
-      seen.add(dir);
+      const key = recentDirKey(dir);
+      if (!dir.trim() || seen.has(key)) return [];
+      seen.add(key);
       return [{ dir, label: formatRecentDirLabel(dir) }];
     })
     .slice(0, limit);
+}
+
+/** `~/x` and `/Users/me/x` (or `/home/me/x`) are one folder; a trailing slash is not a new one. */
+export function recentDirKey(dir: string): string {
+  return dir.replace(/^\/(Users|home)\/[^/]+(?=\/|$)/, "~").replace(/(.)\/+$/, "$1");
 }
 
 export function collectRecentTerminalCommands(

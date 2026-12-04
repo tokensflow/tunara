@@ -23,6 +23,7 @@ import { DotsThree, Icon, TerminalWindow } from "@/ui/icons";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
+import { sshConnectInProgress } from "@/modules/session/sidebar-groups";
 import { openResource, resourceRefForSession } from "@/modules/resources/resource-ref";
 import { openInEditorWithToast } from "./lib/open-in-editor";
 import { errorToast } from "./lib/error-toast";
@@ -125,6 +126,8 @@ export function FileExplorer({
   const remoteDisconnected = isRemote && remotePtyId === undefined;
   const remoteSession = useSessionsStore((state) => state.sessions.find((session) => session.id === sessionId));
   const remoteInfo = remoteSession?.remote;
+  // A first connect has no PTY yet either; say it is connecting instead of asking for a reconnect.
+  const remoteConnecting = remoteDisconnected && remoteSession !== undefined && sshConnectInProgress(remoteSession);
   const prefsKey = remoteInfo ? hostFilePrefsKey(remoteInfo) : null;
   const storedPrefs = useSessionsStore((state) => (prefsKey ? state.hostFilePrefs[prefsKey] : undefined));
   const hostPrefs = storedPrefs ?? emptyHostFilePrefs();
@@ -1554,7 +1557,9 @@ export function FileExplorer({
         data-nav={navDir}
         className="no-scrollbar scroll-fade-y"
       >
-        {remoteDisconnected && !hasCachedRemoteListing ? (
+        {remoteConnecting && !hasCachedRemoteListing ? (
+          <div className="explorer-state-shell"><PanelLoadingState label={t("ssh.connecting")} /></div>
+        ) : remoteDisconnected && !hasCachedRemoteListing ? (
           <div className="explorer-state-shell">
             <PanelEmptyState
               label={t("explorer.remote_unavailable")}

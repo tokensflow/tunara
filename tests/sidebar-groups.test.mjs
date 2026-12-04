@@ -143,6 +143,7 @@ test("sidebarActivityLabel names the running program only", () => {
   assert.equal(sidebarActivityLabel(local("a", "/p", { runState: "running", lastCommand: "FOO=1 sudo /usr/bin/vim /etc/hosts" })), "vim");
   assert.equal(sidebarActivityLabel(local("b", "/p", { runState: "idle", lastCommand: "vim" })), "");
   assert.equal(sidebarActivityLabel(local("c", "/p", { runState: "running", agent: "CC", lastCommand: "claude" })), "");
+  assert.equal(sidebarActivityLabel(local("d", "/p", { runState: "running", lastCommand: "cd ~/repo && lazygit" })), "lazygit");
 });
 
 test("sshConnectionPhaseTone keeps not-started sessions neutral and ready sessions green", () => {

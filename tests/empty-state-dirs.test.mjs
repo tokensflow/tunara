@@ -15,7 +15,8 @@ test("empty-state recents reuse the command-palette formatter and cap", () => {
 });
 
 test("nearby repos skip directories already shown as recents", () => {
-  const recents = emptyStateRecentDirs(["/Users/me/code/tunara", "/Users/me/dev/notes/"], 3);
+  // A recent recorded as "~/…" is the same folder as the scanner's absolute path.
+  const recents = emptyStateRecentDirs(["~/code/tunara", "/Users/me/dev/notes/"], 3);
   const nearby = nearbyReposNotInRecents(recents, [
     { path: "/Users/me/code/tunara", name: "tunara", mtime: 30 },
     { path: "/Users/me/dev/notes", name: "notes", mtime: 20 },

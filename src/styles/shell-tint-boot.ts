@@ -1,5 +1,5 @@
 import type { ThemeType } from "../ui/types.ts";
-import { SHELL_TINT_KEYS, sanitizeTerminalPalette, type TerminalPalette } from "./terminalTheme.ts";
+import { PRESET_ACCENTS, SHELL_TINT_KEYS, presetAccent, sanitizeTerminalPalette, type TerminalPalette } from "./terminalTheme.ts";
 
 /** localStorage key read by the synchronous index.html boot script. */
 export const BOOT_APPEARANCE_STORAGE_KEY = "tunara.boot.appearance";
@@ -77,7 +77,7 @@ function sanitizeBootAccent(_accent: unknown): string {
 export function applyBootShellTint(
   root: HTMLElement,
   theme: ThemeType,
-  accent: string,
+  _accent: string,
   systemDark = typeof window !== "undefined" && (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false),
   terminalTheme: TerminalPalette = "default",
 ): void {
@@ -88,9 +88,11 @@ export function applyBootShellTint(
   root.classList.toggle("dark", dark);
   root.dataset.terminalTheme = terminalTheme;
 
-  const nextAccent = sanitizeBootAccent(accent);
-  style.setProperty("--c-accent", nextAccent);
-  for (const [k, v] of Object.entries(deriveAccentVars(nextAccent, dark))) style.setProperty(k, v);
+  const preset = presetAccent(terminalTheme, dark);
+  style.setProperty("--c-accent", preset.accent);
+  for (const [k, v] of Object.entries(deriveAccentVars(preset.accent, dark))) style.setProperty(k, v);
+  if (preset.text) style.setProperty("--c-accent-text", preset.text); else style.removeProperty("--c-accent-text");
+  if (preset.onAccent) style.setProperty("--c-on-accent", preset.onAccent); else style.removeProperty("--c-on-accent");
 }
 
 export function persistBootAppearance(appearance: BootAppearance): void {
@@ -135,7 +137,7 @@ export function renderBootInlineScript(): string {
           var terminalTheme = stored && stored.terminalTheme ? stored.terminalTheme : "default";
           if (REMOVED.indexOf(terminalTheme) !== -1) theme = "system";
           if (theme !== "light" && theme !== "dark" && theme !== "system") theme = "system";
-          var accent = ${JSON.stringify(DEFAULT_ACCENT)};
+          var PRESETS = ${JSON.stringify(PRESET_ACCENTS)};
           var SHELL_TINT_KEYS = ${JSON.stringify(SHELL_TINT_KEYS)};
           var root = document.documentElement;
           root.dataset.terminalTheme = terminalTheme === "warm-paper" || terminalTheme === "nord" ? terminalTheme : "default";
@@ -143,7 +145,11 @@ export function renderBootInlineScript(): string {
           for (var i = 0; i < SHELL_TINT_KEYS.length; i++) style.removeProperty(SHELL_TINT_KEYS[i]);
           var dark = theme === "dark" ? true : theme === "light" ? false : systemDark;
           root.classList.toggle("dark", dark);
+          var preset = PRESETS[root.dataset.terminalTheme][dark ? "dark" : "light"];
+          var accent = preset.accent;
           style.setProperty("--c-accent", accent);
+          if (preset.text) style.setProperty("--c-accent-text", preset.text);
+          if (preset.onAccent) style.setProperty("--c-on-accent", preset.onAccent);
           var hex = parseInt(accent.slice(1), 16);
           var ar = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
           var base = dark ? [24, 24, 27] : [255, 255, 255];

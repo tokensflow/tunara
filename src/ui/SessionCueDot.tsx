@@ -35,15 +35,7 @@ export function SessionCueDot({
       data-session-cue={cue ?? undefined}
       data-tone={tone}
       aria-hidden="true"
-      className="session-state-dot"
-      style={{
-        ...(overlay
-          ? { position: "absolute", bottom: -2, right: -2 }
-          : { flexShrink: 0 }),
-        width: overlay ? 8 : 6,
-        height: overlay ? 8 : 6,
-        border: overlay ? "1.5px solid var(--c-workspace-rail)" : undefined,
-      }}
+      className={overlay ? "session-state-dot session-state-dot--overlay" : "session-state-dot"}
     />
   );
 }

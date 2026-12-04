@@ -1353,7 +1353,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(titlebar, /titlebar-command-pill/);
   assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);
-  assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 58px;[^}]*padding: 12px 16px;/s);
+  assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 44px;[^}]*padding: 6px 12px 6px 16px;/s);
   assert.match(sidebar, /className="sidebar-session-list no-scrollbar scroll-fade-y scroll-fade-sidebar"/);
   assert.match(sidebar, /const visibleSessionIds = groupEntries\.flatMap/);
   assert.match(sidebar, /const tabbableSessionId = visibleSessionIds\.includes\(activeSessionId\)/);
@@ -1605,7 +1605,7 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
   assert.equal(existsSync(resolve(root, "src/modules/terminal/lib/terminal-block-filter.ts")), false);
   assert.match(terminalRuntimeSync, /export function useTerminalRuntimeSync/);
   assert.match(terminalRuntimeSync, /const resolvedTheme = theme === "system"/);
-  assert.match(terminalRuntimeSync, /getTerminalTheme\(resolvedTheme, accent, terminalTheme\)/);
+  assert.match(terminalRuntimeSync, /getTerminalTheme\(resolvedTheme, presetSelection, terminalTheme\)/);
   assert.match(terminalWebgl, /export function useTerminalWebgl/);
   assert.match(terminalWebgl, /fitRef\?\.current\?\.fit\(\)/);
   assert.match(terminalWebgl, /ptyRef\?\.current\?\.resize\(term\.cols, term\.rows\)\?\.catch/);

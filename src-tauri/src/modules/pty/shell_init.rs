@@ -54,15 +54,42 @@ impl Shell {
     }
 }
 
+/// rxvt-style `COLORFGBG` ("fg;bg" ANSI slots) for the app's applied appearance.
+/// TUIs that cannot query OSC 11 (or start before the reply) read it once.
+pub fn colorfgbg_for_scheme(scheme: &str) -> Option<&'static str> {
+    match scheme {
+        "light" => Some("0;15"),
+        "dark" => Some("15;0"),
+        _ => None,
+    }
+}
+
+/// The shell's starting folder. A configured default folder or a recent folder can arrive as
+/// "~/…"; expand it rather than letting is_dir() fail and silently dropping the shell into $HOME.
+fn resolve_cwd(cwd: Option<String>) -> Option<PathBuf> {
+    cwd.map(|dir| crate::modules::util::expand_tilde_path(&dir))
+        .filter(|p| p.is_dir())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_dir())
+        })
+        .or_else(|| std::env::current_dir().ok())
+}
+
 pub fn build_command(
     cwd: Option<String>,
     session_id: Option<&str>,
     sock_path: Option<&str>,
+    colorfgbg: Option<&str>,
 ) -> Result<CommandBuilder, String> {
     let (shell, shell_path) = Shell::detect();
     let mut cmd = CommandBuilder::new(&shell_path);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
+    if let Some(value) = colorfgbg {
+        cmd.env("COLORFGBG", value);
+    }
     cmd.env("TUNARA_TERMINAL", "1");
     if let Some(sid) = session_id {
         cmd.env("TUNARA_SESSION_ID", sid);
@@ -74,16 +101,7 @@ pub fn build_command(
         }
     }
 
-    let resolved_cwd = cwd
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir())
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_dir())
-        })
-        .or_else(|| std::env::current_dir().ok());
-    if let Some(cwd) = resolved_cwd {
+    if let Some(cwd) = resolve_cwd(cwd) {
         cmd.cwd(cwd);
     }
 
@@ -207,8 +225,21 @@ fn write_if_changed(path: &Path, content: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::fish_quote_path;
+    use super::{fish_quote_path, resolve_cwd};
     use std::path::Path;
+
+    #[test]
+    fn resolve_cwd_expands_a_home_relative_folder() {
+        let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let name = format!(".tunara-cwd-test-{}", std::process::id());
+        let dir = home.join(&name);
+        std::fs::create_dir_all(&dir).unwrap();
+        let resolved = resolve_cwd(Some(format!("~/{name}")));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(resolved, Some(dir));
+    }
 
     #[test]
     fn fish_quote_path_wraps_plain_paths_in_single_quotes() {

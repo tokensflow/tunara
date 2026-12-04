@@ -234,7 +234,10 @@ export function Sidebar({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("sidebar.search.placeholder")}
             aria-label={t("sidebar.search.aria_label")}
-            
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            autoComplete="off"
           />
           {search && (
             <button
