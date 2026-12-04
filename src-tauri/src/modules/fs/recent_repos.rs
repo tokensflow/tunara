@@ -315,9 +315,18 @@ mod tests {
     fn scan_roots_take_the_on_disk_spelling() {
         let dir = TestDir::new();
         fs::create_dir(dir.path.join("Projects")).unwrap();
-        assert_eq!(on_disk_spelling(&dir.path.join("projects")), dir.path.join("Projects"));
-        assert_eq!(on_disk_spelling(&dir.path.join("Projects")), dir.path.join("Projects"));
-        assert_eq!(on_disk_spelling(&dir.path.join("code")), dir.path.join("code"));
+        assert_eq!(
+            on_disk_spelling(&dir.path.join("projects")),
+            dir.path.join("Projects")
+        );
+        assert_eq!(
+            on_disk_spelling(&dir.path.join("Projects")),
+            dir.path.join("Projects")
+        );
+        assert_eq!(
+            on_disk_spelling(&dir.path.join("code")),
+            dir.path.join("code")
+        );
     }
 
     #[test]
