@@ -55,15 +55,16 @@ under [`src/state/`](../src/state/) are `sessions` and `ui`;
 The macOS window is a Tauri overlay titlebar, not a fully borderless custom
 window. Native traffic lights come from [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json):
 `titleBarStyle: "Overlay"`, `hiddenTitle: true`, and
-`trafficLightPosition: { "x": 18, "y": 18 }`.
+`trafficLightPosition: { "x": 18, "y": 23 }`.
 
 The React titlebar height comes from [`src/styles/tokens.css`](../src/styles/tokens.css)
-(`--h-titlebar: 36px`). Raising this token adds visible blank space below the
-traffic lights. Tunara's custom titlebar controls are optically aligned in
+(`--h-titlebar: 44px`). Tunara's custom titlebar controls are optically aligned in
 [`src/ui/Titlebar.tsx`](../src/ui/Titlebar.tsx) with
-`MAC_TITLEBAR_CONTROL_Y_OFFSET = -1`. If the icons align with the traffic lights
-but the bottom of the titlebar still has excess whitespace, fix the structural
-height token first instead of repeatedly tuning the offset.
+`MAC_TITLEBAR_CONTROL_Y_OFFSET = -1`, which puts their centers about 21pt below
+the window top. The traffic light `y` moves the native buttons by the same amount
+it changes, so when the titlebar height changes, move `y` by the same delta as
+the controls' center (36px used `y: 18`; 44px uses `y: 23`) and check a macOS
+screenshot: the traffic lights and the titlebar icons should share a centerline.
 
 Dev and release can diverge here: `pnpm tauri dev` reads the current frontend
 through the dev server, while `/Applications/Tunara.app` and built `.app`

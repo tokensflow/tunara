@@ -337,7 +337,7 @@ test("mac window chrome aligns controls and hides main window on close while cle
   const defaultCapability = JSON.parse(read("src-tauri/capabilities/default.json"));
 
   assert.equal(tauri.app.windows[0].titleBarStyle, "Overlay");
-  assert.deepEqual(tauri.app.windows[0].trafficLightPosition, { x: 18, y: 18 });
+  assert.deepEqual(tauri.app.windows[0].trafficLightPosition, { x: 18, y: 23 });
   assert.ok(defaultCapability.permissions.includes("core:window:allow-hide"));
   assert.match(lib, /fn show_main_window\(app: &AppHandle, reason: &str\)/);
   assert.match(lib, /\.setup\(\|app\| \{[\s\S]*?show_main_window\(app\.handle\(\), "setup"\)/);
