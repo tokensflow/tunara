@@ -177,7 +177,9 @@ test("release metadata keeps versions and distribution identifiers aligned", () 
   assert.match(published.sha256, /^[a-f0-9]{64}$/);
   assert.equal(cask.match(/version "([^"]+)"/)[1], published.version);
   assert.equal(cask.match(/sha256 "([^"]+)"/)[1], published.sha256);
-  assert.equal(published.url, `https://github.com/24kHandsome1201/tunara/releases/download/v${published.version}/Tunara_${published.version}_aarch64.dmg`);
+  // The cask job records the asset URL GitHub reports, which follows the
+  // repository's current owner (24kHandsome1201/tunara is now tokensflow/tunara).
+  assert.match(published.url, new RegExp(`^https://github\\.com/(24kHandsome1201|tokensflow)/tunara/releases/download/v${published.version.replaceAll(".", "\\.")}/Tunara_${published.version.replaceAll(".", "\\.")}_aarch64\\.dmg$`));
   const parts = (value) => value.split(".").map(Number);
   const appParts = parts(version);
   const publishedParts = parts(published.version);
