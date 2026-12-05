@@ -8,6 +8,11 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-05
+
+### 修复
+- 修复 macOS 窗口红绿灯比标题栏按钮和居中胶囊高约 5pt、没有对齐的问题（自 3.4.1 标题栏加高到 44px 起出现）。
+
 ## [3.5.0] - 2026-12-05
 
 ### 新增
