@@ -12,15 +12,15 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const distDir = path.join(repoRoot, "dist");
 const assetsDir = path.join(distDir, "assets");
 
-// Baseline measured 2026-09-02 on redesign/perf-lazy after gating
-// benchmark hooks and lazy-loading Settings / SshConnect / DiffPanel.
-// Production `pnpm build` (Vite 7.3.6). Gzip uses node:zlib's gzip
+// Baseline re-measured 2026-12-05 at v3.5 (de1de6c): skins, window material
+// and terminal light/dark negotiation added ~2.2 kB gzip. Previous baseline:
+// 2026-09-02 on redesign/perf-lazy. Production `pnpm build` (Vite 7.3.6). Gzip uses node:zlib's gzip
 // (same algorithm as Vite's build reporter: promisify(gzip) from node:zlib).
 //
 // "Entry chunk" is the application bundle `App-*.js` that `src/main.tsx`
 // dynamically imports — not the 3 kB `main-*.js` boot stub in index.html.
-const ENTRY_CHUNK_GZIP_BASELINE = 170_176;
-const TOTAL_JS_GZIP_BASELINE = 420_242;
+const ENTRY_CHUNK_GZIP_BASELINE = 167_363;
+const TOTAL_JS_GZIP_BASELINE = 443_194;
 const GROWTH_FACTOR = 1.05;
 
 // On-demand TextMate grammars and the Shiki JS-regex engine. They must stay

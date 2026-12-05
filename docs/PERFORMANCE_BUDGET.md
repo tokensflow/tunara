@@ -98,8 +98,17 @@ Phosphor Icons (`@phosphor-icons/react`, imported per-icon from `/dist/ssr`) lan
 
 Still under the 5% cap; baseline constants were **not** raised.
 
-- After a production `pnpm build`, `App-*.js` gzip ≤ **170 176 × 1.05**.
-- Sum of gzip of every `dist/assets/*.js` ≤ **420 242 × 1.05**.
+### v3.5 re-measure (2026-12-05, de1de6c)
+
+v3.5 (skins, window material, terminal light/dark negotiation) pushed the total past the old cap: 440 950 B at v3.4.4 (ff4f13b) → **443 194 B** (+2 244; `App` +1 788, `Settings` +361). The growth is intentional, so the constants were re-measured at this commit:
+
+| Guard | Bytes | × 1.05 budget |
+| --- | ---: | ---: |
+| Entry = `App-*.js` | 167 363 | 175 731 |
+| Total `dist/assets/*.js` | 443 194 | 465 353 |
+
+- After a production `pnpm build`, `App-*.js` gzip ≤ **167 363 × 1.05**.
+- Sum of gzip of every `dist/assets/*.js` ≤ **443 194 × 1.05**.
 - `App-*.js` must not contain the string `Benchmark` (the GUI harness lives in a dynamic `benchmarks/` chunk that a normal production build never emits).
 - Re-measure and update the constants in `tests/bundle-budget.test.mjs` (and the tables here) only when the growth is intentional. Record date + commit.
 
