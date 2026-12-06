@@ -563,9 +563,8 @@ pub(crate) async fn upload_file(
     }
 
     let bulk = ssh.transfer_sftp().await?;
-    if !validate_opened_source_here && !bulk.supports_fsync() {
-        return Err("remote SFTP server does not support durable upload checkpoints".into());
-    }
+    let durable_checkpoints =
+        upload_checkpoints_are_durable(validate_opened_source_here, bulk.supports_fsync());
     let upload_path = if let Some((partial, offset)) = resume.clone() {
         if offset > total {
             return Err("upload resume offset exceeds source length".into());
@@ -688,11 +687,13 @@ pub(crate) async fn upload_file(
                 transferred = transferred.saturating_add(chunk.len() as u64);
                 content_hash.update(chunk);
             }
-            on_checkpoint(
-                &partial_path,
-                transferred,
-                format!("{:x}", content_hash.clone().finalize()),
-            )?;
+            if durable_checkpoints {
+                on_checkpoint(
+                    &partial_path,
+                    transferred,
+                    format!("{:x}", content_hash.clone().finalize()),
+                )?;
+            }
             on_progress(UploadProgress { transferred, total });
         }
         if let Some(initial_mode) = replacement_mode {
@@ -889,12 +890,30 @@ pub(crate) async fn legacy_upload_file(
     .await
 }
 
+/// Resume checkpoints are only recorded when the remote partial is durable at
+/// each one: the legacy path, or a server with `fsync@openssh.com`. Servers
+/// without it (Tailscale SSH among them) still upload — atomically, verified —
+/// but a failed upload restarts instead of resuming onto bytes that may be lost.
+fn upload_checkpoints_are_durable(legacy_path: bool, server_supports_fsync: bool) -> bool {
+    legacy_path || server_supports_fsync
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn servers_without_fsync_upload_without_resume_checkpoints() {
+        // Engine uploads (legacy_path = false) used to be refused outright on
+        // Tailscale SSH, whose SFTP server does not advertise fsync@openssh.com.
+        assert!(!upload_checkpoints_are_durable(false, false));
+        assert!(upload_checkpoints_are_durable(false, true));
+        assert!(upload_checkpoints_are_durable(true, false));
+    }
+
     #[test]
     fn upload_cancellation_registry_distinguishes_cancel_from_commit() {
         let cancelled = UploadRegistration::register("test-upload-cancel").unwrap();
