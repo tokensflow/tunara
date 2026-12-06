@@ -9,6 +9,7 @@ import {
   useTerminalWebgl,
   type TerminalWebglRenderer,
 } from "@/ui/useTerminalWebgl";
+import { useUIStore } from "@/state/ui";
 
 vi.mock("@/ui/lib/platform", () => ({ isMac: false }));
 
@@ -274,4 +275,26 @@ test("without an explicit policy the hook follows the persisted Settings rendere
   expect(webglInstances[0].dispose).toHaveBeenCalled();
   expect(terminal.refresh).toHaveBeenCalled();
   act(() => { useUIStore.getState().setTerminalRenderer("auto"); });
+});
+
+test("auto gives WebGL back to visible split siblings, not only the focused pane", async () => {
+  useUIStore.setState({ split: { root: {
+    type: "split", direction: "horizontal", ratio: 0.5,
+    first: { type: "pane", sessionId: "focused" },
+    second: { type: "pane", sessionId: "sibling" },
+  } } });
+  try {
+    const sibling = { current: null as TerminalWebglRenderer | null };
+    const hidden = { current: null as TerminalWebglRenderer | null };
+    render(<>
+      <Harness terminal={terminalStub()} sessionId="focused" preference="auto" />
+      <Harness terminal={terminalStub()} sessionId="sibling" active={false} preference="auto" webglRef={sibling} />
+      <Harness terminal={terminalStub()} sessionId="hidden" active={false} preference="auto" webglRef={hidden} />
+    </>);
+    await settleSelfCheck();
+    expect(sibling.current).not.toBeNull();
+    expect(hidden.current).toBeNull();
+  } finally {
+    useUIStore.setState({ split: { root: null } });
+  }
 });

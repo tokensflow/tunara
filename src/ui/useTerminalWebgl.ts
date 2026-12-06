@@ -6,6 +6,7 @@ import { fallbackTerminalContextIfCurrent, fallbackTerminalToDom } from "@/modul
 import { registerTerminalBenchmarkRendererControl, TERMINAL_BENCHMARK_MODE, TERMINAL_BENCHMARK_RENDERER_OVERRIDE } from "@/modules/terminal/lib/terminal-benchmark";
 import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
+import { splitLayoutSessionIds } from "@/modules/session/split-layout";
 import {
   decideTerminalRenderer,
   glyphSelfCheckKey,
@@ -194,6 +195,11 @@ export function useTerminalWebgl(
   const selfCheckKey = glyphSelfCheckKey(fontFamily, fontSize, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
   const selfCheck = selfCheckStatusFor(selfCheckKey);
   const decision = decideTerminalRenderer({ preference, selfCheck, gpuFault: health.gpuFault });
+  // Split siblings are on screen without being the focused pane. A font-size
+  // change sends every pane to DOM while the new self-check runs; without this
+  // only the focused pane came back to WebGL and the visible neighbours kept
+  // drawing box-drawing glyphs from the font, which leaves gaps between rows.
+  const onScreen = useUIStore((s) => active || splitLayoutSessionIds(s.split).includes(sessionId));
 
   useEffect(() => {
     if (!TERMINAL_BENCHMARK_MODE) return;
@@ -238,10 +244,10 @@ export function useTerminalWebgl(
       return;
     }
     if (existing) disposeEntry(sessionId, existing, "replaced renderer");
-    // A transparency change invalidates cached renderers even for inactive
-    // panes. Leave those panes on DOM until activation instead of keeping a
-    // renderer whose alpha mode no longer matches terminal.options.
-    if (!active) return;
+    // A transparency change invalidates cached renderers even for hidden
+    // panes. Leave those panes on DOM until they are shown instead of keeping
+    // a renderer whose alpha mode no longer matches terminal.options.
+    if (!onScreen) return;
 
     // Create a new WebGL context once the lazily loaded addon arrives; the
     // effect may have been superseded (pane closed, preference flipped) by then.
@@ -282,7 +288,7 @@ export function useTerminalWebgl(
       if (preference === "auto") setGpuHealth({ gpuFault: "init-failed" });
     });
     return () => { cancelled = true; };
-  }, [active, allowTransparency, decision, preference, sessionId, termRef, webglRef, termReady, fitRef, ptyRef]);
+  }, [active, allowTransparency, decision, onScreen, preference, sessionId, termRef, webglRef, termReady, fitRef, ptyRef]);
 
   // Release on unmount. Inactive terminals keep their context for fast
   // tab-switching; LRU eviction handles the cap.

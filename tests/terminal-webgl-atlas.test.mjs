@@ -201,7 +201,7 @@ test("WebGL cache reuse requires an exact transparency-mode match", async () => 
   assert.doesNotMatch(source, /!allowTransparency \|\| existing\.transparent/);
   assert.match(source, /if \(existing\.rendererRef\.current === existing\.addon\) existing\.rendererRef\.current = null/);
   assert.ok(
-    source.indexOf("if (existing)") < source.indexOf("if (!active) return"),
+    source.indexOf("if (existing)") < source.indexOf("if (!onScreen) return"),
     "inactive panes must discard a renderer whose alpha mode became stale",
   );
 });
