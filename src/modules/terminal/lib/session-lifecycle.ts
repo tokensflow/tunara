@@ -4,6 +4,7 @@ import { initialAgentActivity, isAgentShellTitle, tracksAgentActivity } from "./
 import { t } from "../../i18n/core.ts";
 import { formatElapsed } from "../../../ui/lib/elapsed.ts";
 import { sessionTerminalMultiplexer } from "../../session/terminal-multiplexer.ts";
+import { foregroundSshTarget } from "../../session/sidebar-groups.ts";
 
 export interface SessionLifecycleUpdate {
   patch: Partial<Session>;
@@ -155,8 +156,9 @@ export function commandDetectedUpdate(
   now = Date.now(),
 ): SessionLifecycleUpdate | null {
   if (session?.agent || isPromptLikeShellTitle(command)) return null;
-  // Input typed inside a foreground multiplexer belongs to its panes, not the host shell.
-  if (session && sessionTerminalMultiplexer(session)) return null;
+  // Input typed inside a foreground multiplexer or ssh belongs to its panes or
+  // the remote shell, not the host shell.
+  if (session && (sessionTerminalMultiplexer(session) || foregroundSshTarget(session))) return null;
   return {
     patch: {
       lastCommand: command,

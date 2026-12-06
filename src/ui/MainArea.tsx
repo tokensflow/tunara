@@ -21,6 +21,7 @@ import {
 import { recordTerminalFocusIntent } from "@/modules/terminal/lib/binding-aware-async-action";
 import { ReaderPane } from "./ReaderPane";
 import { useTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
+import { foregroundSshTarget } from "@/modules/session/sidebar-groups";
 import { GitBranch, Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
 
 function clearPendingInput(id: string) {
@@ -170,6 +171,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   }
 
   const gridSize = useTerminalGridSize(active?.id);
+  const sshTarget = active ? foregroundSshTarget(active) : null;
   const phase = active?.connection?.phase;
   const connectionTone = !active?.remote || phase === "ready" ? "ok" : phase === "failed" || phase === "disconnected" || phase === "exited" ? "err" : "warn";
   return (
@@ -243,12 +245,12 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
             ui.setInspectorTab("files", { sessionId: active.id });
           }}
         >
-          {compactPath(active?.dir ?? "")}
+          {sshTarget ?? compactPath(active?.dir ?? "")}
         </button>
         {active && (
           <span className="statusbar-meta" data-tone={connectionTone}>
             <span aria-hidden="true" className="statusbar-meta-dot" />
-            {active.remote ? t("workspace.ssh") : t("statusbar.local")}
+            {active.remote || sshTarget ? t("workspace.ssh") : t("statusbar.local")}
             {gridSize && <span className="statusbar-meta-size">{gridSize.cols}×{gridSize.rows}</span>}
           </span>
         )}

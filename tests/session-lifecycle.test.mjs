@@ -219,6 +219,13 @@ test("commandDetectedUpdate ignores input typed inside a foreground multiplexer"
   assert.equal(commandDetectedUpdate(exited, "ls", NOW + 30)?.patch.lastCommand, "ls");
 });
 
+test("commandDetectedUpdate keeps a foreground ssh as the command while remote input is typed", () => {
+  const s = apply(baseSession(), commandDetectedUpdate(baseSession(), "ssh us-16gb", NOW));
+  assert.equal(commandDetectedUpdate(s, "echo hi", NOW + 10), null);
+  const exited = apply(s, commandFinishedUpdate(s, 0, true, NOW + 20));
+  assert.equal(commandDetectedUpdate(exited, "ls", NOW + 30)?.patch.lastCommand, "ls");
+});
+
 test("agents started inside a foreground multiplexer do not take over the host session", () => {
   for (const multiplexer of ["herdr", "tmux", "zellij"]) {
     const s = apply(baseSession(), commandDetectedUpdate(baseSession(), `${multiplexer} attach`, NOW));

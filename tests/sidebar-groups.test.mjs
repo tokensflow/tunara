@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  foregroundSshTarget,
   groupSessionsForSidebar,
   knownRemoteCwd,
   liveSessionsOnEndpoint,
@@ -149,4 +150,16 @@ test("sidebarActivityLabel names the running program only", () => {
 test("sshConnectionPhaseTone keeps not-started sessions neutral and ready sessions green", () => {
   assert.equal(sshConnectionPhaseTone("pending"), "neutral");
   assert.equal(sshConnectionPhaseTone("ready"), "success");
+});
+
+test("foregroundSshTarget names the host of an ssh still running in a local shell", () => {
+  const running = (lastCommand, patch = {}) => local("s", "/tmp", { runState: "running", lastCommand, ...patch });
+  assert.equal(foregroundSshTarget(running("ssh us-16gb")), "us-16gb");
+  assert.equal(foregroundSshTarget(running("cd ~ && ssh -p 2222 -i ~/.ssh/k me@box -t htop")), "me@box");
+  assert.equal(foregroundSshTarget(running("ssh -tA dmit")), "dmit");
+  assert.equal(foregroundSshTarget(running("sudo /usr/bin/ssh -o ProxyJump=dmit -- host")), "host");
+  assert.equal(foregroundSshTarget(running("ssh-keygen -t ed25519")), null);
+  assert.equal(foregroundSshTarget(running("echo ssh us-16gb")), null);
+  assert.equal(foregroundSshTarget(local("s", "/tmp", { runState: "idle", lastCommand: "ssh us-16gb" })), null);
+  assert.equal(foregroundSshTarget(running("ssh us-16gb", { remote: { host: "x", port: 22, user: "u" } })), null);
 });

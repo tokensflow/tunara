@@ -58,6 +58,29 @@ export function sidebarActivityLabel(session: Pick<Session, "agent" | "runState"
   return program?.split("/").pop() ?? "";
 }
 
+// ssh(1) options that consume the next word, so it is not mistaken for the host.
+const SSH_OPTIONS_WITH_VALUE = new Set("BbcDEeFIiJLlmOoPpQRSWw".split(""));
+
+/**
+ * Destination of an `ssh` typed into a local shell and still in the
+ * foreground (`ssh us-16gb`, `ssh -p 2222 me@box`), so the status bar can stop
+ * claiming the pane is local. Tunara-managed SSH sessions carry `remote`
+ * instead and never reach this.
+ */
+export function foregroundSshTarget(session: Pick<Session, "agent" | "runState" | "lastCommand" | "remote">): string | null {
+  if (session.remote || sidebarActivityLabel(session) !== "ssh") return null;
+  const last = session.lastCommand?.split(/&&|\|\||;/).map((part) => part.trim()).filter(Boolean).pop() ?? "";
+  const words = last.split(/\s+/);
+  for (let i = words.findIndex((word) => word.split("/").pop() === "ssh") + 1; i < words.length; i += 1) {
+    const word = words[i];
+    if (word === "--") return words[i + 1] ?? null;
+    if (!word.startsWith("-")) return word;
+    const flag = word.slice(1);
+    if (flag.length === 1 && SSH_OPTIONS_WITH_VALUE.has(flag)) i += 1;
+  }
+  return null;
+}
+
 export function groupSessionsForSidebar(sessions: readonly Session[]): SidebarGroup[] {
   const groups = new Map<string, SidebarGroup>();
   for (const session of sessions) {
