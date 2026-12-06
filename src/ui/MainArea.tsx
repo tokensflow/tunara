@@ -64,16 +64,12 @@ function SplitIcon({ direction }: { direction: "columns" | "rows" | "single" }) 
 }
 
 function paneRectStyle(
-  pane: { x: number; y: number; width: number; height: number; parentDirection: "horizontal" | "vertical" },
-  active: boolean,
+  pane: { x: number; y: number; width: number; height: number },
 ): CSSProperties {
   const leftInset = pane.x > 0 ? 2.5 : 0;
   const topInset = pane.y > 0 ? 2.5 : 0;
   const rightInset = pane.x + pane.width < 1 ? 2.5 : 0;
   const bottomInset = pane.y + pane.height < 1 ? 2.5 : 0;
-  const activeMarker = pane.parentDirection === "horizontal"
-    ? "inset 2px 0 0 var(--c-accent)"
-    : "inset 0 2px 0 var(--c-accent)";
   return {
     position: "absolute",
     left: `calc(${pane.x * 100}% + ${leftInset}px)`,
@@ -87,7 +83,6 @@ function paneRectStyle(
     overflow: "hidden",
     borderRadius: "var(--r-btn)",
     zIndex: 1,
-    boxShadow: active ? activeMarker : "none",
   };
 }
 
@@ -150,7 +145,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   function terminalWrapperStyle(s: Session): CSSProperties {
     const pane = splitGeometry.panes[s.id];
     if (isSplit && pane) {
-      return paneRectStyle(pane, effectiveFocusedPaneId === s.id);
+      return paneRectStyle(pane);
     }
     if (!isSplit && s.id === activeSessionId) {
       return {
@@ -169,7 +164,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   function readerWrapperStyle(sessionId: string): CSSProperties {
     const pane = splitGeometry.panes[readerPaneId(sessionId)];
     if (isSplit && pane) {
-      return paneRectStyle(pane, effectiveFocusedPaneId === readerPaneId(sessionId));
+      return paneRectStyle(pane);
     }
     return { display: "none" };
   }
@@ -196,6 +191,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
               if (s.id !== activeSessionId) useSessionsStore.getState().setActive(s.id);
             }}
             className={isSplit ? "pane-focus-ring" : undefined}
+            data-pane-active={isSplit && effectiveFocusedPaneId === s.id ? splitGeometry.panes[s.id]?.parentDirection : undefined}
             style={terminalWrapperStyle(s)}
           >
             <TerminalPane session={s} isActive={effectiveFocusedPaneId === s.id} />
@@ -213,6 +209,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
               if (s.id !== activeSessionId) useSessionsStore.getState().setActive(s.id);
             }}
             className="pane-focus-ring"
+            data-pane-active={effectiveFocusedPaneId === readerPaneId(s.id) ? splitGeometry.panes[readerPaneId(s.id)]?.parentDirection : undefined}
             style={readerWrapperStyle(s.id)}
           >
             <ReaderPane session={s} active={effectiveFocusedPaneId === readerPaneId(s.id)} />

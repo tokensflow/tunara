@@ -1385,8 +1385,8 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(globals, /:focus-visible \{[\s\S]*outline: 2px solid var\(--c-accent\)/);
   assert.match(sessionCard, /function TerminalProgressBar/);
   assert.match(sessionCard, /session\.terminalProgress && <TerminalProgressBar/);
-  assert.match(main, /inset 0 2px 0 var\(--c-accent\)/);
-  assert.match(main, /inset 2px 0 0 var\(--c-accent\)/);
+  assert.match(main, /data-pane-active=\{/);
+  assert.match(globals, /\.pane-focus-ring\[data-pane-active\]::after \{ opacity: 1; \}/);
   assert.doesNotMatch(main, /outline: .*var\(--c-accent\)/);
   assert.match(main, /function SplitIcon/);
   // Split-control labels are localized via i18n (no hardcoded Chinese in the component).

@@ -2772,9 +2772,22 @@ select:focus-visible {
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
 }
-.pane-focus-ring {
-  transition: box-shadow var(--dur-base) var(--ease-out);
+/* Focused split pane: a solid accent bar drawn above the terminal canvas
+   (an inset box-shadow painted under it and was nearly invisible). It sits on
+   the edge facing the split's divider, inset from the rounded corners. */
+.pane-focus-ring::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  border-radius: 1px;
+  background: var(--c-accent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
+.pane-focus-ring[data-pane-active]::after { opacity: 1; }
+.pane-focus-ring[data-pane-active="horizontal"]::after { left: 0; top: var(--sp-2); bottom: var(--sp-2); width: 2px; }
+.pane-focus-ring[data-pane-active="vertical"]::after { top: 0; left: var(--sp-2); right: var(--sp-2); height: 2px; }
 .overlay-backdrop {
   animation: fadeIn var(--dur-fast) var(--ease-out);
 }
