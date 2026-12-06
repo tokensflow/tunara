@@ -32,7 +32,7 @@ import { registerTerminalDeviceAttributesHandler } from "@/modules/terminal/lib/
 import { registerTerminalColorSchemeHandler } from "@/modules/terminal/lib/terminal-color-scheme";
 import { registerTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
 import { registerTerminalOsc9Handler } from "@/modules/terminal/lib/terminal-osc9";
-import { parseTerminalNotificationOsc777 } from "@/modules/terminal/lib/terminal-notification"; import { observeTerminalResize } from "@/modules/terminal/lib/terminal-resize";
+import { parseTerminalNotificationOsc777 } from "@/modules/terminal/lib/terminal-notification"; import { centerTerminalGridOnFit, observeTerminalResize } from "@/modules/terminal/lib/terminal-resize";
 import { createWebglAtlasRebuilder, recordTerminalAtlasOutputPressure, registerTerminalAtlasRebuilder, registerTerminalAtlasRefresh, requestGlobalTerminalAtlasRebuild } from "@/modules/terminal/lib/terminal-atlas-refresh";
 import { detectAgentCommand, parseAgentLifecycleOsc, PROMPT_READY_AGENTS, shouldUseStartupQuietReadyFallback, tracksAgentActivity } from "@/modules/terminal/lib/agent-lifecycle";
 import { createPromptAgentScreenStateTracker } from "@/modules/terminal/lib/terminal-prompt-agent-state";
@@ -145,7 +145,7 @@ function TerminalViewImpl({
         linkHandler: createTerminalHyperlinkHandler(openUrl, linkInputRef.current.shouldActivate),
       });
       termRef.current = term;
-      const fit = new FitAddon();
+      const fit = new FitAddon(); centerTerminalGridOnFit(fit, term);
       fitRef.current = fit;
       term.loadAddon(fit);
       term.open(containerRef.current);

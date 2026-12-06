@@ -58,3 +58,40 @@ export function observeTerminalResize({
     if (resizeTimer) clearTimeout(resizeTimer);
   };
 }
+
+/**
+ * Leading inset that centres the cell grid in its container. FitAddon floors
+ * the grid and reserves a 14px gutter for xterm's overlay scrollbar, so every
+ * leftover pixel used to land on the right and bottom. The fit wrapper below
+ * clears the inset before each fit, so the inset never changes cols/rows; the
+ * overlay scrollbar simply floats over the right margin while scrolling.
+ */
+export function centeredTerminalInset(available: number, cells: number, cellSize: number): number {
+  return Math.max(0, Math.floor((available - cells * cellSize) / 2));
+}
+
+/** Re-centre the grid after FitAddon picked cols/rows; no-op until the renderer has measured a cell. */
+function balanceTerminalInset(terminal: Terminal): void {
+  const element = terminal.element;
+  const parent = element?.parentElement;
+  const cell = (terminal as unknown as { _core?: { _renderService?: { dimensions?: { css?: { cell?: { width: number; height: number } } } } } })
+    ._core?._renderService?.dimensions?.css?.cell;
+  if (!element || !parent || !cell?.width || !cell.height) return;
+  const style = getComputedStyle(parent);
+  element.style.paddingLeft = `${centeredTerminalInset(parseInt(style.width), terminal.cols, cell.width)}px`;
+  element.style.paddingTop = `${centeredTerminalInset(parseInt(style.height), terminal.rows, cell.height)}px`;
+}
+
+/**
+ * Every caller fits through this addon, so centring the grid here covers window
+ * resizes, splits, font changes and renderer swaps alike. The previous inset is
+ * cleared first so FitAddon measures the full width.
+ */
+export function centerTerminalGridOnFit(fit: FitAddon, terminal: Terminal): void {
+  const fitGrid = fit.fit.bind(fit);
+  fit.fit = () => {
+    if (terminal.element) terminal.element.style.padding = "";
+    fitGrid();
+    balanceTerminalInset(terminal);
+  };
+}
