@@ -75,3 +75,14 @@ export function safeHistoryForTerminal(history: string, restoredLabel = ""): str
   if (!restoredLabel) return prefix;
   return `${prefix}\x1b[2m[${sanitizeTerminalHistoryText(restoredLabel)}]\x1b[0m\r\n`;
 }
+
+/**
+ * Serialized xterm state restores the old cursor (often mid-prompt) and may end
+ * in the alternate screen. Leave both before the new shell prints, or zsh's
+ * PROMPT_SP marks the partial line with a reverse-video `%`.
+ */
+export function localSnapshotForTerminal(serialized: string): string {
+  if (!serialized) return "";
+  const leaveAlternate = serialized.includes("\x1b[?1049h") ? "\x1b[?1049l" : "";
+  return `${serialized}${leaveAlternate}\x1b[0m\r\n`;
+}

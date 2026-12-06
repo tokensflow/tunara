@@ -5,7 +5,6 @@ import { KEYBINDING_ACTIONS, hasPlatformModKey, isFixedTerminalMenuEvent, isTerm
 import { nextAttentionSessionId } from "@/modules/session/session-attention";
 import { isMac } from "@/ui/lib/platform";
 import {
-  canSplitLayout,
   isReaderPaneId,
   sessionIdFromPaneId,
   splitFocusTarget,
@@ -79,11 +78,11 @@ export function useKeybindings() {
           break;
         case "splitHorizontal":
           ui.showTerminal();
-          if (canSplitLayout(ui.split)) st.splitWithNewSession("horizontal");
+          st.splitWithNewSession("horizontal");
           break;
         case "splitVertical":
           ui.showTerminal();
-          if (canSplitLayout(ui.split)) st.splitWithNewSession("vertical");
+          st.splitWithNewSession("vertical");
           break;
         case "focusSplitLeft":
         case "focusSplitRight":

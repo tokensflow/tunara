@@ -305,7 +305,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           {/* 行1: 标题；置顶是用户意图不是状态，视觉降到最低 */}
           <div className="session-card-impl-div-3">
             {session.pinned && (
-              <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-impl-span"><Icon icon={PushPin} size={10} weight="fill" /></span>
+              <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-impl-span"><Icon icon={PushPin} size={11} weight="bold" /></span>
             )}
             {editing ? (
               <input

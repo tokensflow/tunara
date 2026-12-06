@@ -66,3 +66,25 @@ describe("reorderInGroup", () => {
     expect(useSessionsStore.getState().workspacePersistenceRevision).toBe(0);
   });
 });
+
+describe("togglePinnedSession", () => {
+  test("pinning moves a session to the top of its own group only", () => {
+    useSessionsStore.getState().togglePinnedSession("a2");
+    expect(sidebarLayout()).toEqual([
+      { key: "local:/alpha", ids: ["a2", "a1"] },
+      { key: "local:/beta", ids: ["b1", "b2"] },
+    ]);
+    expect(useSessionsStore.getState().workspacePersistenceRevision).toBe(1);
+  });
+
+  test("unpinning drops below the sessions that stay pinned", () => {
+    useSessionsStore.setState({
+      sessions: [session("a1", "/alpha"), session("a2", "/alpha"), session("a3", "/alpha")],
+    });
+    useSessionsStore.getState().togglePinnedSession("a3");
+    useSessionsStore.getState().togglePinnedSession("a2");
+    expect(sidebarLayout()[0].ids).toEqual(["a2", "a3", "a1"]);
+    useSessionsStore.getState().togglePinnedSession("a2");
+    expect(sidebarLayout()[0].ids).toEqual(["a3", "a2", "a1"]);
+  });
+});

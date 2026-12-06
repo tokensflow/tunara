@@ -38,6 +38,20 @@ export function compactPanelAutoCollapseAction(
 }
 
 /**
+ * The sidebar likewise leaves a width where it could only float over the
+ * terminal (the Inspector yields first), and returns once it docks again.
+ */
+export function compactSidebarAutoCollapseAction(
+  input: AppShellLayoutInput,
+  autoCollapsed: boolean,
+): "collapse" | "restore" | null {
+  const wouldOverlay = resolveAppShellLayout({ ...input, sidebarVisible: true, panelVisible: false }).sidebarOverlay;
+  if (input.sidebarVisible && wouldOverlay) return "collapse";
+  if (!input.sidebarVisible && autoCollapsed && !wouldOverlay) return "restore";
+  return null;
+}
+
+/**
  * A resize can make two previously docked surfaces become drawers without a
  * user toggle. Close the Inspector first so compact windows never retain two
  * opposing drawers over the terminal or an open file.

@@ -66,7 +66,7 @@ export function TerminalSettings() {
           <span>{t("settings.appearance.host_modifier")}</span>
           <select
             id="terminal-host-modifier"
-            className="settings-control"
+            className="ui-control settings-control"
             value={terminalHostModifier}
             onChange={(event) => setTerminalHostModifier(event.target.value as "shift" | "meta" | "alt")}
           >

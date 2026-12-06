@@ -9,6 +9,7 @@ import {
   readerPaneId,
   removeReaderPane,
   removeSplitPane,
+  replaceTerminalWithReader,
   replaceSplitPane,
   sanitizeSplitLayout,
   setSplitRatioAt,
@@ -109,6 +110,27 @@ test("sanitization prunes invalid and duplicate panes without discarding the val
   assert.equal(split.root.ratio, 0.8);
 });
 
+test("a restored stand-in reader becomes its terminal again; a reader beside its terminal stays", () => {
+  // "a" had its terminal swapped for a reader (full layout); "b" has a reader next to its terminal.
+  const raw = {
+    type: "split",
+    direction: "horizontal",
+    ratio: 0.3,
+    first: { type: "reader", sessionId: "a" },
+    second: {
+      type: "split",
+      direction: "vertical",
+      ratio: 0.5,
+      first: { type: "pane", sessionId: "b" },
+      second: { type: "reader", sessionId: "b" },
+    },
+  };
+
+  const split = sanitizeSplitLayout(raw, new Set(["a", "b"]));
+  assert.deepEqual(splitLayoutLeafIds(split), ["a", "b", "reader:b"]);
+  assert.equal(split.root.ratio, 0.3);
+});
+
 test("inserting a reader pane sits to the right of its terminal at 40/60", () => {
   const split = insertReaderPane(emptySplitState(), "sess");
   assert.ok(split);
@@ -147,4 +169,21 @@ test("removing a session also drops its reader leaf", () => {
   assert.equal(removed.removed, true);
   assert.equal(splitLayoutHasReader(removed.split, "sess"), false);
   assert.equal(removed.split.root, null);
+});
+
+test("a full layout shows a reader in place of its terminal and swaps it back on close", () => {
+  const pane = (sessionId) => ({ type: "pane", sessionId });
+  const full = { root: {
+    type: "split", direction: "horizontal", ratio: 0.5,
+    first: { type: "split", direction: "vertical", ratio: 0.5, first: pane("a"), second: pane("b") },
+    second: { type: "split", direction: "vertical", ratio: 0.5, first: pane("c"), second: pane("d") },
+  } };
+  assert.equal(insertReaderPane(full, "b"), null);
+  const replaced = replaceTerminalWithReader(full, "b");
+  assert.deepEqual(splitLayoutLeafIds(replaced), ["a", readerPaneId("b"), "c", "d"]);
+  assert.equal(replaceTerminalWithReader(full, "missing"), null);
+  const restored = removeReaderPane(replaced, "b");
+  assert.equal(restored.removed, true);
+  assert.equal(restored.focusPaneId, "b");
+  assert.deepEqual(restored.split, full);
 });

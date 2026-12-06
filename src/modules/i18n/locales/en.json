@@ -229,6 +229,7 @@
   "settings.section.ssh": "Connections & transfers",
   "settings.section.about": "About",
   "settings.nav.general": "General",
+  "settings.nav.ssh": "SSH & transfers",
   "settings.material.title": "Window material",
   "settings.material.hint": "Light glass also turns on the native macOS blur so light themes stay clear.",
   "settings.material.solid": "Solid",

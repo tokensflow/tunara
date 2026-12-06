@@ -7,6 +7,7 @@ import { registerTerminalBenchmarkRendererControl, TERMINAL_BENCHMARK_MODE, TERM
 import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
 import { splitLayoutSessionIds } from "@/modules/session/split-layout";
+import { ATLAS_PRESSURE_QUIET_MS } from "@/modules/terminal/lib/terminal-atlas-refresh";
 import {
   decideTerminalRenderer,
   glyphSelfCheckKey,
@@ -280,6 +281,20 @@ export function useTerminalWebgl(
       } catch {
         /* fit/resize can race pane teardown */
       }
+      // A fresh atlas warms up in idle callbacks after its first frame, and
+      // addon-webgl 0.19 can leave cells on stale atlas pages after that
+      // (a missing glyph with an intact buffer). Focused panes recover on the
+      // next focus/output rebuild; static split siblings never do, so rebuild
+      // once after warm-up.
+      setTimeout(() => {
+        if (contextMap.get(sessionId)?.addon !== webgl) return;
+        try {
+          webgl.clearTextureAtlas();
+          if (term.rows > 0) term.refresh(0, term.rows - 1);
+        } catch {
+          /* renderer torn down */
+        }
+      }, ATLAS_PRESSURE_QUIET_MS);
     };
     loadWebglAddon().then(attachWebgl).catch((e) => {
       if (cancelled) return;

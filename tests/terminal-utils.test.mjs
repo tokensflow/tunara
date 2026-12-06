@@ -11,6 +11,7 @@ import { createTerminalOscGuard } from "../src/modules/terminal/lib/terminal-osc
 import {
   MAX_SAFE_TERMINAL_HISTORY_BYTES,
   captureSafeTerminalHistory,
+  localSnapshotForTerminal,
   safeHistoryForTerminal,
   sanitizeTerminalHistoryText,
   tailTerminalHistoryWithinUtf8Limit,
@@ -232,4 +233,13 @@ test("OSC guard turns tabs in window titles into spaces before xterm drops them"
   assert.equal(decoder.decode(guard.push(encoder.encode("\x1b]2;foo\tbar\t\tbaz\x07"))), "\x1b]2;foo bar  baz\x07");
   assert.equal(decoder.decode(guard.push(encoder.encode("\x1b]7;file:///a\tb\x07"))), "\x1b]7;file:///a\tb\x07");
   assert.equal(decoder.decode(guard.push(encoder.encode("plain\ttext"))), "plain\ttext");
+});
+
+test("local snapshot restore ends on a fresh line outside the alternate screen", () => {
+  assert.equal(localSnapshotForTerminal("~ % "), "~ % \x1b[0m\r\n");
+  assert.equal(
+    localSnapshotForTerminal("a\x1b[?1049h\x1b[Hherdr"),
+    "a\x1b[?1049h\x1b[Hherdr\x1b[?1049l\x1b[0m\r\n",
+  );
+  assert.equal(localSnapshotForTerminal(""), "");
 });

@@ -229,6 +229,7 @@
   "settings.section.ssh": "连接与传输",
   "settings.section.about": "关于本机",
   "settings.nav.general": "常规",
+  "settings.nav.ssh": "连接与传输",
   "settings.material.title": "窗口材质",
   "settings.material.hint": "轻盈毛玻璃会同时开启 macOS 原生磨砂，浅色不发灰。",
   "settings.material.solid": "纯净实色",

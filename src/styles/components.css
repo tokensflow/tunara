@@ -116,6 +116,7 @@
   color: var(--c-text-5);
   font-size: var(--fs-meta);
 }
+.forwarding-panel-li > span { color: var(--c-text-5); }
 .forwarding-panel-h3 {
   margin: 0;
   font-size: var(--fs-body);
@@ -132,6 +133,7 @@
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-card);
   background: var(--c-bg-1);
+  font-size: var(--fs-secondary);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -144,6 +146,8 @@
   flex-direction: column;
   min-height: 0;
 }
+.known-hosts-panel-toggle { display: contents; }
+.known-hosts-panel-toggle > * { cursor: pointer; }
 .known-hosts-panel-ul {
   list-style: none;
   margin: 0;
@@ -1018,6 +1022,13 @@ h2.markdown-heading {
   gap: 2px;
   padding: 0 6px;
   flex-shrink: 0;
+  container: reader-header / inline-size;
+}
+.reader-return-icon { display: none; }
+/* A narrow pane keeps the file name: "返回终端" collapses to its icon (title/aria-label stay). */
+@container reader-header (max-width: 420px) {
+  .reader-return-label { display: none; }
+  .reader-return-icon { display: block; }
 }
 .reader-pane-button {
   min-width: 0;
@@ -1031,6 +1042,7 @@ h2.markdown-heading {
   align-items: center;
   gap: 6px;
   border-radius: var(--r-btn);
+  overflow: hidden;
 }
 .reader-pane-span {
   font-size: var(--fs-secondary);
@@ -1043,7 +1055,11 @@ h2.markdown-heading {
   min-width: 0;
 }
 .reader-pane-span-2 {
-  flex-shrink: 0;
+  flex-shrink: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--c-text-4);
   font-size: var(--fs-meta);
 }
@@ -1158,9 +1174,8 @@ h2.markdown-heading {
   gap: 5px;
 }
 .session-card-impl-span {
-  color: var(--c-text-6);
+  color: var(--c-text-4);
   flex-shrink: 0;
-  opacity: 0.7;
   display: inline-flex;
 }
 .session-card-impl-input {
@@ -1380,7 +1395,11 @@ h2.markdown-heading {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  max-height: 40%;
+  max-height: min(40%, 220px);
+}
+/* Short windows: keep most of the height for the session list. */
+@media (max-height: 640px) {
+  .sidebar-hosts-section { max-height: 30%; }
 }
 .sidebar-hosts-button {
   display: flex;
@@ -1430,9 +1449,9 @@ h2.markdown-heading {
 /* src/ui/TerminalSearchBar.tsx */
 .terminal-search-bar-div {
   position: absolute;
-  top: 38px;
+  top: var(--sp-2);
   right: 12px;
-  left: 12px;
+  left: auto;
   max-width: max-content;
   z-index: var(--z-sticky);
   background: var(--c-bg-white);

@@ -24,6 +24,7 @@ function getSearchOptions({ useRegex, caseSensitive }: TerminalSearch) {
 
 export function useTerminalSearch(sessionId: string) {
   const searchAddonRef = useRef<SearchAddon | null>(null);
+  const searchTerminalRef = useRef<{ clearSelection(): void } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchOpenRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -39,8 +40,9 @@ export function useTerminalSearch(sessionId: string) {
     }
   }, []);
 
-  const registerSearchAddon = useCallback((searchAddon: SearchAddon) => {
+  const registerSearchAddon = useCallback((searchAddon: SearchAddon, terminal?: { clearSelection(): void }) => {
     searchAddonRef.current = searchAddon;
+    searchTerminalRef.current = terminal ?? null;
     return searchAddon.onDidChangeResults((e) => {
       if (e.resultCount === 0) setSearchCount({ current: 0, total: 0 });
       else setSearchCount({ current: e.resultIndex + 1, total: e.resultCount });
@@ -53,6 +55,8 @@ export function useTerminalSearch(sessionId: string) {
     setSearchOpen(false);
     setSearchCount(null);
     searchAddonRef.current?.clearDecorations();
+    // findNext selects the active match; a leftover selection reads as a stale highlight.
+    searchTerminalRef.current?.clearSelection();
     if (token) bindingAwareAsyncAction(token).focus();
   }, [sessionId]);
 

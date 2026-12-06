@@ -41,6 +41,7 @@ import { formatShortcut } from "../formatShortcut";
 import { filterCommandPaletteItems, parseCommandPaletteQuery, rankCommandPaletteItems, type CommandPaletteScope } from "./command-palette-filter";
 import { collectRecentTerminalCommands, collectRecentTerminalDirs } from "./command-palette-recents";
 import { useT } from "@/modules/i18n";
+import { translationsOf } from "@/modules/i18n/core";
 import {
   PaletteEmpty,
   PaletteFooter,
@@ -51,7 +52,7 @@ import {
   usePaletteFooterHints,
 } from "./PaletteShell";
 import { openNewTerminalDirectoryDialog } from "@/modules/session/new-terminal-directory";
-import { canSplitLayout, sessionIdFromPaneId, splitFocusTarget, type SplitFocusDirection } from "@/modules/session/split-layout";
+import { sessionIdFromPaneId, splitFocusTarget, type SplitFocusDirection } from "@/modules/session/split-layout";
 import { copyActiveTerminal, openTerminalMenu, safePasteActiveTerminal } from "@/modules/terminal/lib/terminal-action-registry";
 import { nextAttentionSessionId } from "@/modules/session/session-attention";
 import { requestTerminalScrollbackExport } from "@/modules/terminal/lib/terminal-export-file";
@@ -59,6 +60,7 @@ import { requestTerminalScrollbackExport } from "@/modules/terminal/lib/terminal
 interface Command {
   id: string;
   label: string;
+  keywords?: string[];
   subtitle?: string;
   shortcut?: string;
   icon?: React.ReactNode;
@@ -116,6 +118,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const commands = useMemo((): Command[] => {
     const cmds: Command[] = [];
     let idx = 0;
+    const labelled = (key: string) => ({ label: t(key), keywords: translationsOf(key) });
     const section = {
       recent: t("palette.section.recent"),
       terminal: t("palette.section.terminal"),
@@ -150,7 +153,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "new-terminal",
-      label: t("common.new_terminal"),
+      ...labelled("common.new_terminal"),
       shortcut: formatShortcut(keybindings.newTerminal),
       icon: <PaletteIcon icon={Plus} />,
       section: section.terminal,
@@ -166,7 +169,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "new-terminal-directory",
-      label: t("palette.cmd.new_terminal_in_directory"),
+      ...labelled("palette.cmd.new_terminal_in_directory"),
       icon: <PaletteIcon icon={FolderSimple} />,
       section: section.terminal,
       scopes: ["action", "terminal"],
@@ -180,7 +183,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "global-terminal-search",
-      label: t("palette.cmd.global_terminal_search"),
+      ...labelled("palette.cmd.global_terminal_search"),
       shortcut: formatShortcut(keybindings.globalTerminalSearch),
       icon: <PaletteIcon icon={MagnifyingGlass} />,
       section: section.terminal,
@@ -194,7 +197,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "open-ssh-hosts",
-      label: t("palette.cmd.open_ssh_hosts"),
+      ...labelled("palette.cmd.open_ssh_hosts"),
       icon: <PaletteIcon icon={HardDrives} />,
       section: section.ssh,
       scopes: ["action", "ssh"],
@@ -208,7 +211,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "new-ssh-session",
-      label: t("palette.cmd.new_ssh_session"),
+      ...labelled("palette.cmd.new_ssh_session"),
       icon: <PaletteIcon icon={TerminalWindow} />,
       section: section.ssh,
       scopes: ["action", "ssh"],
@@ -222,7 +225,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (activeSession?.remote) {
       cmds.push({
         id: "duplicate-ssh-host",
-        label: t("palette.cmd.duplicate_ssh_host"),
+        ...labelled("palette.cmd.duplicate_ssh_host"),
         icon: <PaletteIcon icon={TerminalWindow} />,
         section: section.ssh,
         scopes: ["action", "ssh"],
@@ -237,7 +240,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "focus-latest-attention",
-      label: t("palette.cmd.focus_latest_attention"),
+      ...labelled("palette.cmd.focus_latest_attention"),
       shortcut: formatShortcut(keybindings.focusLatestAttention),
       icon: <PaletteIcon icon={BellSimple} />,
       section: section.session,
@@ -260,7 +263,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (activeSession) {
       cmds.push({
         id: "copy-terminal-selection",
-        label: t("palette.cmd.copy_selection"),
+        ...labelled("palette.cmd.copy_selection"),
         shortcut: formatShortcut(keybindings.copySelection),
         icon: <PaletteIcon icon={CopySimple} />,
         section: section.terminal,
@@ -275,7 +278,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "safe-paste-terminal",
-        label: t("palette.cmd.safe_paste"),
+        ...labelled("palette.cmd.safe_paste"),
         shortcut: formatShortcut(keybindings.safePaste),
         icon: <PaletteIcon icon={ClipboardText} />,
         section: section.terminal,
@@ -290,7 +293,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "open-terminal-menu",
-        label: t("palette.cmd.open_terminal_menu"),
+        ...labelled("palette.cmd.open_terminal_menu"),
         shortcut: formatShortcut(keybindings.terminalMenu || "Shift+F10"),
         icon: <PaletteIcon icon={List} />,
         section: section.terminal,
@@ -305,7 +308,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "export-scrollback",
-        label: t("palette.cmd.export_scrollback"),
+        ...labelled("palette.cmd.export_scrollback"),
         icon: <PaletteIcon icon={DownloadSimple} />,
         section: section.terminal,
         scopes: ["action", "terminal"],
@@ -328,7 +331,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       if (activeIsLocal) {
         cmds.push({
           id: "new-terminal-current-dir",
-          label: t("palette.cmd.new_terminal_current_dir"),
+          ...labelled("palette.cmd.new_terminal_current_dir"),
           subtitle: activeSession.dir,
           icon: <PaletteIcon icon={FolderSimplePlus} />,
           section: section.terminal,
@@ -385,7 +388,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       if (activeIsLocal) {
         cmds.push({
           id: "refresh-git-current",
-          label: t("palette.cmd.refresh_git_current"),
+          ...labelled("palette.cmd.refresh_git_current"),
           subtitle: activeSession.dir,
           icon: <PaletteIcon icon={ArrowClockwise} />,
           section: section.files,
@@ -401,7 +404,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "open-session-changes",
-        label: t("palette.cmd.open_session_changes"),
+        ...labelled("palette.cmd.open_session_changes"),
         icon: <PaletteIcon icon={AlignLeftSimple} />,
         section: section.files,
         scopes: ["action", "files"],
@@ -411,7 +414,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "open-session-files",
-        label: t("palette.cmd.open_session_files"),
+        ...labelled("palette.cmd.open_session_files"),
         icon: <PaletteIcon icon={FolderSimple} />,
         section: section.files,
         scopes: ["action", "files"],
@@ -421,7 +424,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "open-session-preview",
-        label: t("palette.cmd.open_session_preview"),
+        ...labelled("palette.cmd.open_session_preview"),
         icon: <PaletteIcon icon={AppWindow} />,
         section: section.files,
         scopes: ["action", "files"],
@@ -432,7 +435,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       if (activeSession.remote) {
         cmds.push({
           id: "open-session-transfers",
-          label: t("palette.cmd.open_session_transfers"),
+          ...labelled("palette.cmd.open_session_transfers"),
           icon: <PaletteIcon icon={ArrowsDownUp} />,
           section: section.ssh,
           scopes: ["action", "ssh"],
@@ -441,7 +444,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         });
         cmds.push({
           id: "open-session-forwarding",
-          label: t("palette.cmd.open_session_forwarding"),
+          ...labelled("palette.cmd.open_session_forwarding"),
           icon: <PaletteIcon icon={ShareNetwork} />,
           section: section.ssh,
           scopes: ["action", "ssh"],
@@ -452,7 +455,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: activeSession.pinned ? "unpin-current-session" : "pin-current-session",
-        label: activeSession.pinned ? t("palette.cmd.unpin_current_session") : t("palette.cmd.pin_current_session"),
+        ...labelled(activeSession.pinned ? "palette.cmd.unpin_current_session" : "palette.cmd.pin_current_session"),
         icon: <PaletteIcon icon={PushPin} />,
         section: section.session,
         scopes: ["action", "session"],
@@ -466,7 +469,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "rename-current-session",
-        label: t("palette.cmd.rename_current_session"),
+        ...labelled("palette.cmd.rename_current_session"),
         icon: <PaletteIcon icon={NotePencil} />,
         section: section.session,
         scopes: ["action", "session"],
@@ -480,7 +483,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "close-current-session",
-        label: t("palette.cmd.close_current_session"),
+        ...labelled("palette.cmd.close_current_session"),
         shortcut: formatShortcut(keybindings.closeSession),
         icon: <PaletteIcon icon={X} />,
         section: section.session,
@@ -496,7 +499,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "toggle-sidebar",
-      label: t("palette.cmd.toggle_sidebar"),
+      ...labelled("palette.cmd.toggle_sidebar"),
       shortcut: formatShortcut(keybindings.toggleSidebar),
       icon: <PaletteIcon icon={SidebarSimple} />,
       section: section.layout,
@@ -507,7 +510,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "toggle-panel",
-      label: t("palette.cmd.toggle_panel"),
+      ...labelled("palette.cmd.toggle_panel"),
       shortcut: formatShortcut(keybindings.togglePanel),
       icon: <Icon icon={SidebarSimple} size={14} mirrored />,
       section: section.layout,
@@ -518,7 +521,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "split-horizontal",
-      label: t("palette.cmd.split_horizontal"),
+      ...labelled("palette.cmd.split_horizontal"),
       shortcut: formatShortcut(keybindings.splitHorizontal),
       icon: <PaletteIcon icon={SquareSplitHorizontal} />,
       section: section.layout,
@@ -526,7 +529,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       originalIndex: idx++,
       action: () => {
         uiStore.getState().recordCommandUse("split-horizontal");
-        if (!canSplitLayout(uiStore.getState().split)) { onClose(); return; }
         useSessionsStore.getState().splitWithNewSession("horizontal");
         onClose();
       },
@@ -534,7 +536,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "split-vertical",
-      label: t("palette.cmd.split_vertical"),
+      ...labelled("palette.cmd.split_vertical"),
       shortcut: formatShortcut(keybindings.splitVertical),
       icon: <PaletteIcon icon={SquareSplitVertical} />,
       section: section.layout,
@@ -542,7 +544,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       originalIndex: idx++,
       action: () => {
         uiStore.getState().recordCommandUse("split-vertical");
-        if (!canSplitLayout(uiStore.getState().split)) { onClose(); return; }
         useSessionsStore.getState().splitWithNewSession("vertical");
         onClose();
       },
@@ -564,7 +565,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "focus-pane-left",
-      label: t("palette.cmd.focus_pane_left"),
+      ...labelled("palette.cmd.focus_pane_left"),
       shortcut: formatShortcut(keybindings.focusSplitLeft),
       icon: <PaletteIcon icon={ArrowLeft} />,
       section: section.layout,
@@ -574,7 +575,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     });
     cmds.push({
       id: "focus-pane-right",
-      label: t("palette.cmd.focus_pane_right"),
+      ...labelled("palette.cmd.focus_pane_right"),
       shortcut: formatShortcut(keybindings.focusSplitRight),
       icon: <PaletteIcon icon={ArrowRight} />,
       section: section.layout,
@@ -584,7 +585,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     });
     cmds.push({
       id: "focus-pane-up",
-      label: t("palette.cmd.focus_pane_up"),
+      ...labelled("palette.cmd.focus_pane_up"),
       shortcut: formatShortcut(keybindings.focusSplitUp),
       icon: <PaletteIcon icon={ArrowUp} />,
       section: section.layout,
@@ -594,7 +595,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     });
     cmds.push({
       id: "focus-pane-down",
-      label: t("palette.cmd.focus_pane_down"),
+      ...labelled("palette.cmd.focus_pane_down"),
       shortcut: formatShortcut(keybindings.focusSplitDown),
       icon: <PaletteIcon icon={ArrowDown} />,
       section: section.layout,
@@ -605,7 +606,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "font-size-up",
-      label: t("palette.cmd.font_size_up"),
+      ...labelled("palette.cmd.font_size_up"),
       shortcut: formatShortcut(keybindings.fontSizeUp),
       icon: <PaletteIcon icon={TextT} />,
       section: section.app,
@@ -620,7 +621,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     });
     cmds.push({
       id: "font-size-down",
-      label: t("palette.cmd.font_size_down"),
+      ...labelled("palette.cmd.font_size_down"),
       shortcut: formatShortcut(keybindings.fontSizeDown),
       icon: <PaletteIcon icon={TextT} />,
       section: section.app,
@@ -635,7 +636,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     });
     cmds.push({
       id: "font-size-reset",
-      label: t("palette.cmd.font_size_reset"),
+      ...labelled("palette.cmd.font_size_reset"),
       shortcut: formatShortcut(keybindings.fontSizeReset),
       icon: <PaletteIcon icon={ArrowCounterClockwise} />,
       section: section.app,
@@ -651,7 +652,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "settings",
-      label: t("common.settings"),
+      ...labelled("common.settings"),
       shortcut: formatShortcut(keybindings.openSettings),
       icon: <PaletteIcon icon={Gear} />,
       section: section.app,
@@ -662,7 +663,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     cmds.push({
       id: "refresh-all-git",
-      label: t("palette.cmd.refresh_all_git"),
+      ...labelled("palette.cmd.refresh_all_git"),
       icon: <PaletteIcon icon={ArrowClockwise} />,
       section: section.files,
       scopes: ["action", "files"],
@@ -680,7 +681,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (sessions.length > 1) {
       cmds.push({
         id: "close-all-sessions",
-        label: t("palette.cmd.close_all_sessions"),
+        ...labelled("palette.cmd.close_all_sessions"),
         icon: <PaletteIcon icon={X} />,
         section: section.session,
         scopes: ["action", "session"],
@@ -697,7 +698,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
       cmds.push({
         id: "close-other-sessions",
-        label: t("palette.cmd.close_other_sessions"),
+        ...labelled("palette.cmd.close_other_sessions"),
         icon: <PaletteIcon icon={X} />,
         section: section.session,
         scopes: ["action", "session"],

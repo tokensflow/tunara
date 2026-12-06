@@ -51,6 +51,7 @@ import { clearSshCredentials } from "@/modules/ssh/pending-credentials";
 import { persistSuccessfulSshHost } from "@/modules/ssh/save-successful-host";
 import { closeRemoteExternalEdits, interruptRemoteExternalEdit } from "@/modules/ssh/remote-external-edit";
 import {
+  canSplitLayout,
   sessionIdFromPaneId,
   splitLayoutHasSession,
   splitLayoutSessionIds,
@@ -572,14 +573,20 @@ export const useSessionsStore = create<SessionsState>()((set, get) => ({
     }),
 
   togglePinnedSession: (id) =>
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === id ? { ...s, pinned: !s.pinned, updatedAt: Date.now() } : s,
-      ),
-      workspacePersistenceRevision: state.sessions.some((session) => session.id === id)
-        ? state.workspacePersistenceRevision + 1
-        : state.workspacePersistenceRevision,
-    })),
+    set((state) => {
+      const target = state.sessions.find((s) => s.id === id);
+      if (!target) return {};
+      const toggled = { ...target, pinned: !target.pinned, updatedAt: Date.now() };
+      const key = sidebarGroupKey(target);
+      const slots = state.sessions.flatMap((s, index) => (sidebarGroupKey(s) === key ? [index] : []));
+      const group = slots.map((index) => state.sessions[index]).filter((s) => s.id !== id);
+      // Pinned sessions lead their group: pinning moves to the top, unpinning
+      // to just below the remaining pinned block. Other groups keep their slots.
+      group.splice(toggled.pinned ? 0 : group.filter((s) => s.pinned).length, 0, toggled);
+      const sessions = [...state.sessions];
+      slots.forEach((slot, i) => { sessions[slot] = group[i]; });
+      return { sessions, workspacePersistenceRevision: state.workspacePersistenceRevision + 1 };
+    }),
 
   handleConnectionEvent: (id, event) => {
     const session = get().sessions.find((candidate) => candidate.id === id);
@@ -1011,6 +1018,10 @@ export const useSessionsStore = create<SessionsState>()((set, get) => ({
     });
     if (!source) {
       get().addSession(newSess);
+      return;
+    }
+    if (!canSplitLayout(useUIStore.getState().split)) {
+      useUIStore.getState().addToast({ sessionId: source.id, title: t("reader.split_full"), subtitle: "", variant: "warning" });
       return;
     }
     if (!useUIStore.getState().splitPane(source.id, newSess.id, direction)) return;

@@ -35,7 +35,7 @@ test("settings shortcuts and terminal interaction controls define every visual s
   const palettes = read("src/styles/terminalTheme.ts");
 
   assert.match(settings, /className="settings-terminal-interactions"/);
-  assert.match(settings, /className="settings-control"/);
+  assert.match(settings, /className="[^"]*\bsettings-control\b[^"]*"/);
   assert.match(settings, /className="[^"]*settings-action-button[^"]*"/);
   assert.match(settings, /<kbd className="settings-key-hint"/);
   assert.match(styles, /\.settings-action-button:hover:not\(:disabled\)/);
@@ -181,4 +181,22 @@ test("Files keeps aligned action-aware columns and a non-wrapping compact SSH to
   assert.match(chrome, /className="explorer-transfer-count"/);
   assert.match(chrome, /role="group" aria-label=\{t\("explorer\.chrome\.places"\)\}/);
   assert.match(chrome, /role="group" aria-label=\{t\("explorer\.chrome\.transfers"\)\}/);
+});
+
+test("icons only request the Phosphor weights the build keeps", () => {
+  // vite.config.ts trims every Phosphor glyph to regular + bold, so any other
+  // weight renders an empty <svg> (the pinned-session marker was invisible).
+  const files = [];
+  const roots = [new URL("../src/", import.meta.url)];
+  while (roots.length) {
+    const root = roots.pop();
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      const path = new URL(`${entry.name}${entry.isDirectory() ? "/" : ""}`, root);
+      if (entry.isDirectory()) roots.push(path);
+      else if (/\.tsx?$/.test(entry.name)) files.push(path);
+    }
+  }
+  const trimmed = files.flatMap((file) => [...fs.readFileSync(file, "utf8").matchAll(/weight[=:]\s*\{?\s*["'](fill|duotone|light|thin)["']/g)]
+    .map((match) => `${file.pathname.split("/src/")[1]}:${match[1]}`));
+  assert.deepEqual(trimmed, []);
 });

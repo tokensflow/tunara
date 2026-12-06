@@ -37,6 +37,15 @@ export function KnownHostsPanel() {
 
   return (
     <section role="region" aria-labelledby="known-hosts-title" className="known-hosts-panel-section">
+      {/* The whole header row toggles, like the hover highlight suggests; the
+          caret button stays the accessible control. */}
+      <div
+        className="known-hosts-panel-toggle"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("button")) return;
+          setExpanded((value) => !value);
+        }}
+      >
       <PanelToolbar
         titleId="known-hosts-title"
         title={snapshot ? t("known_hosts.count", { count: snapshot.entries.length }) : t("known_hosts.title")}
@@ -52,6 +61,7 @@ export function KnownHostsPanel() {
           <Icon icon={expanded ? CaretDown : CaretRight} size={12} weight="bold" />
         </PanelIconButton>
       </PanelToolbar>
+      </div>
       {expanded && (
         <div id="known-hosts-content">
           {!snapshot && !error && <PanelLoadingState label={t("known_hosts.loading")} />}

@@ -15,6 +15,7 @@ vi.mock("@/ui/lib/platform", () => ({ isMac: false }));
 
 interface FakeAddon {
   dispose: ReturnType<typeof vi.fn>;
+  clearTextureAtlas: ReturnType<typeof vi.fn>;
   onContextLoss: ReturnType<typeof vi.fn>;
   loseContext: () => void;
 }
@@ -24,6 +25,7 @@ const webglInstances = vi.hoisted(() => [] as FakeAddon[]);
 vi.mock("@xterm/addon-webgl", () => ({
   WebglAddon: class implements FakeAddon {
     dispose = vi.fn();
+    clearTextureAtlas = vi.fn();
     private contextLossHandler: (() => void) | null = null;
     onContextLoss = vi.fn((handler: () => void) => {
       this.contextLossHandler = handler;
@@ -294,6 +296,31 @@ test("auto gives WebGL back to visible split siblings, not only the focused pane
     await settleSelfCheck();
     expect(sibling.current).not.toBeNull();
     expect(hidden.current).toBeNull();
+  } finally {
+    useUIStore.setState({ split: { root: null } });
+  }
+});
+
+test("a newly attached WebGL renderer rebuilds its atlas once after warm-up", async () => {
+  useUIStore.setState({ split: { root: {
+    type: "split", direction: "horizontal", ratio: 0.5,
+    first: { type: "pane", sessionId: "rebuild-focused" },
+    second: { type: "pane", sessionId: "rebuild-sibling" },
+  } } });
+  try {
+    const siblingTerm = terminalStub();
+    const sibling = { current: null as TerminalWebglRenderer | null };
+    render(<>
+      <Harness terminal={terminalStub()} sessionId="rebuild-focused" preference="auto" />
+      <Harness terminal={siblingTerm} sessionId="rebuild-sibling" active={false} preference="auto" webglRef={sibling} />
+    </>);
+    await settleSelfCheck();
+    const addon = sibling.current as unknown as FakeAddon;
+    expect(addon).not.toBeNull();
+    expect(addon.clearTextureAtlas).not.toHaveBeenCalled();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+    expect(addon.clearTextureAtlas).toHaveBeenCalledOnce();
+    expect(siblingTerm.refresh).toHaveBeenCalledWith(0, 23);
   } finally {
     useUIStore.setState({ split: { root: null } });
   }

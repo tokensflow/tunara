@@ -39,7 +39,7 @@ import { createPromptAgentScreenStateTracker } from "@/modules/terminal/lib/term
 import { scanTerminalInputBuffer, shouldScanTerminalInput } from "@/modules/terminal/lib/terminal-input-buffer";
 import { createShellPromptTracker } from "@/modules/terminal/lib/terminal-shell-prompt";
 import { getTerminalSnapshot } from "@/modules/terminal/lib/terminal-snapshot"; import { createTerminalSnapshotScheduler } from "@/modules/terminal/lib/terminal-snapshot-scheduler";
-import { safeHistoryForTerminal } from "@/modules/terminal/lib/terminal-safe-history";
+import { localSnapshotForTerminal, safeHistoryForTerminal } from "@/modules/terminal/lib/terminal-safe-history";
 import { createTerminalOscGuard } from "@/modules/terminal/lib/terminal-osc-guard";
 import { createTerminalPtyGenerationGate } from "@/modules/terminal/lib/terminal-pty-generation";
 import { createTerminalLinkInputOwnership, type TerminalMouseTrackingMode } from "@/modules/terminal/lib/terminal-input-router";
@@ -219,7 +219,7 @@ function TerminalViewImpl({
       fit.fit();
       const searchAddon = new SearchAddon();
       term.loadAddon(searchAddon);
-      const searchResultDisposable = search.registerSearchAddon(searchAddon);
+      const searchResultDisposable = search.registerSearchAddon(searchAddon, term);
       cleanups.push(() => searchResultDisposable.dispose());
       // Terminal-scoped actions and workspace context-menu keys return false
       // before search/blocks so xterm neither consumes nor forwards them.
@@ -379,7 +379,7 @@ function TerminalViewImpl({
         announceSnapshotRestored();
         const restored = getCurrentSession()?.remote
           ? safeHistoryForTerminal(existingSnapshot.safeHistory ?? "")
-          : existingSnapshot.serialized;
+          : localSnapshotForTerminal(existingSnapshot.serialized);
         term.write(restored, () => {
           // serialize() capture is relative to the restored buffer; wait until
           // the write lands or scrollToLine runs against an empty viewport.

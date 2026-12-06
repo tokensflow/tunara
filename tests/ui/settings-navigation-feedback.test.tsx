@@ -1,6 +1,5 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
-import { openPath } from "@tauri-apps/plugin-opener";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadUserConfig, useUIStore } from "@/state/ui";
@@ -9,7 +8,6 @@ import { useCliStatus } from "@/ui/overlays/settings/useCliStatus";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn(), open: vi.fn() }));
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "linux" }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: vi.fn(), openUrl: vi.fn() }));
 vi.mock("@/ui/overlays/useAppUpdate", () => ({
   useAppUpdate: () => ({
     appVersion: "2.0.1", updateStatus: "current", updateVersion: "", updateProgress: null,
@@ -22,7 +20,6 @@ beforeEach(() => {
   useUIStore.setState({ configPath: "/private/config.json", configError: null });
   vi.mocked(confirm).mockReset();
   vi.mocked(open).mockReset();
-  vi.mocked(openPath).mockReset();
 });
 
 test("everyday controls stay visible while Advanced starts collapsed", () => {
@@ -77,10 +74,10 @@ test("failed override reset and config open show inline generic alerts", async (
   mockIPC((command) => {
     if (command === "resolve_all_bins") return [];
     if (command === "clear_bin_overrides") throw new Error("sensitive backend detail");
+    if (command === "open_config_file") throw new Error("sensitive path detail");
     return undefined;
   });
   vi.mocked(confirm).mockResolvedValue(true);
-  vi.mocked(openPath).mockRejectedValue(new Error("sensitive path detail"));
   render(<Settings onClose={() => {}} />);
 
   fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
@@ -109,4 +106,19 @@ test("CLI path write failure is reported and clears on a successful retry", asyn
   failing = false;
   act(() => result.current.applyOverride("CC", "claude", "/bin/claude"));
   await waitFor(() => expect(result.current.overrideError).toBe(false));
+});
+
+test("the settings nav follows the section scrolled to the top of the panel", async () => {
+  const { settingsSectionInView } = await import("@/ui/overlays/Settings");
+  const sections = [
+    { nav: "appearance", top: -900 },
+    { nav: "general", top: -40 },
+    { nav: "about", top: 180 },
+    { nav: "appearance", top: null },
+    { nav: "terminal", top: null },
+  ];
+  expect(settingsSectionInView(sections, false)).toBe("general");
+  expect(settingsSectionInView(sections.map((s, i) => i === 2 ? { ...s, top: 10 } : s), false)).toBe("about");
+  expect(settingsSectionInView([{ nav: "appearance", top: 0 }, { nav: "general", top: 400 }], false)).toBe("appearance");
+  expect(settingsSectionInView(sections, true)).toBe("about");
 });

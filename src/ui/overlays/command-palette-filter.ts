@@ -7,6 +7,8 @@ export interface CommandPaletteFilterItem {
   subtitle?: string;
   section: string;
   scopes: readonly CommandPaletteScope[];
+  /** The label in every shipped language, so an English query works in a localized UI. */
+  keywords?: readonly string[];
 }
 
 export interface CommandPaletteRankItem extends CommandPaletteFilterItem {
@@ -102,7 +104,8 @@ function commandPaletteItemMatches(item: CommandPaletteFilterItem, normalizedTex
   return (
     item.label.toLowerCase().includes(normalizedText) ||
     item.subtitle?.toLowerCase().includes(normalizedText) === true ||
-    item.section.toLowerCase().includes(normalizedText)
+    item.section.toLowerCase().includes(normalizedText) ||
+    item.keywords?.some((keyword) => keyword.toLowerCase().includes(normalizedText)) === true
   );
 }
 

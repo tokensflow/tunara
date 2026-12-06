@@ -13,6 +13,7 @@ import {
   insertSplitPane as insertSplitPaneLayout,
   readerPaneId,
   removeReaderPane as removeReaderPaneLayout,
+  replaceTerminalWithReader as replaceTerminalWithReaderLayout,
   removeSplitPane as removeSplitPaneLayout,
   replaceSplitPane as replaceSplitPaneLayout,
   sessionIdFromPaneId,
@@ -529,7 +530,6 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
       set((state) => {
         const existing = state.readers[file.sessionId];
         const alreadyOpen = splitLayoutHasReader(state.split, file.sessionId);
-        if (!alreadyOpen && !canSplitLayout(state.split)) return {};
         const nextReaders = {
           ...state.readers,
           [file.sessionId]: openReaderFileInState(existing, file),
@@ -542,7 +542,10 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
             mainSurface: "terminal",
           };
         }
-        const split = insertReaderPaneLayout(state.split, file.sessionId);
+        // A full layout shows the reader in place of the session's own terminal.
+        const split = canSplitLayout(state.split)
+          ? insertReaderPaneLayout(state.split, file.sessionId)
+          : replaceTerminalWithReaderLayout(state.split, file.sessionId);
         if (!split) return {};
         opened = true;
         return {

@@ -43,3 +43,11 @@ test("known hosts are collapsed by default and can be expanded for the current m
   expect(screen.getByRole("button", { name: "Expand known hosts" })).toBeTruthy();
   expect(screen.queryByText("server.example")).toBeNull();
 });
+
+test("clicking the known hosts header row, not only the caret, expands it", async () => {
+  mockIPC((command) => command === "ssh_known_hosts_list_v1" ? snapshot : undefined);
+  render(<KnownHostsPanel />);
+  fireEvent.click(await screen.findByText("Known hosts · 1"));
+  expect(screen.getByRole("button", { name: "Collapse known hosts" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("server.example")).toBeTruthy();
+});

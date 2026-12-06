@@ -9,7 +9,7 @@ import {
   registerDirtyDraft,
   requestDirtyDraftFileAction,
 } from "@/modules/editor/dirty-draft-guard";
-import { readerPaneId } from "@/modules/session/split-layout";
+import { readerPaneId, splitLayoutLeafIds } from "@/modules/session/split-layout";
 
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "macos" }));
 vi.mock("@/ui/lib/current-window", () => ({ tryGetCurrentWindow: () => null }));
@@ -163,7 +163,7 @@ describe("workspace reader pane and titlebar chrome", () => {
     expect(root && root.type === "split" ? root.second : null).toMatchObject({ type: "reader", sessionId: session.id });
   });
 
-  test("a fourth pane blocks a new reader with a toast path returning false", () => {
+  test("with four panes a new reader takes its own terminal's place and closing it swaps back", () => {
     const extra: Session[] = [
       session,
       { ...session, id: "t2" },
@@ -175,8 +175,14 @@ describe("workspace reader pane and titlebar chrome", () => {
     ui.splitPane(session.id, "t2", "horizontal");
     ui.splitPane(session.id, "t3", "vertical");
     ui.splitPane("t2", "t4", "vertical");
-    expect(openReader(session.id, "/tmp/project/notes.txt", "notes.txt")).toBe(false);
-    expect(useUIStore.getState().readers[session.id]).toBeUndefined();
+    const before = useUIStore.getState().split;
+    expect(openReader(session.id, "/tmp/project/notes.txt", "notes.txt")).toBe(true);
+    const leaves = splitLayoutLeafIds(useUIStore.getState().split);
+    expect(leaves).toHaveLength(4);
+    expect(leaves).toContain(readerPaneId(session.id));
+    expect(leaves).not.toContain(session.id);
+    useUIStore.getState().closeReaderPane(session.id);
+    expect(useUIStore.getState().split).toEqual(before);
   });
 
   test("titlebar shows the current device caption without file tabs", () => {

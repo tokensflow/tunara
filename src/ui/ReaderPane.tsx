@@ -7,9 +7,10 @@ import { openRemoteInExternalEditor } from "@/modules/ssh/remote-external-edit";
 import { resourceRefForSession } from "@/modules/resources/resource-ref";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
+import { splitLayoutHasSession } from "@/modules/session/split-layout";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { CloseIcon, PanelLoadingState } from "./shared";
-import { CaretDown, CaretLeft, CaretRight, DotsThree, Icon } from "@/ui/icons";
+import { CaretDown, CaretLeft, CaretRight, DotsThree, Icon, Terminal } from "@/ui/icons";
 import { FileIcon } from "./file-explorer/icons";
 import { fileKindTint } from "./file-explorer/file-kind";
 import type { Session } from "./types";
@@ -228,10 +229,17 @@ export function ReaderPane({ session, active }: ReaderPaneProps) {
           className="hover-bg"
           title={t("reader.return_terminal")}
           aria-label={t("reader.return_terminal")}
-          onClick={(event) => { event.stopPropagation(); focusActiveTerminal(session.id); }}
+          onClick={(event) => {
+            event.stopPropagation();
+            const { split, closeReaderPane } = useUIStore.getState();
+            // The reader stands in for this terminal (full layout): swap the terminal back.
+            if (split.root && !splitLayoutHasSession(split, session.id)) closeReaderPane(session.id);
+            focusActiveTerminal(session.id);
+          }}
           style={{ ...HEADER_BUTTON, width: "auto", padding: "0 7px", fontSize: "var(--fs-meta)" }}
         >
-          {t("reader.return_terminal")}
+          <Icon icon={Terminal} size={13} className="reader-return-icon" />
+          <span className="reader-return-label">{t("reader.return_terminal")}</span>
         </button>
         <button
           ref={overflowBtnRef}

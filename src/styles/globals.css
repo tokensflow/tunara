@@ -100,6 +100,8 @@ html[data-chrome="borderless"] {
    window glass). Hide that native scrollbar. */
 .xterm .xterm-viewport {
   scrollbar-width: none !important;
+  /* xterm.css paints the viewport #000; the grid-centring padding exposes it. */
+  background-color: transparent;
 }
 .xterm .xterm-viewport::-webkit-scrollbar {
   display: none !important;
@@ -2242,6 +2244,12 @@ button.explorer-listing-action {
   .file-editor-footer button { padding-inline: 8px; }
 }
 
+/* Narrower still, the actions wrap to their own row instead of clipping Save off the edge. */
+@container file-editor (max-width: 320px) {
+  .file-editor-footer { flex-wrap: wrap; padding-block: 4px; }
+  .file-editor-status { white-space: nowrap; }
+}
+
 /* DiffPanel: hunk copy button reveals on hunk row hover / keyboard focus.
    The button stays display:flex in the component so it remains in tab order;
    only opacity gates visibility. */
@@ -2906,7 +2914,10 @@ html[data-window-translucent] .tunara-statusbar {
   background: rgba(var(--terminal-canvas-rgb), var(--window-bg-alpha));
 }
 
-/* Overlays never show the desktop through: sheets, menus and toasts restore the solid tokens. */
+/* Overlays never show the desktop through: sheets, menus and toasts restore the solid tokens.
+   So do the sidebar and Inspector once they float as drawers over the terminal. */
+html[data-window-translucent] .tunara-sidebar[data-overlay="true"],
+html[data-window-translucent] .tunara-panel[data-overlay="true"],
 html[data-window-translucent] .overlay-sheet,
 html[data-window-translucent] .overlay-palette,
 html[data-window-translucent] .settings-dialog,
@@ -2921,6 +2932,8 @@ html[data-window-translucent] [role="listbox"] {
   --c-border-1: var(--c-border-1-solid);
   --c-border-2: var(--c-border-2-solid);
   --c-border-3: var(--c-border-3-solid);
+  --c-workspace-rail: var(--c-workspace-rail-solid);
+  --c-workspace-tools: var(--c-workspace-tools-solid);
   --c-workspace-selection: var(--c-workspace-selection-solid);
 }
 

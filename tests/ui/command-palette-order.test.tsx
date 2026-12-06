@@ -49,3 +49,27 @@ test("palette navigation and Enter are safe with no search results", () => {
   expect(input.hasAttribute("aria-activedescendant")).toBe(false);
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test("an English query finds commands while the UI is in Chinese", async () => {
+  const { getLanguage, setLanguage } = await import("@/modules/i18n/core");
+  const previous = getLanguage();
+  setLanguage("zh-CN");
+  try {
+    useSessionsStore.setState({
+      sessions: [{ id: "palette-zh", title: "终端", dir: "/workspace", branch: "", runState: "idle", updatedAt: 1 }],
+      activeSessionId: "palette-zh",
+      recentDirs: [],
+      recentCommands: [],
+    });
+    useUIStore.setState({ commandUsage: {} });
+    render(<CommandPalette onClose={() => {}} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "split" } });
+    const labels = screen.getAllByRole("option").map((row) => row.textContent);
+    expect(labels).toEqual(expect.arrayContaining([
+      expect.stringContaining("左右分栏"),
+      expect.stringContaining("上下分栏"),
+    ]));
+  } finally {
+    setLanguage(previous);
+  }
+});

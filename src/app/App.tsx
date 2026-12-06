@@ -17,6 +17,7 @@ import { openNewTerminalDirectoryDialog } from "@/modules/session/new-terminal-d
 import {
   auxiliarySurfaceToCloseOnOpen,
   compactPanelAutoCollapseAction,
+  compactSidebarAutoCollapseAction,
   resolveAppShellLayout,
 } from "./lib/app-shell-layout";
 import { resolveResizeHandleWidth } from "./lib/resize-handle";
@@ -277,6 +278,8 @@ export default function App() {
   const terminalColumnCount = useUIStore((s) => splitHorizontalPaneCount(s.split));
   const setViewportWidth = useUIStore((s) => s.setViewportWidth);
   const autoCollapsedPanelRef = useRef(false);
+  const autoCollapsedSidebarRef = useRef(false);
+  const sidebarLayoutKeyRef = useRef<string | null>(null);
   const panelLayoutKeyRef = useRef<string | null>(null);
   const observedPanelVisibleRef = useRef(panelVisible);
 
@@ -317,6 +320,32 @@ export default function App() {
       autoCollapsedPanelRef.current = false;
       observedPanelVisibleRef.current = true;
       useUIStore.getState().setPanelVisible(true);
+    }
+  }, [panelVisible, panelWidth, sidebarVisible, sidebarWidth, terminalColumnCount, viewportWidth]);
+
+  // Mirror of the Inspector rule for the sidebar. The key leaves out
+  // sidebarVisible so a drawer the user opens at this width stays open.
+  useLayoutEffect(() => {
+    const layoutKey = `${viewportWidth}:${sidebarWidth}:${terminalColumnCount}`;
+    if (sidebarLayoutKeyRef.current === layoutKey) {
+      if (sidebarVisible) autoCollapsedSidebarRef.current = false;
+      return;
+    }
+    sidebarLayoutKeyRef.current = layoutKey;
+    const action = compactSidebarAutoCollapseAction({
+      viewportWidth,
+      sidebarVisible,
+      panelVisible,
+      sidebarWidth,
+      panelWidth,
+      terminalColumnCount,
+    }, autoCollapsedSidebarRef.current);
+    if (action === "collapse") {
+      autoCollapsedSidebarRef.current = true;
+      useUIStore.getState().setSidebarVisible(false);
+    } else if (action === "restore") {
+      autoCollapsedSidebarRef.current = false;
+      useUIStore.getState().setSidebarVisible(true);
     }
   }, [panelVisible, panelWidth, sidebarVisible, sidebarWidth, terminalColumnCount, viewportWidth]);
 

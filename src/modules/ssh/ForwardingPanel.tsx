@@ -274,10 +274,10 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
           <button type="submit" className="ui-button ui-button--primary" disabled={loading}>{t("forwarding.start")}</button>
         </form>
       )}
-      {errorCode && <div role="alert">{t(`forwarding.error.${errorCode}`)}</div>}
-      {loading && <div role="status">{t("forwarding.loading")}</div>}
+      {errorCode && <div role="alert" className="forwarding-panel-div">{t(`forwarding.error.${errorCode}`)}</div>}
+      {loading && <div role="status" className="forwarding-panel-p">{t("forwarding.loading")}</div>}
       <h3 className="forwarding-panel-h3">{t("forwarding.active")}</h3>
-      {localRules.length + dynamicRules.length + remoteRules.length === 0 && !loading && <p>{t("forwarding.empty")}</p>}
+      {localRules.length + dynamicRules.length + remoteRules.length === 0 && !loading && <p className="forwarding-panel-p">{t("forwarding.empty")}</p>}
       <ul className="forwarding-panel-ul">
         {localRules.map((rule) => {
           const endpoint = `${rule.bindHost}:${rule.localPort}`;

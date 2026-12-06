@@ -10,6 +10,7 @@ import {
   auxiliarySurfaceToCloseOnCompactResize,
   auxiliarySurfaceToCloseOnOpen,
   compactPanelAutoCollapseAction,
+  compactSidebarAutoCollapseAction,
   resolveAppShellLayout,
 } from "../src/app/lib/app-shell-layout.ts";
 
@@ -143,4 +144,12 @@ test("the Inspector auto-collapses in narrow layouts and restores when dockable"
   assert.equal(compactPanelAutoCollapseAction(wide, true), "restore");
   assert.equal(compactPanelAutoCollapseAction({ ...compact, panelVisible: false }, false), null);
   assert.equal(compactPanelAutoCollapseAction({ ...defaults, viewportWidth: 1200 }, false), null);
+});
+
+test("the sidebar auto-collapses where it could only cover the terminal and restores when dockable", () => {
+  const narrow = { ...defaults, viewportWidth: 760, terminalColumnCount: 2 };
+  assert.equal(compactSidebarAutoCollapseAction(narrow, false), "collapse");
+  assert.equal(compactSidebarAutoCollapseAction({ ...narrow, sidebarVisible: false }, false), null);
+  assert.equal(compactSidebarAutoCollapseAction({ ...defaults, viewportWidth: 1200, sidebarVisible: false }, true), "restore");
+  assert.equal(compactSidebarAutoCollapseAction({ ...defaults, viewportWidth: 1200 }, false), null);
 });

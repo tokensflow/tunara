@@ -293,11 +293,30 @@ export function removeSplitPane(
   return { split: result.split, removed: result.removed, focusSessionId: result.focusSessionId };
 }
 
+function swapLeafNode(node: SplitLayoutNode, sessionId: string, to: "pane" | "reader"): SplitLayoutNode {
+  if (node.type === "split") {
+    return { ...node, first: swapLeafNode(node.first, sessionId, to), second: swapLeafNode(node.second, sessionId, to) };
+  }
+  if (node.sessionId !== sessionId || node.type === to) return node;
+  return { type: to, sessionId };
+}
+
+/** A full layout shows a session's reader in place of its own terminal leaf;
+ * the terminal stays mounted (hidden) and comes back when the reader closes. */
+export function replaceTerminalWithReader(split: SplitState, sessionId: string): SplitState | null {
+  if (!split.root || splitLayoutHasReader(split, sessionId) || !splitLayoutHasSession(split, sessionId)) return null;
+  return { root: swapLeafNode(split.root, sessionId, "reader") };
+}
+
 export function removeReaderPane(
   split: SplitState,
   sessionId: string,
 ): { split: SplitState; removed: boolean; focusSessionId: string | null; focusPaneId: string | null } {
   if (!split.root) return { split, removed: false, focusSessionId: null, focusPaneId: null };
+  // The reader is standing in for its own terminal: swap the terminal back.
+  if (splitLayoutHasReader(split, sessionId) && !splitLayoutHasSession(split, sessionId)) {
+    return { split: { root: swapLeafNode(split.root, sessionId, "pane") }, removed: true, focusSessionId: sessionId, focusPaneId: sessionId };
+  }
   return collapseRemoved(removeLeafNode(split.root, readerPaneId(sessionId)));
 }
 
@@ -511,6 +530,14 @@ export function sanitizeSplitLayout(
   raw: unknown,
   validSessionIds: ReadonlySet<string>,
 ): SplitState {
-  const root = sanitizeNode(raw, validSessionIds, new Set<string>(), new Set<string>(), { value: 0 }, 0);
+  const seenTerminals = new Set<string>();
+  const seenReaders = new Set<string>();
+  let root = sanitizeNode(raw, validSessionIds, seenTerminals, seenReaders, { value: 0 }, 0);
+  // A reader standing in for its own terminal (full layout) would restore with
+  // no terminal leaf, so its session never launches and the pane stays blank.
+  // Restore the terminal there instead; the reader state is kept.
+  for (const sessionId of seenReaders) {
+    if (root && !seenTerminals.has(sessionId)) root = swapLeafNode(root, sessionId, "pane");
+  }
   return { root: root?.type === "split" ? root : null };
 }

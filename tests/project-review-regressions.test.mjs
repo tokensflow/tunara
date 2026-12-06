@@ -1091,9 +1091,9 @@ test("appearance settings are sanitized and command palette exposes useful actio
   assert.match(ui, /setSidebarVisible: \(sidebarVisible\) => set\(\{ sidebarVisible \}\)/);
   assert.match(ui, /setPanelVisible: \(panelVisible\) => set\(\{ panelVisible \}\)/);
   assert.match(ui, /setExternalEditor: \(externalEditor\) => set\(\{ externalEditor: isExternalEditor\(externalEditor\)/);
-  assert.match(palette, /label: t\("palette\.cmd\.new_terminal_current_dir"\)/);
-  assert.match(palette, /label: t\("palette\.cmd\.refresh_git_current"\)/);
-  assert.match(palette, /label: t\("palette\.cmd\.close_current_session"\)/);
+  assert.match(palette, /labelled\("palette\.cmd\.new_terminal_current_dir"\)/);
+  assert.match(palette, /labelled\("palette\.cmd\.refresh_git_current"\)/);
+  assert.match(palette, /labelled\("palette\.cmd\.close_current_session"\)/);
   assert.match(zhDict, /"palette\.cmd\.new_terminal_current_dir": "在当前目录新建终端"/);
   assert.match(zhDict, /"palette\.cmd\.refresh_git_current": "刷新当前 Git 状态"/);
   assert.match(zhDict, /"palette\.cmd\.close_current_session": "关闭当前终端"/);
@@ -1709,4 +1709,26 @@ test("review follow-up keeps terminal and sidebar hotspots split into focused pi
 test("terminal open completion does not take focus from a text field elsewhere", () => {
   const terminal = read("src/ui/TerminalView.tsx");
   assert.match(terminal, /if \(activeRef\.current && !isTypingOutsidePane\(term\.element\)\) \{\s*const focusToken = issueFocusReturnToken/);
+});
+
+test("a narrow reader pane keeps its file name, 返回终端 and Save legible", () => {
+  const components = read("src/styles/components.css");
+  const globals = read("src/styles/globals.css");
+  // The file-label button clips; its stage label shrinks instead of painting over 返回终端.
+  assert.match(components, /\.reader-pane-button \{[^}]*overflow: hidden;/s);
+  assert.match(components, /\.reader-pane-span-2 \{[^}]*min-width: 0;/s);
+  // Below 420px 返回终端 collapses to its icon so the file name keeps room.
+  assert.match(components, /\.reader-pane-div-3 \{[^}]*container: reader-header \/ inline-size;/s);
+  assert.match(components, /@container reader-header \(max-width: 420px\) \{\s*\.reader-return-label \{ display: none; \}\s*\.reader-return-icon \{ display: block; \}/);
+  assert.match(read("src/ui/ReaderPane.tsx"), /<span className="reader-return-label">\{t\("reader\.return_terminal"\)\}<\/span>/);
+  // Below 320px the editor footer wraps its actions instead of clipping Save.
+  assert.match(globals, /@container file-editor \(max-width: 320px\) \{\s*\.file-editor-footer \{ flex-wrap: wrap;/);
+});
+
+test("forwarding listener cards and the empty state use the panel type scale", () => {
+  // Unstyled, they fell back to the 16px browser default beside 12–13px panel text.
+  assert.match(read("src/styles/components.css"), /\.forwarding-panel-li \{[^}]*font-size: var\(--fs-secondary\);/s);
+  const panel = read("src/modules/ssh/ForwardingPanel.tsx");
+  assert.match(panel, /<p className="forwarding-panel-p">\{t\("forwarding\.empty"\)\}<\/p>/);
+  assert.doesNotMatch(panel, /<div role="alert">\{t\(`forwarding\.error/);
 });

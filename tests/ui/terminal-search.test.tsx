@@ -22,8 +22,9 @@ function mountSearch(id: string, ptyId: number) {
     clearDecorations: vi.fn(),
     onDidChangeResults: () => ({ dispose() {} }),
   };
-  act(() => { result.current.registerSearchAddon(addon as unknown as SearchAddon); });
-  return { search: result, addon };
+  const terminal = { clearSelection: vi.fn() };
+  act(() => { result.current.registerSearchAddon(addon as unknown as SearchAddon, terminal); });
+  return { search: result, addon, terminal };
 }
 
 test("reopening Find uses the last query and options for both the bar and the search", () => {
@@ -72,4 +73,15 @@ test("reopening Find uses the last query and options for both the bar and the se
   expect(a.search.current.searchCount).toBeNull();
   expect(a.addon.findNext).not.toHaveBeenCalled();
   expect(a.addon.clearDecorations).toHaveBeenCalledOnce();
+});
+
+test("closing Find clears the selected match, not only the decorations", () => {
+  const a = mountSearch("close-a", 7);
+  setLogicalActiveTerminalPane("close-a");
+  act(() => a.search.current.openSearch());
+  act(() => a.search.current.handleSearchChange("status"));
+  a.addon.clearDecorations.mockClear();
+  act(() => a.search.current.closeSearch());
+  expect(a.addon.clearDecorations).toHaveBeenCalledOnce();
+  expect(a.terminal.clearSelection).toHaveBeenCalledOnce();
 });

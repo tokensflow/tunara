@@ -22,9 +22,41 @@ const navSections = [
   { id: "general", label: "settings.nav.general" },
   { id: "about", label: "settings.section.about" },
   { id: "terminal", label: "settings.section.terminal" },
-  { id: "ssh", label: "settings.section.ssh" },
+  { id: "ssh", label: "settings.nav.ssh" },
   { id: "advanced", label: "settings.advanced.cli" },
 ] as const;
+
+/** Sections in page order with the nav item each one lights up. */
+const spySections = [
+  ["appearance", "appearance"],
+  ["general", "general"],
+  ["about", "about"],
+  ["appearance-options", "appearance"],
+  ["terminal", "terminal"],
+  ["ssh", "ssh"],
+  ["advanced", "advanced"],
+] as const;
+
+/**
+ * The nav item for the section at the top of the scrolled panel: the last
+ * rendered section whose top has reached the panel top. At the bottom of the
+ * panel the last rendered section wins, since short final sections can never
+ * reach the top.
+ */
+export function settingsSectionInView(
+  sections: ReadonlyArray<{ nav: string; top: number | null }>,
+  atBottom: boolean,
+  threshold = 24,
+): string | null {
+  const rendered = sections.filter((section): section is { nav: string; top: number } => section.top !== null);
+  if (rendered.length === 0) return null;
+  if (atBottom) return rendered[rendered.length - 1].nav;
+  let current = rendered[0].nav;
+  for (const section of rendered) {
+    if (section.top <= threshold) current = section.nav;
+  }
+  return current;
+}
 
 function scrollBehavior(): ScrollBehavior {
   return document.documentElement.hasAttribute("data-reduce-motion") ? "auto" : "smooth";
@@ -91,10 +123,26 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<string | null>(null);
   const [currentSection, setCurrentSection] = useState("appearance");
   const advancedRef = useRef<HTMLButtonElement>(null);
+  // A nav click scrolls programmatically; keep its highlight until the user scrolls.
+  const navScrollingRef = useRef(false);
   const goTo = (id: string) => {
     if (advancedSections.some((target) => target === id)) setAdvancedOpen(true);
+    navScrollingRef.current = true;
     setCurrentSection(id);
     setSection(id);
+  };
+  const userScrolls = () => { navScrollingRef.current = false; };
+  const syncSectionToScroll = (panel: HTMLElement) => {
+    if (navScrollingRef.current) return;
+    const panelTop = panel.getBoundingClientRect().top;
+    const next = settingsSectionInView(
+      spySections.map(([id, nav]) => {
+        const element = document.getElementById(`settings-section-${id}`);
+        return { nav, top: element && element.getClientRects().length > 0 ? element.getBoundingClientRect().top - panelTop : null };
+      }),
+      panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 2,
+    );
+    if (next) setCurrentSection(next);
   };
 
   useEffect(() => {
@@ -131,7 +179,14 @@ export function Settings({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div id="settings-tabpanel" className="scroll-fade-y">
+      <div
+        id="settings-tabpanel"
+        className="scroll-fade-y"
+        onScroll={(event) => syncSectionToScroll(event.currentTarget)}
+        onWheel={userScrolls}
+        onPointerDown={userScrolls}
+        onKeyDown={userScrolls}
+      >
         <EverydayAppearance />
         <section id="settings-section-general" tabIndex={-1} className="settings-group" aria-label={t("settings.nav.general")}>
         <DefaultFolderSetting />

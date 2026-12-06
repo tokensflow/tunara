@@ -76,3 +76,23 @@ test("the status bar shares the terminal canvas tint instead of punching a hole"
   const holes = globalsCss.slice(globalsCss.indexOf("html[data-window-translucent] .tunara-translucent-layer,"));
   assert.doesNotMatch(holes.slice(0, holes.indexOf("{")), /tunara-statusbar/);
 });
+
+test("the grid-centring padding never exposes xterm.css's black viewport", () => {
+  assert.equal(declaration(ruleBody(globalsCss, ".xterm .xterm-viewport"), "background-color"), "transparent");
+});
+
+test("sidebar and Inspector drawers stay opaque over the terminal on glass", () => {
+  const start = globalsCss.indexOf("/* Overlays never show the desktop through");
+  assert.notEqual(start, -1);
+  const body = globalsCss.slice(start, globalsCss.indexOf("}", start));
+  assert.match(body, /\.tunara-sidebar\[data-overlay="true"\],/);
+  assert.match(body, /\.tunara-panel\[data-overlay="true"\],/);
+  assert.equal(declaration(body, "--c-workspace-rail"), "var(--c-workspace-rail-solid)");
+  assert.equal(declaration(body, "--c-workspace-tools"), "var(--c-workspace-tools-solid)");
+});
+
+test("Find sits in the top-right corner instead of over the prompt rows", () => {
+  const body = ruleBody(read("src/styles/components.css"), ".terminal-search-bar-div");
+  assert.equal(declaration(body, "left"), "auto");
+  assert.notEqual(declaration(body, "top"), "38px");
+});
