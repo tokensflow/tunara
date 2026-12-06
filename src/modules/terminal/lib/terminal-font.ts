@@ -1,5 +1,13 @@
 export const TERMINAL_FONT_LOAD_TIMEOUT_MS = 200;
 
+/**
+ * Row height as a multiple of the font size. CJK glyphs fill nearly the whole
+ * em box, so at 1.05 consecutive Chinese rows touch; 1.15 leaves a visible gap
+ * while keeping box-drawing rows joined. The glyph self-check probes with the
+ * same value so its verdict matches the live terminals.
+ */
+export const TERMINAL_LINE_HEIGHT = 1.15;
+
 type FontLoader = (fontSpec: string) => Promise<unknown>;
 export type TerminalFontLoadResult = "loaded" | "timeout" | "unsupported" | "error";
 

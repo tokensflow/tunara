@@ -11,6 +11,7 @@ import {
   type ProbeBufferCell,
   type RendererCellMetrics,
 } from "./terminal-glyph-probe.ts";
+import { TERMINAL_LINE_HEIGHT } from "./terminal-font.ts";
 
 /**
  * Runtime half of the WebGL glyph self-check. Renders the mixed-width probe
@@ -147,7 +148,7 @@ export async function runGlyphSelfCheck(options: GlyphSelfCheckOptions): Promise
       rows: 2,
       fontFamily: options.fontFamily,
       fontSize: options.fontSize,
-      lineHeight: options.lineHeight ?? 1.05,
+      lineHeight: options.lineHeight ?? TERMINAL_LINE_HEIGHT,
       theme: { background: "#000000", foreground: "#ffffff", cursor: "#000000", cursorAccent: "#000000", selectionBackground: "#000000" },
       minimumContrastRatio: 1,
       cursorBlink: false,

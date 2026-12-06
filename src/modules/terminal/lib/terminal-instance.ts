@@ -2,7 +2,7 @@ import { Terminal, type ILinkHandler } from "@xterm/xterm";
 import type { CursorStyle } from "@/state/ui";
 import type { ThemeType } from "@/ui/types";
 import { getTerminalMinimumContrastRatio, getTerminalTheme, withBackgroundOpacity, type TerminalPalette } from "@/styles/terminalTheme";
-import { buildTerminalFontFamily, withAtlasIsolationFontFamily } from "./terminal-font.ts";
+import { buildTerminalFontFamily, TERMINAL_LINE_HEIGHT, withAtlasIsolationFontFamily } from "./terminal-font.ts";
 
 interface TerminalInstanceOptions {
   fontSize: number;
@@ -43,7 +43,7 @@ export function createTerminalInstance({
       atlasIsolationKey,
     ),
     fontSize,
-    lineHeight: 1.05,
+    lineHeight: TERMINAL_LINE_HEIGHT,
     theme: withBackgroundOpacity(getTerminalTheme(theme, accent, terminalTheme), backgroundOpacity),
     allowTransparency: backgroundOpacity < 1,
     minimumContrastRatio: getTerminalMinimumContrastRatio(theme),
