@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { useT } from "@/modules/i18n";
 import {
   ForwardingCommandError,
@@ -15,6 +16,7 @@ import {
   type ForwardingErrorCode,
   type LocalForwardView,
   type RemoteForwardView,
+  FORWARD_STATUS_EVENT,
 } from "@/modules/ssh/forwarding-bridge";
 import type { SessionBindingV1 } from "@/modules/terminal/lib/pty-bridge";
 import type { Session } from "@/ui/types";
@@ -106,6 +108,17 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // A forward whose target refuses connections reports it per connection.
+  useEffect(() => {
+    if (!binding) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void listen<string>(FORWARD_STATUS_EVENT, () => { void refresh(); })
+      .then((fn) => { if (disposed) fn(); else unlisten = fn; })
+      .catch(() => {});
+    return () => { disposed = true; unlisten?.(); };
+  }, [binding, refresh]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!binding) return;
@@ -148,6 +161,9 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
         await startDynamicForward(binding, { localPort: requestedLocalPort, recreateOnReconnect });
       }
       if (!currentMutation()) return;
+      setLocalPort("0");
+      setTargetHost("");
+      setTargetPort("");
       await refresh();
     } catch (error) {
       if (!currentMutation()) return;
@@ -277,6 +293,11 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
               </PanelActionButton>
             )}
             <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "local"); }} disabled={loading}>{t("forwarding.stop")}</button>
+            {rule.lastFailure && (
+              <div role="alert" className="forwarding-panel-div">
+                {t(`forwarding.failure.${rule.lastFailure.kind}`, { count: rule.lastFailure.count })}
+              </div>
+            )}
           </li>
           );
         })}

@@ -69,6 +69,9 @@ test("starts and stops loopback-only local forwarding with requested and actual 
 
   expect(await screen.findByText("127.0.0.1:49152 → db.internal:5432")).toBeTruthy();
   expect(screen.getByText("ephemeral port")).toBeTruthy();
+  // A successful start clears the form for the next rule.
+  expect((screen.getByLabelText("Target host") as HTMLInputElement).value).toBe("");
+  expect((screen.getByLabelText("Target port") as HTMLInputElement).value).toBe("");
   const start = calls.find((call) => call.command === "ssh_local_forward_start");
   expect(start?.payload).toMatchObject({
     binding,
@@ -85,6 +88,29 @@ test("starts and stops loopback-only local forwarding with requested and actual 
     binding,
     ruleId: "lf-1",
   });
+});
+
+test("a forward whose target keeps refusing connections says so on its card", async () => {
+  mockIPC((command) => {
+    if (command === "ssh_local_forward_list") return [{
+      ruleId: "lf-1",
+      binding,
+      bindHost: "127.0.0.1",
+      localPort: 51541,
+      requestedLocalPort: 0,
+      recreateOnReconnect: false,
+      targetHost: "127.0.0.1",
+      targetPort: 22,
+      lastFailure: { kind: "targetUnreachable", count: 3, atMs: 1 },
+    }];
+    if (command === "ssh_dynamic_forward_list" || command === "ssh_remote_forward_list") return [];
+    return undefined;
+  });
+
+  render(<ForwardingPanel binding={binding} session={session} />);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/Target unreachable/);
+  expect(alert.textContent).toContain("3 failed connections");
 });
 
 test("starts dynamic SOCKS5 forwarding without exposing Agent forwarding", async () => {

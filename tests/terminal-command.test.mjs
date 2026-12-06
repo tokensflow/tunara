@@ -72,3 +72,10 @@ test("terminal file viewer rejects names and directories with terminal controls"
   assert.equal(terminalFileViewerCommand("notes.txt", "~/relative"), null);
   assert.equal(terminalFileViewerCommand("notes.txt", "/srv/bad\u001bpath"), null);
 });
+
+test("a chain is meaningful when any segment runs a real program", () => {
+  assert.equal(isMeaningfulCommand("cd ~/code/study_llm && herdr --session polish"), true);
+  assert.equal(isMeaningfulCommand("cd repo; tmux"), true);
+  assert.equal(isMeaningfulCommand("cd repo && ls"), false);
+  assert.equal(isMeaningfulCommand("cd /some/deep/path"), false);
+});

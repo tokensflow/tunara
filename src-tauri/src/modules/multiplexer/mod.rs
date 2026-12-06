@@ -92,6 +92,15 @@ pub(crate) fn agent_for_process(command: &str) -> Option<String> {
 /// Runs `program args…` with no stdin, discarded stderr, a timeout and an
 /// output cap. `None` on spawn failure, timeout, non-zero exit or oversize.
 pub(crate) async fn run_read_only(program: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    run_read_only_with_env(program, args, &[]).await
+}
+
+/// [`run_read_only`] with environment overrides; `None` removes the variable.
+pub(crate) async fn run_read_only_with_env(
+    program: &Path,
+    args: &[&str],
+    env: &[(&str, Option<&str>)],
+) -> Option<Vec<u8>> {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -99,6 +108,12 @@ pub(crate) async fn run_read_only(program: &Path, args: &[&str]) -> Option<Vec<u
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    for (key, value) in env {
+        match value {
+            Some(value) => command.env(key, value),
+            None => command.env_remove(key),
+        };
+    }
     match tokio::time::timeout(COMMAND_TIMEOUT, command.output()).await {
         Ok(Ok(output)) if output.status.success() && output.stdout.len() <= MAX_OUTPUT_BYTES => {
             Some(output.stdout)

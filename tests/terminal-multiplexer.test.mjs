@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectTerminalMultiplexer, sessionTerminalMultiplexer, zellijSessionName } from "../src/modules/session/terminal-multiplexer.ts";
+import { detectTerminalMultiplexer, herdrSessionName, sessionTerminalMultiplexer, zellijSessionName } from "../src/modules/session/terminal-multiplexer.ts";
 
 test("detects multiplexers by program name, not substrings", () => {
   assert.equal(detectTerminalMultiplexer("herdr"), "herdr");
@@ -30,4 +30,15 @@ test("zellij session name comes from the command line, else the terminal title",
   assert.equal(zellijSessionName({ lastCommand: "zellij", shellTitle: "calm-river" }), "calm-river");
   assert.equal(zellijSessionName({ lastCommand: "zellij", shellTitle: "zsh ~/repo" }), null);
   assert.equal(zellijSessionName({ lastCommand: "zellij" }), null);
+});
+
+test("herdr session name comes from the foreground herdr command", () => {
+  assert.equal(herdrSessionName("cd ~/code/study_llm && herdr --session polish"), "polish");
+  assert.equal(herdrSessionName("herdr --session=polish"), "polish");
+  assert.equal(herdrSessionName("herdr session attach polish"), "polish");
+  assert.equal(herdrSessionName("HERDR_SESSION=polish herdr"), "polish");
+  assert.equal(herdrSessionName("herdr --session 'polish'"), "polish");
+  assert.equal(herdrSessionName("herdr"), null);
+  assert.equal(herdrSessionName("herdr --session default"), null);
+  assert.equal(herdrSessionName(undefined), null);
 });

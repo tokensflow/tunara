@@ -12,7 +12,8 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager, State};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -21,6 +22,88 @@ pub const MAX_RULES_PER_SESSION: usize = 16;
 pub const MAX_CONNECTIONS_PER_RULE: usize = 32;
 const SOCKS_HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 const RECONNECT_SNAPSHOT_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Emitted with the rule id whenever a local forward's last target failure changes.
+pub const FORWARD_STATUS_EVENT: &str = "ssh-forward-status";
+
+/// Allowlisted reason a per-connection direct-tcpip open failed; raw server
+/// text never reaches the UI.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ForwardChannelFailure {
+    TargetUnreachable,
+    TargetProhibited,
+    TargetTimeout,
+    ChannelFailed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForwardFailureView {
+    pub kind: ForwardChannelFailure,
+    pub count: u64,
+    pub at_ms: u64,
+}
+
+fn classify_channel_open_failure(error: &str) -> Option<ForwardChannelFailure> {
+    if error.starts_with("SSH port forward channel timed out") {
+        return Some(ForwardChannelFailure::TargetTimeout);
+    }
+    if !error.starts_with("SSH port forward channel failed") {
+        return None;
+    }
+    Some(if error.contains("(ConnectFailed)") {
+        ForwardChannelFailure::TargetUnreachable
+    } else if error.contains("(AdministrativelyProhibited)") {
+        ForwardChannelFailure::TargetProhibited
+    } else {
+        ForwardChannelFailure::ChannelFailed
+    })
+}
+
+fn apply_channel_failure(view: &mut LocalForwardView, kind: ForwardChannelFailure, at_ms: u64) {
+    let count = view.last_failure.as_ref().map_or(0, |f| f.count) + 1;
+    view.last_failure = Some(ForwardFailureView { kind, count, at_ms });
+}
+
+fn record_relay_result(
+    app: &AppHandle,
+    rule_id: &str,
+    generation: &Arc<Session>,
+    result: &Result<(), String>,
+) {
+    let failure = match result {
+        Err(error) => match classify_channel_open_failure(error) {
+            Some(kind) => Some(kind),
+            None => return,
+        },
+        Ok(()) => None,
+    };
+    let mut changed = false;
+    if let Ok(mut rules) = app.state::<ForwardingState>().rules.lock() {
+        if let Some(rule) = rules
+            .get_mut(rule_id)
+            .filter(|r| Arc::ptr_eq(&r.generation, generation))
+        {
+            if let RuleView::Local(view) = &mut rule.view {
+                match failure {
+                    Some(kind) => {
+                        log::warn!("SSH local forward {rule_id}: target open failed ({kind:?})");
+                        let at_ms = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map_or(0, |d| d.as_millis() as u64);
+                        apply_channel_failure(view, kind, at_ms);
+                        changed = true;
+                    }
+                    None => changed = view.last_failure.take().is_some(),
+                }
+            }
+        }
+    }
+    if changed {
+        let _ = app.emit(FORWARD_STATUS_EVENT, rule_id);
+    }
+}
 
 fn can_accept_connection(active: usize) -> bool {
     active < MAX_CONNECTIONS_PER_RULE
@@ -37,6 +120,8 @@ pub struct LocalForwardView {
     pub recreate_on_reconnect: bool,
     pub target_host: String,
     pub target_port: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<ForwardFailureView>,
 }
 
 #[derive(Clone, Serialize)]
@@ -403,6 +488,7 @@ pub async fn ssh_local_forward_start(
         recreate_on_reconnect: recreate_on_reconnect.unwrap_or(false),
         target_host: target_host.clone(),
         target_port,
+        last_failure: None,
     };
     let (cancel, mut cancelled) = watch::channel(false);
     let (completion_tx, completion_rx) = watch::channel(false);
@@ -478,7 +564,11 @@ pub async fn ssh_local_forward_start(
                     Ok(_) => {},
                     Err(_) => break RuleExit::ListenerClosed,
                 },
-                _ = relays.join_next(), if !relays.is_empty() => {},
+                joined = relays.join_next(), if !relays.is_empty() => {
+                    if let Some(Ok(result)) = joined {
+                        record_relay_result(&app, &rule_id, &generation, &result);
+                    }
+                },
             }
         };
         let transport_lost = ssh.transport_lost();
@@ -1468,6 +1558,66 @@ pub async fn ssh_remote_forward_stop(
 mod tests {
     use super::*;
 
+    #[test]
+    fn channel_open_failures_classify_from_real_russh_errors() {
+        let refused = format!(
+            "SSH port forward channel failed: {}",
+            russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::ConnectFailed)
+        );
+        let prohibited = format!(
+            "SSH port forward channel failed: {}",
+            russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::AdministrativelyProhibited)
+        );
+        assert_eq!(
+            classify_channel_open_failure(&refused),
+            Some(ForwardChannelFailure::TargetUnreachable)
+        );
+        assert_eq!(
+            classify_channel_open_failure(&prohibited),
+            Some(ForwardChannelFailure::TargetProhibited)
+        );
+        assert_eq!(
+            classify_channel_open_failure("SSH port forward channel timed out"),
+            Some(ForwardChannelFailure::TargetTimeout)
+        );
+        for not_target in [
+            "local forward cancelled",
+            "SSH session closed",
+            "local forward write failed: broken pipe",
+        ] {
+            assert_eq!(
+                classify_channel_open_failure(not_target),
+                None,
+                "{not_target}"
+            );
+        }
+    }
+
+    #[test]
+    fn repeated_failures_count_up_and_serialize_for_the_card() {
+        let mut view = LocalForwardView {
+            rule_id: "lf-1".into(),
+            binding: binding("g"),
+            bind_host: "127.0.0.1".into(),
+            local_port: 51541,
+            requested_local_port: 0,
+            recreate_on_reconnect: false,
+            target_host: "127.0.0.1".into(),
+            target_port: 22,
+            last_failure: None,
+        };
+        assert!(serde_json::to_value(&view)
+            .unwrap()
+            .get("lastFailure")
+            .is_none());
+        apply_channel_failure(&mut view, ForwardChannelFailure::TargetUnreachable, 10);
+        apply_channel_failure(&mut view, ForwardChannelFailure::TargetUnreachable, 20);
+        assert_eq!(
+            serde_json::to_value(&view).unwrap()["lastFailure"],
+            serde_json::json!({ "kind": "targetUnreachable", "count": 2, "atMs": 20 })
+        );
+    }
+
     fn binding(generation: &str) -> SessionBindingV1 {
         SessionBindingV1 {
             logical_session_id: "session-a".into(),
@@ -1653,6 +1803,7 @@ mod tests {
                     recreate_on_reconnect: false,
                     target_host: "target-a".into(),
                     target_port: 22,
+                    last_failure: None,
                 }),
                 generation: generation_a,
                 cancel: cancel_a,

@@ -55,3 +55,23 @@ export function zellijSessionName(session: Pick<Session, "lastCommand" | "shellT
 export function terminalMultiplexerLabel(multiplexer: TerminalMultiplexer): string {
   return MULTIPLEXER_LABELS[multiplexer];
 }
+
+/**
+ * Named HerdR session of the foreground `herdr` command: `--session name`,
+ * `--session=name`, `session attach name` or a `HERDR_SESSION=name` prefix.
+ * `null` means the default session.
+ */
+export function herdrSessionName(command: string | undefined): string | null {
+  const last = command?.split(/&&|\|\||;/).map((part) => part.trim()).filter(Boolean).pop() ?? "";
+  const words = last.split(/\s+/);
+  let name: string | null = null;
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (word.startsWith("HERDR_SESSION=")) name = word.slice("HERDR_SESSION=".length);
+    else if (word === "--session" && words[i + 1]) name = words[i + 1];
+    else if (word.startsWith("--session=")) name = word.slice("--session=".length);
+    else if (word === "attach" && words[i - 1] === "session" && words[i + 1]) name = words[i + 1];
+  }
+  name = name?.replace(/^(['"])(.*)\1$/, "$2") || null;
+  return name === "default" ? null : name;
+}

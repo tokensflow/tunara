@@ -24,7 +24,14 @@ export interface LocalForwardView {
   recreateOnReconnect: boolean;
   targetHost: string;
   targetPort: number;
+  /** Last failed connection to the target; cleared by the next working one. */
+  lastFailure?: ForwardFailureView;
 }
+
+export type ForwardChannelFailure = "targetUnreachable" | "targetProhibited" | "targetTimeout" | "channelFailed";
+export interface ForwardFailureView { kind: ForwardChannelFailure; count: number; atMs: number }
+/** Emitted by the backend (payload: rule id) when a local forward's failure state changes. */
+export const FORWARD_STATUS_EVENT = "ssh-forward-status";
 
 export interface DynamicForwardView {
   ruleId: string;

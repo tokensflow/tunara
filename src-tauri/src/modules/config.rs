@@ -326,6 +326,10 @@ fn config_path() -> Result<PathBuf, String> {
     config_path_for_dir(CONFIG_DIR)
 }
 
+pub(crate) fn config_file_path() -> Result<PathBuf, String> {
+    config_path()
+}
+
 fn legacy_config_path() -> Result<PathBuf, String> {
     config_path_for_dir(LEGACY_CONFIG_DIR)
 }

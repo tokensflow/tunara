@@ -56,8 +56,12 @@ const NOISE_COMMANDS = new Set([
 ]);
 
 export function isMeaningfulCommand(command: string): boolean {
-  const cmd = command.split(/\s+/)[0]?.toLowerCase() ?? "";
-  return !NOISE_COMMANDS.has(cmd);
+  // `cd repo && herdr` matters because of what it runs, not its leading `cd`.
+  return command.split(/&&|\|\||;/).some((part, index) => {
+    if (index > 0 && !part.trim()) return false;
+    const cmd = (index === 0 ? part : part.trimStart()).split(/\s+/)[0]?.toLowerCase() ?? "";
+    return !NOISE_COMMANDS.has(cmd);
+  });
 }
 
 export function getTerminalTailText(term: Terminal, rowCount = 12): string {

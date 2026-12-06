@@ -19,6 +19,7 @@ pub mod git;
 pub mod multiplexer;
 // §ssh-client SSH 会话 + SFTP 文件
 pub mod ssh;
+pub mod system_open;
 pub mod window_effects;
 pub mod workspace_store;
 

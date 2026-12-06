@@ -106,6 +106,8 @@ pub fn run() {
             fs::recent_repos::fs_scan_recent_repos,
             // Tunara 新增（§3.7.2 CLI 路径解析）
             modules::window_effects::set_window_background_blur,
+            modules::system_open::open_config_file,
+            modules::system_open::open_privacy_settings,
             modules::resolver::resolve_all_bins,
             modules::resolver::set_bin_override,
             modules::resolver::clear_bin_overrides,

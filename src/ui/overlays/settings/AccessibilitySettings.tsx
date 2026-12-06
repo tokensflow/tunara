@@ -1,5 +1,5 @@
 import { useUIStore } from "@/state/ui";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { useT } from "@/modules/i18n";
 import {
   IS_MAC,
@@ -29,7 +29,7 @@ export function AccessibilitySettings() {
             <span style={SECTION_LABEL_INLINE}>{t("settings.privacy.title")}</span>
             <button
               onClick={() => {
-                openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_Files").catch(() => {});
+                invoke("open_privacy_settings").catch(() => {});
               }}
               className="accessibility-settings-button"
             >

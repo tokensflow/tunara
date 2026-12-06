@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { confirm as tauriConfirmDialog } from "@tauri-apps/plugin-dialog";
-import { openPath } from "@tauri-apps/plugin-opener";
 import { consumePendingSettingsSection, useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { CloseIcon } from "../shared";
@@ -151,7 +150,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
               if (!configPath) return;
               setOpenConfigError(false);
               try {
-                await openPath(configPath);
+                await invoke("open_config_file");
               } catch {
                 setOpenConfigError(true);
               }

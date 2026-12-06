@@ -1,15 +1,19 @@
-//! HerdR adapter: `herdr api snapshot` (JSON) from the local HerdR server.
+//! HerdR adapter: `herdr api snapshot` (JSON) from the local HerdR server of
+//! the session the tab attached (`herdr --session <name>`), else the default
+//! session. `HERDR_SESSION` selects it and fails on a stopped session instead
+//! of creating one.
 //! HerdR tracks agent lifecycle itself, so its `agent_status` is passed through.
-//! HerdR runs one server per user, so the query target is not used.
 
 use std::path::Path;
 
 use serde_json::Value;
 
 use super::{
-    absolute_cwd, bounded_str, run_read_only, MultiplexerAdapter, MultiplexerKind, MultiplexerPane,
-    MultiplexerTarget,
+    absolute_cwd, bounded_str, run_read_only_with_env, MultiplexerAdapter, MultiplexerKind,
+    MultiplexerPane, MultiplexerTarget,
 };
+
+const MAX_SESSION_NAME_LEN: usize = 128;
 
 pub struct Herdr;
 
@@ -17,9 +21,26 @@ impl MultiplexerAdapter for Herdr {
     const KIND: MultiplexerKind = MultiplexerKind::Herdr;
     const PROGRAM: &'static str = "herdr";
 
-    async fn collect(program: &Path, _target: &MultiplexerTarget) -> Option<Vec<MultiplexerPane>> {
-        parse_snapshot(&run_read_only(program, &["api", "snapshot"]).await?)
+    async fn collect(program: &Path, target: &MultiplexerTarget) -> Option<Vec<MultiplexerPane>> {
+        let session = match target.session_name.as_deref() {
+            None | Some("default") => None,
+            Some(name) => Some(session_name(name)?),
+        };
+        // An inherited socket path or session would override the tab's session.
+        let env = [("HERDR_SOCKET_PATH", None), ("HERDR_SESSION", session)];
+        parse_snapshot(&run_read_only_with_env(program, &["api", "snapshot"], &env).await?)
     }
+}
+
+/// HerdR's own rule: ASCII letters, digits, `.`, `_`, `-`; not `.` or `..`.
+fn session_name(name: &str) -> Option<&str> {
+    (name.len() <= MAX_SESSION_NAME_LEN
+        && name != "."
+        && name != ".."
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')))
+    .then_some(name)
 }
 
 fn bounded_string(value: &Value) -> Option<String> {
@@ -67,6 +88,16 @@ fn parse_snapshot(stdout: &[u8]) -> Option<Vec<MultiplexerPane>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_names_follow_herdr_rules() {
+        assert_eq!(session_name("polish"), Some("polish"));
+        assert_eq!(session_name("a.b_c-1"), Some("a.b_c-1"));
+        assert_eq!(session_name(".."), None);
+        assert_eq!(session_name("../x"), None);
+        assert_eq!(session_name("a b"), None);
+        assert_eq!(session_name(&"x".repeat(MAX_SESSION_NAME_LEN + 1)), None);
+    }
 
     #[test]
     fn snapshot_is_reduced_to_allow_listed_pane_fields() {

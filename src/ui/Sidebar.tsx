@@ -16,7 +16,7 @@ import {
   sessionMatchesSidebarSearch,
   sidebarGroupKey,
 } from "@/modules/session/sidebar-groups";
-import { sessionTerminalMultiplexer, zellijSessionName } from "@/modules/session/terminal-multiplexer";
+import { herdrSessionName, sessionTerminalMultiplexer, zellijSessionName } from "@/modules/session/terminal-multiplexer";
 import { useMultiplexerStatusPolling, type MultiplexerPollTarget } from "@/state/multiplexer-status";
 import { statusMultiplexer } from "@/modules/session/multiplexer-status";
 import { formatShortcut } from "./formatShortcut";
@@ -70,7 +70,8 @@ export function Sidebar({
     () => sessions.flatMap((s): MultiplexerPollTarget[] => {
       const kind = s.remote ? null : statusMultiplexer(sessionTerminalMultiplexer(s));
       if (!kind) return [];
-      return [{ sessionId: s.id, kind, ptyId: s.ptyId, sessionName: kind === "zellij" ? zellijSessionName(s) : null }];
+      const sessionName = kind === "zellij" ? zellijSessionName(s) : kind === "herdr" ? herdrSessionName(s.lastCommand) : null;
+      return [{ sessionId: s.id, kind, ptyId: s.ptyId, sessionName }];
     }),
     [sessions],
   );
