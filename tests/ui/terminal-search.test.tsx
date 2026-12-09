@@ -1,11 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import type { SearchAddon } from "@xterm/addon-search";
+import type { Terminal } from "@xterm/xterm";
 import { expect, test, vi } from "vitest";
 import {
   registerTerminalBinding,
   setLogicalActiveTerminalPane,
 } from "@/modules/terminal/lib/binding-aware-async-action";
-import { useTerminalSearch } from "@/ui/useTerminalSearch";
+import { nextSearchBarPlacement, useTerminalSearch } from "@/ui/useTerminalSearch";
 
 function mountSearch(id: string, ptyId: number) {
   registerTerminalBinding({
@@ -23,7 +24,7 @@ function mountSearch(id: string, ptyId: number) {
     onDidChangeResults: () => ({ dispose() {} }),
   };
   const terminal = { clearSelection: vi.fn() };
-  act(() => { result.current.registerSearchAddon(addon as unknown as SearchAddon, terminal); });
+  act(() => { result.current.registerSearchAddon(addon as unknown as SearchAddon, terminal as unknown as Terminal); });
   return { search: result, addon, terminal };
 }
 
@@ -84,4 +85,28 @@ test("closing Find clears the selected match, not only the decorations", () => {
   act(() => a.search.current.closeSearch());
   expect(a.addon.clearDecorations).toHaveBeenCalledOnce();
   expect(a.terminal.clearSelection).toHaveBeenCalledOnce();
+});
+
+test("the search bar moves aside only when it covers the active match", () => {
+  // Real DOMRects: their edges are getters, so a spread copy would lose them.
+  const parent = new DOMRect(0, 0, 800, 600);
+  const topBar = new DOMRect(500, 8, 288, 36);
+  const bottomBar = new DOMRect(500, 556, 288, 36);
+  const cell = (left: number, top: number) => [{ left, top, right: left + 40, bottom: top + 18 }];
+
+  // Row 1, right end: under the bar, so it moves to the bottom slot.
+  expect(nextSearchBarPlacement("top", cell(700, 0), topBar, parent)).toBe("bottom");
+  // Row 1, left of the bar, or row 3 below it: no reason to move.
+  expect(nextSearchBarPlacement("top", cell(100, 0), topBar, parent)).toBe("top");
+  expect(nextSearchBarPlacement("top", cell(700, 54), topBar, parent)).toBe("top");
+  // At the bottom, the next match in the middle does not bounce it back.
+  expect(nextSearchBarPlacement("bottom", cell(700, 300), bottomBar, parent)).toBe("bottom");
+  // A match under the bottom slot sends it back to the top.
+  expect(nextSearchBarPlacement("bottom", cell(700, 570), bottomBar, parent)).toBe("top");
+  // When both slots would cover it (a two-row pane), it stays put.
+  const short = new DOMRect(0, 0, 800, 50);
+  const shortBottom = new DOMRect(500, 6, 288, 36);
+  expect(nextSearchBarPlacement("bottom", cell(700, 18), shortBottom, short)).toBe("bottom");
+  // No visible match (scrolled away): stay.
+  expect(nextSearchBarPlacement("top", [], topBar, parent)).toBe("top");
 });

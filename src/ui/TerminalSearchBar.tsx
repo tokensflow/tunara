@@ -6,6 +6,8 @@ import { formatShortcut } from "./formatShortcut";
 
 interface TerminalSearchBarProps {
   inputRef: RefObject<HTMLInputElement | null>;
+  barRef: RefObject<HTMLDivElement | null>;
+  placement: "top" | "bottom";
   query: string;
   count: { current: number; total: number } | null;
   useRegex: boolean;
@@ -42,6 +44,8 @@ const TOGGLE_STYLE: CSSProperties = {
 
 export function TerminalSearchBar({
   inputRef,
+  barRef,
+  placement,
   query,
   count,
   useRegex,
@@ -62,7 +66,9 @@ export function TerminalSearchBar({
 
   return (
     <div
+      ref={barRef}
       className="terminal-search-bar-div"
+      data-placement={placement}
     >
       <SearchIcon size={13} color={hasResults ? "var(--c-accent)" : noMatch ? "var(--c-error)" : "var(--c-text-5)"} />
       <input

@@ -1465,6 +1465,11 @@ h2.markdown-heading {
   box-shadow: var(--shadow-menu);
   animation: fadeIn var(--dur-fast) var(--ease-out);
 }
+/* Moved out of the way of a match under the top-right slot. */
+.terminal-search-bar-div[data-placement="bottom"] {
+  top: auto;
+  bottom: var(--sp-2);
+}
 .terminal-search-bar-input {
   border: none;
   background: transparent;

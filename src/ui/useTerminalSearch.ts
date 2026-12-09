@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SearchAddon } from "@xterm/addon-search";
+import type { Terminal } from "@xterm/xterm";
 import { getSearchDecorations } from "@/styles/terminalTheme";
 import { useUIStore } from "@/state/ui";
 import { bindingAwareAsyncAction, issueFocusReturnToken } from "@/modules/terminal/lib/binding-aware-async-action";
@@ -22,14 +23,58 @@ function getSearchOptions({ useRegex, caseSensitive }: TerminalSearch) {
   };
 }
 
+export type SearchBarPlacement = "top" | "bottom";
+type Rect = { left: number; top: number; right: number; bottom: number };
+type SearchTerminal = Pick<Terminal, "clearSelection" | "getSelectionPosition" | "buffer" | "cols" | "rows" | "element">;
+
+// The bar floats over the top-right of the terminal. When the active match
+// sits under it, move the bar to the mirrored bottom slot (same inset), but
+// only if the match is visible there; otherwise stay put to avoid jumping.
+export function nextSearchBarPlacement(current: SearchBarPlacement, match: Rect[], bar: Rect, parent: Rect): SearchBarPlacement {
+  const height = bar.bottom - bar.top;
+  const inset = current === "top" ? bar.top - parent.top : parent.bottom - bar.bottom;
+  const slot = (placement: SearchBarPlacement): Rect => placement === "top"
+    ? { left: bar.left, right: bar.right, top: parent.top + inset, bottom: parent.top + inset + height }
+    : { left: bar.left, right: bar.right, top: parent.bottom - inset - height, bottom: parent.bottom - inset };
+  const covers = (r: Rect) => match.some((m) => m.left < r.right && m.right > r.left && m.top < r.bottom && m.bottom > r.top);
+  const other = current === "top" ? "bottom" : "top";
+  return covers(slot(current)) && !covers(slot(other)) ? other : current;
+}
+
+// Screen rects of the active match; findNext/findPrevious select it.
+function activeMatchRects(term: SearchTerminal): Rect[] {
+  const range = term.getSelectionPosition();
+  const screen = term.element?.querySelector(".xterm-screen")?.getBoundingClientRect();
+  if (!range || !screen || !term.cols || !term.rows) return [];
+  const cellWidth = screen.width / term.cols;
+  const cellHeight = screen.height / term.rows;
+  const viewportY = term.buffer.active.viewportY;
+  const rects: Rect[] = [];
+  for (let y = range.start.y; y <= range.end.y; y++) {
+    const row = y - viewportY;
+    if (row < 0 || row >= term.rows) continue;
+    const startX = y === range.start.y ? range.start.x : 0;
+    const endX = y === range.end.y ? range.end.x : term.cols;
+    rects.push({
+      left: screen.left + startX * cellWidth,
+      right: screen.left + endX * cellWidth,
+      top: screen.top + row * cellHeight,
+      bottom: screen.top + (row + 1) * cellHeight,
+    });
+  }
+  return rects;
+}
+
 export function useTerminalSearch(sessionId: string) {
   const searchAddonRef = useRef<SearchAddon | null>(null);
-  const searchTerminalRef = useRef<{ clearSelection(): void } | null>(null);
+  const searchTerminalRef = useRef<SearchTerminal | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchBarRef = useRef<HTMLDivElement>(null);
   const searchOpenRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState(lastTerminalSearch);
   const [searchCount, setSearchCount] = useState<{ current: number; total: number } | null>(null);
+  const [searchBarPlacement, setSearchBarPlacement] = useState<SearchBarPlacement>("top");
 
   const runSearch = useCallback((next: TerminalSearch) => {
     if (next.query) {
@@ -40,7 +85,7 @@ export function useTerminalSearch(sessionId: string) {
     }
   }, []);
 
-  const registerSearchAddon = useCallback((searchAddon: SearchAddon, terminal?: { clearSelection(): void }) => {
+  const registerSearchAddon = useCallback((searchAddon: SearchAddon, terminal?: SearchTerminal) => {
     searchAddonRef.current = searchAddon;
     searchTerminalRef.current = terminal ?? null;
     return searchAddon.onDidChangeResults((e) => {
@@ -48,6 +93,17 @@ export function useTerminalSearch(sessionId: string) {
       else setSearchCount({ current: e.resultIndex + 1, total: e.resultCount });
     });
   }, []);
+
+  // Runs after each result renders, so the bar is mounted (also when Find
+  // reopens with the last query) and its rect is where it really is now.
+  useLayoutEffect(() => {
+    const bar = searchBarRef.current;
+    const parent = bar?.offsetParent;
+    const terminal = searchTerminalRef.current;
+    if (!searchCount?.total || !bar || !parent || !terminal) return;
+    const current = bar.dataset.placement === "bottom" ? "bottom" : "top";
+    setSearchBarPlacement(nextSearchBarPlacement(current, activeMatchRects(terminal), bar.getBoundingClientRect(), parent.getBoundingClientRect()));
+  }, [searchCount]);
 
   const closeSearch = useCallback(() => {
     const token = issueFocusReturnToken(sessionId);
@@ -67,6 +123,7 @@ export function useTerminalSearch(sessionId: string) {
     if (!action.isCurrent()) return;
     searchOpenRef.current = true;
     setSearchOpen(true);
+    setSearchBarPlacement("top");
     const restored = lastTerminalSearch;
     setSearch(restored);
     runSearch(restored);
@@ -117,6 +174,8 @@ export function useTerminalSearch(sessionId: string) {
 
   return {
     searchInputRef,
+    searchBarRef,
+    searchBarPlacement,
     searchOpen,
     searchQuery: search.query,
     searchCount,

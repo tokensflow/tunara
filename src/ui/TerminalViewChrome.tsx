@@ -248,6 +248,8 @@ export function TerminalViewChrome({
         {search.searchOpen && (
           <TerminalSearchBar
             inputRef={search.searchInputRef}
+            barRef={search.searchBarRef}
+            placement={search.searchBarPlacement}
             query={search.searchQuery}
             count={search.searchCount}
             useRegex={search.useRegex}
