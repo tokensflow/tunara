@@ -12,6 +12,11 @@ export function useTheme() {
   const terminalTheme = useUIStore((s) => s.terminalTheme);
   const backgroundOpacity = useUIStore((s) => s.backgroundOpacity);
   const backgroundBlur = useUIStore((s) => s.backgroundBlur);
+  const fontLigatures = useUIStore((s) => s.fontLigatures);
+
+  useEffect(() => {
+    document.documentElement.dataset.fontLigatures = fontLigatures ? "on" : "off";
+  }, [fontLigatures]);
 
   useEffect(() => {
     const root = document.documentElement;

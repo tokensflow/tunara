@@ -58,7 +58,7 @@ export function AppSettings({ appVersion, updateStatus, updateVersion, updatePro
           <div className="app-settings-div-7">
             {updateStatus === "error" && (
               <button
-                onClick={() => { void openUrl("https://github.com/24kHandsome1201/tunara/releases/latest"); }}
+                onClick={() => { void openUrl("https://github.com/tokensflow/tunara/releases/latest"); }}
                 className="hover-bg app-settings-button"
                 
               >

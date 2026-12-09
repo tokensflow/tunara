@@ -22,6 +22,7 @@ import { copyActiveTerminal, registerTerminalMenuAction, safePasteActiveTerminal
 import { formatDroppedTerminalPaths } from "@/modules/terminal/lib/shell-quote";
 import { isFixedTerminalMenuEvent } from "@/modules/config/keybindings";
 import { exportTerminalBufferToFile, TERMINAL_EXPORT_SCROLLBACK_EVENT } from "@/modules/terminal/lib/terminal-export-file";
+import { formatShortcut } from "./formatShortcut";
 
 interface TerminalViewChromeProps {
   sessionId: string;
@@ -273,9 +274,41 @@ export function TerminalViewChrome({
           onClose={() => setMenu(null)}
           items={[
             ...(menu.blockEntries.length > 0 ? [...menu.blockEntries, null] : []),
-            { id: "copy", label: t("term.copy"), icon: "copy", disabled: !menu.hasSelection, action: () => { copyActiveTerminal(sessionId); } },
-            { id: "paste", label: t("term.safe_paste"), icon: "paste", action: () => { void safePasteActiveTerminal(sessionId); } },
-            { id: "export-scrollback", label: t("term.export.scrollback"), icon: "download", action: () => { void exportTerminalBufferToFile(getTerminal()?.buffer.active, "tunara-scrollback.txt", sessionId); } },
+            {
+              id: "copy",
+              label: t("term.copy"),
+              icon: "copy",
+              shortcut: formatShortcut(useUIStore.getState().keybindings.copySelection),
+              disabled: !menu.hasSelection,
+              action: () => { copyActiveTerminal(sessionId); },
+            },
+            {
+              id: "paste",
+              label: t("term.safe_paste"),
+              icon: "paste",
+              shortcut: formatShortcut(useUIStore.getState().keybindings.safePaste),
+              action: () => { void safePasteActiveTerminal(sessionId); },
+            },
+            null,
+            {
+              id: "find",
+              label: t("term.search.placeholder"),
+              icon: "search",
+              shortcut: formatShortcut("Mod+F"),
+              action: () => { search.openSearch(); },
+            },
+            {
+              id: "clear",
+              label: t("term.clear"),
+              icon: "close",
+              action: () => { getTerminal()?.clear(); },
+            },
+            {
+              id: "export-scrollback",
+              label: t("term.export.scrollback"),
+              icon: "download",
+              action: () => { void exportTerminalBufferToFile(getTerminal()?.buffer.active, "tunara-scrollback.txt", sessionId); },
+            },
             null,
             ...(remote ? [{ id: "reconnect", label: t("common.reconnect"), icon: "ssh" as const, action: () => {
               const session = useSessionsStore.getState().sessions.find((candidate) => candidate.id === sessionId);
@@ -285,6 +318,7 @@ export function TerminalViewChrome({
               id: "split-right",
               label: t("term.new_terminal_right"),
               icon: "terminal",
+              shortcut: formatShortcut(useUIStore.getState().keybindings.splitHorizontal),
               disabled: !menu.canSplit,
               action: () => useSessionsStore.getState().splitWithNewSession("horizontal", sessionId),
             },
@@ -292,6 +326,7 @@ export function TerminalViewChrome({
               id: "split-down",
               label: t("term.new_terminal_down"),
               icon: "terminal",
+              shortcut: formatShortcut(useUIStore.getState().keybindings.splitVertical),
               disabled: !menu.canSplit,
               action: () => useSessionsStore.getState().splitWithNewSession("vertical", sessionId),
             },

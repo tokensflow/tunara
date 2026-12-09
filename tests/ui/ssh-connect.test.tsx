@@ -1418,6 +1418,7 @@ describe("SSH connection sheet", () => {
     const [session] = useSessionsStore.getState().sessions;
     expect(session.remote).toEqual({
       host: "127.0.0.1",
+      hostLabel: "qa-local",
       port: 2222,
       user: "qauser",
       authMethod: "key",

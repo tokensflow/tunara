@@ -14,7 +14,8 @@ import { useT } from "@/modules/i18n";
 import { dedupeConsecutiveLabelParts } from "./lib/accessible-label";
 import { formatShortcut } from "./formatShortcut";
 import { CloseIcon } from "./shared";
-import { Icon, PushPin, Terminal } from "@/ui/icons";
+import { Icon, PushPin, SquareSplitHorizontal, Terminal } from "@/ui/icons";
+import { splitLayoutHasSession } from "@/modules/session/split-layout";
 import { DestructiveConfirmNotice } from "./shared";
 import { Tooltip } from "./Tooltip";
 import { useContextMenuTrigger } from "./overlays/context-menu-trigger";
@@ -123,6 +124,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
   // Unsaved reader draft is user intent (like pinned), not agent state — it
   // sits beside the title, never in the single status-dot slot.
   const readerDirty = useUIStore((s) => s.readers[session.id]?.dirty === true);
+  const inSplit = useUIStore((s) => Boolean(s.split.root) && splitLayoutHasSession(s.split, session.id));
   const closeLabel = `${t("session.close.title")} ${formatShortcut(closeSessionShortcut)}`;
   const { primary, isCommand, subtitle } = deriveTitle(session);
   const displayRunState = sessionDisplayRunState(session);
@@ -306,6 +308,9 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
           <div className="session-card-impl-div-3">
             {session.pinned && (
               <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-impl-span"><Icon icon={PushPin} size={11} weight="bold" /></span>
+            )}
+            {inSplit && (
+              <span title={t("sidebar.session.in_split")} aria-label={t("sidebar.session.in_split")} className="session-card-split-badge"><Icon icon={SquareSplitHorizontal} size={11} /></span>
             )}
             {editing ? (
               <input

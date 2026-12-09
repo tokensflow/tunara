@@ -22,7 +22,7 @@ import { recordTerminalFocusIntent } from "@/modules/terminal/lib/binding-aware-
 import { ReaderPane } from "./ReaderPane";
 import { useTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
 import { foregroundSshTarget } from "@/modules/session/sidebar-groups";
-import { GitBranch, Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
+import { ArrowsDownUp, CornersIn, CornersOut, GitBranch, Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
 
 function clearPendingInput(id: string) {
   useSessionsStore.getState().updateSession(id, { pendingInput: undefined, pendingInputSubmit: undefined });
@@ -97,6 +97,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   const launchedSessionIds = useSessionsStore((s) => s.launchedSessionIds);
   const split = useUIStore((s) => s.split);
   const focusedPaneId = useUIStore((s) => s.focusedPaneId);
+  const zoomedPaneId = useUIStore((s) => s.zoomedPaneId);
   const readers = useUIStore((s) => s.readers);
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
@@ -119,10 +120,10 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   useWorkspaceHydration(sessions, activeId);
 
   function compactPath(path: string): string {
-    if (path.length <= 48) return path;
     const normalized = path
       .replace(/^\/(Users|home)\/[^/]+/, "~")
       .replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~");
+    if (normalized.length <= 48) return normalized;
     const parts = normalized.split(/[/\\]/).filter(Boolean);
     if (parts.length <= 3) return normalized;
     return `${parts[0]}/.../${parts.slice(-2).join("/")}`;
@@ -135,6 +136,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   const effectiveFocusedPaneId = focusedPaneId && leafIds.includes(focusedPaneId)
     ? focusedPaneId
     : (isSplit ? (leafIds.includes(activeSessionId) ? activeSessionId : leafIds[leafIds.length - 1] ?? activeSessionId) : activeSessionId);
+  const activeZoomedPaneId = isSplit && zoomedPaneId && leafIds.includes(zoomedPaneId) ? zoomedPaneId : null;
 
   const mountedIdsForRender = new Set(Object.keys(launchedSessionIds));
   const mountedSessions = sessions.filter((s) => mountedIdsForRender.has(s.id));
@@ -143,7 +145,20 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
     ...leafIds.filter(isReaderPaneId).map(sessionIdFromPaneId),
   ]);
 
+  const FULL_PANE_STYLE: CSSProperties = {
+    position: "absolute",
+    inset: 0,
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    minHeight: 0,
+    zIndex: 2,
+  };
+
   function terminalWrapperStyle(s: Session): CSSProperties {
+    if (activeZoomedPaneId) {
+      return activeZoomedPaneId === s.id ? FULL_PANE_STYLE : { display: "none" };
+    }
     const pane = splitGeometry.panes[s.id];
     if (isSplit && pane) {
       return paneRectStyle(pane);
@@ -163,7 +178,11 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   }
 
   function readerWrapperStyle(sessionId: string): CSSProperties {
-    const pane = splitGeometry.panes[readerPaneId(sessionId)];
+    const id = readerPaneId(sessionId);
+    if (activeZoomedPaneId) {
+      return activeZoomedPaneId === id ? FULL_PANE_STYLE : { display: "none" };
+    }
+    const pane = splitGeometry.panes[id];
     if (isSplit && pane) {
       return paneRectStyle(pane);
     }
@@ -192,8 +211,9 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
               useUIStore.getState().setFocusedPaneId(s.id);
               if (s.id !== activeSessionId) useSessionsStore.getState().setActive(s.id);
             }}
-            className={isSplit ? "pane-focus-ring" : undefined}
-            data-pane-active={isSplit && effectiveFocusedPaneId === s.id ? splitGeometry.panes[s.id]?.parentDirection : undefined}
+            className={isSplit && !activeZoomedPaneId ? "pane-focus-ring" : undefined}
+            data-pane-active={isSplit && !activeZoomedPaneId && effectiveFocusedPaneId === s.id ? splitGeometry.panes[s.id]?.parentDirection : undefined}
+            data-pane-unfocused={isSplit && !activeZoomedPaneId && effectiveFocusedPaneId !== s.id ? "true" : undefined}
             style={terminalWrapperStyle(s)}
           >
             <TerminalPane session={s} isActive={effectiveFocusedPaneId === s.id} />
@@ -210,14 +230,15 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
               useUIStore.getState().setFocusedPaneId(readerPaneId(s.id));
               if (s.id !== activeSessionId) useSessionsStore.getState().setActive(s.id);
             }}
-            className="pane-focus-ring"
-            data-pane-active={effectiveFocusedPaneId === readerPaneId(s.id) ? splitGeometry.panes[readerPaneId(s.id)]?.parentDirection : undefined}
+            className={!activeZoomedPaneId ? "pane-focus-ring" : undefined}
+            data-pane-active={!activeZoomedPaneId && effectiveFocusedPaneId === readerPaneId(s.id) ? splitGeometry.panes[readerPaneId(s.id)]?.parentDirection : undefined}
+            data-pane-unfocused={isSplit && !activeZoomedPaneId && effectiveFocusedPaneId !== readerPaneId(s.id) ? "true" : undefined}
             style={readerWrapperStyle(s.id)}
           >
             <ReaderPane session={s} active={effectiveFocusedPaneId === readerPaneId(s.id)} />
           </div>
         ))}
-        {splitGeometry.handles.map((handle) => (
+        {!activeZoomedPaneId && splitGeometry.handles.map((handle) => (
           <SplitHandle
             key={handle.path}
             direction={handle.direction}
@@ -329,21 +350,40 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
             {isSplit && (
               <>
               <span aria-hidden="true" className="main-area-span-8" />
-            <button
-              type="button"
-              onClick={() => {
-                const ui = useUIStore.getState();
-                const firstPaneId = splitLayoutSessionIds(ui.split)[0];
-                if (firstPaneId) useSessionsStore.getState().setActive(firstPaneId);
-                ui.closeSplit();
-              }}
-              title={t("split.close")}
-              aria-label={t("split.close")}
-              
-              className="hover-bg main-area-button"
-            >
-              <SplitIcon direction="single" />
-            </button>
+              <button
+                type="button"
+                onClick={() => useUIStore.getState().toggleZoomPane()}
+                title={`${t(activeZoomedPaneId ? "split.unzoom" : "split.zoom")} ${formatShortcut("Mod+Shift+Enter")}`}
+                aria-label={t(activeZoomedPaneId ? "split.unzoom" : "split.zoom")}
+                aria-pressed={Boolean(activeZoomedPaneId)}
+                className="hover-bg main-area-button"
+                style={activeZoomedPaneId ? { color: "var(--c-accent-text)", background: "var(--c-accent-bg-light)" } : undefined}
+              >
+                <Icon icon={activeZoomedPaneId ? CornersIn : CornersOut} size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => useUIStore.getState().equalizeSplits()}
+                title={t("split.equalize")}
+                aria-label={t("split.equalize")}
+                className="hover-bg main-area-button"
+              >
+                <Icon icon={ArrowsDownUp} size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ui = useUIStore.getState();
+                  const firstPaneId = splitLayoutSessionIds(ui.split)[0];
+                  if (firstPaneId) useSessionsStore.getState().setActive(firstPaneId);
+                  ui.closeSplit();
+                }}
+                title={t("split.close")}
+                aria-label={t("split.close")}
+                className="hover-bg main-area-button"
+              >
+                <SplitIcon direction="single" />
+              </button>
               </>
             )}
         </div>

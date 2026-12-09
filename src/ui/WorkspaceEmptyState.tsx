@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from "react";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
-import { hostProfileButtonLabel, sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import { hostProfileButtonLabel } from "@/modules/ssh/hosts-prefill";
+import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { sshProfileEntries } from "@/modules/ssh/hosts-model";
 import { fsScanRecentRepos } from "@/modules/fs/fs-bridge";
 import {
@@ -12,6 +13,13 @@ import {
 } from "@/modules/session/empty-state-dirs";
 import { ArrowRight, CaretRight, FolderSimple, HardDrives, Icon, Terminal, type IconGlyph } from "./icons";
 import { useSshProfilesPanel } from "./useSshProfilesPanel";
+import { formatShortcut } from "./formatShortcut";
+
+function formatCompactDir(dir: string): string {
+  return dir
+    .replace(/^\/(Users|home)\/[^/]+/, "~")
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~");
+}
 
 interface WorkspaceEmptyStateProps {
   onNewTerminal: () => void;
@@ -79,9 +87,10 @@ export function WorkspaceEmptyState({
 
   const suggested = nearbyReposNotInRecents(recents, nearby, 6);
   const hasSuggestions = recents.length > 0 || suggested.length > 0 || hosts.length > 0;
+  const newTerminalShortcut = formatShortcut(useUIStore((s) => s.keybindings.newTerminal));
 
   return (
-    <div className="workspace-empty">
+    <div className="workspace-empty scroll-fade-y">
       <div className="workspace-empty-content">
         <div className="workspace-empty-intro">
           <span className="workspace-empty-icon"><Icon icon={Terminal} size={22} /></span>
@@ -107,7 +116,8 @@ export function WorkspaceEmptyState({
           </div>
           <button type="button" className="workspace-empty-button workspace-empty-local" onClick={onNewTerminal}>
             <Icon icon={Terminal} size={15} />
-            {t("app.empty.local_terminal")}
+            <span>{t("app.empty.local_terminal")}</span>
+            {newTerminalShortcut && <kbd className="ui-kbd" aria-hidden="true">{newTerminalShortcut}</kbd>}
           </button>
         </div>
         {hasSuggestions && (
@@ -127,7 +137,7 @@ export function WorkspaceEmptyState({
                         title={endpoint}
                         label={label}
                         detail={label === endpoint ? undefined : endpoint}
-                        onClick={() => useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel))}
+                        onClick={() => connectSshEntryDirect(entry, panel)}
                       />
                     );
                   })}
@@ -146,7 +156,7 @@ export function WorkspaceEmptyState({
                           icon={FolderSimple}
                           title={entry.dir}
                           label={entry.label}
-                          detail={t("common.new_terminal_here")}
+                          detail={formatCompactDir(entry.dir)}
                           onClick={() => useSessionsStore.getState().newTerminalInDir(entry.dir)}
                         />
                       ))}
@@ -163,7 +173,7 @@ export function WorkspaceEmptyState({
                           icon={FolderSimple}
                           title={repo.path}
                           label={repo.name}
-                          detail={t("common.new_terminal_here")}
+                          detail={formatCompactDir(repo.path)}
                           onClick={() => useSessionsStore.getState().newTerminalInDir(repo.path)}
                         />
                       ))}

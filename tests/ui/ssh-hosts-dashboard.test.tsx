@@ -108,11 +108,12 @@ test("hosts on one endpoint behind different bastions do not share a live termin
 
   fireEvent.click(usCard);
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-  expect(useUIStore.getState().overlay).toBe("ssh");
-  expect(useUIStore.getState().mainSurface).toBe("ssh-hosts");
-  expect(useSessionsStore.getState().activeSessionId).toBe("");
+  const usSession = useSessionsStore.getState().sessions.find((s) => s.id !== "live-eu");
+  expect(usSession?.remote?.route?.profileId).toBe("jump-us");
+  expect(useSessionsStore.getState().activeSessionId).toBe(usSession?.id);
+  expect(useUIStore.getState().mainSurface).toBe("terminal");
 
-  useUIStore.setState({ overlay: null });
+  useUIStore.setState({ mainSurface: "ssh-hosts", overlay: null });
   fireEvent.click(screen.getByRole("button", { name: "View EU database host details" }));
   fireEvent.click(screen.getByRole("button", { name: "Open terminal" }));
   expect(useUIStore.getState().mainSurface).toBe("terminal");

@@ -120,10 +120,12 @@ test("empty workspace keeps one quiet launcher above recent folders and SSH host
   const hosts = await screen.findByRole("region", { name: "Saved SSH hosts" });
   const host = within(hosts).getByRole("button", { name: "lab box", description: "deploy@box.example" });
   fireEvent.click(host);
-  await waitFor(() => expect(useUIStore.getState()).toMatchObject({
-    overlay: "ssh",
-    sshPrefill: { host: "box.example", port: 22, user: "deploy" },
-  }));
+  await waitFor(() => {
+    expect(useSessionsStore.getState().sessions.some((s) =>
+      s.remote?.host === "box.example" && s.remote?.port === 22 && s.remote?.user === "deploy" && s.remote?.hostLabel === "lab box",
+    )).toBe(true);
+  });
+  useSessionsStore.setState({ sessions: [], activeSessionId: "" });
   useUIStore.setState({ overlay: null, sshPrefill: null });
 });
 
@@ -225,7 +227,7 @@ test("saved hosts collapse when sessions exist and focus a live session on click
   expect(useUIStore.getState().overlay).not.toBe("ssh");
 });
 
-test("saved hosts open the connect sheet when the host has no live session", async () => {
+test("saved hosts connect directly when no password prompt is required", async () => {
   mockIPC((command) => {
     if (command === "ssh_hosts_load") {
       return [{ id: "saved-other", label: "other box", host: "other.example", port: 22, user: "ops", identity_file: "" }];
@@ -233,6 +235,7 @@ test("saved hosts open the connect sheet when the host has no live session", asy
     if (command === "ssh_hosts_import_config") return { imported: [], skipped: 0, diagnostics: [] };
     return undefined;
   });
+  useSessionsStore.setState({ sessions: [sshSession("live", "/root")], activeSessionId: "live" });
   render(
     <Sidebar
       sessions={[sshSession("live", "/root")]}
@@ -243,7 +246,9 @@ test("saved hosts open the connect sheet when the host has no live session", asy
 
   fireEvent.click(await screen.findByRole("button", { name: /SSH hosts · 1/ }));
   fireEvent.click(await screen.findByRole("button", { name: "other box" }));
-  await waitFor(() => expect(useUIStore.getState().overlay).toBe("ssh"));
+  await waitFor(() => {
+    expect(useSessionsStore.getState().sessions.some((s) => s.remote?.host === "other.example" && s.remote?.hostLabel === "other box")).toBe(true);
+  });
 });
 
 test("host context menu configures an online host without focusing or reconnecting it", async () => {
@@ -316,12 +321,15 @@ test("a saved host that matches an ssh config entry is listed once", async () =>
   fireEvent.click(await screen.findByRole("button", { name: /SSH hosts · 1/ }));
   const rows = await screen.findAllByRole("button", { name: "qa-local" });
   expect(rows).toHaveLength(1);
-  expect(rows[0].querySelector(".sidebar-host-endpoint")?.textContent).toBe("qauser · :2222");
+  expect(rows[0].querySelector(".sidebar-host-endpoint")?.textContent).toBe("qauser@127.0.0.1:2222");
   expect(rows[0].querySelector(".sidebar-host-source")).toBeNull();
   expect(rows[0].getAttribute("title")).toBe("qa-local\nqauser@127.0.0.1:2222 · Saved · SSH config");
   fireEvent.click(rows[0]);
-  await waitFor(() => expect(useUIStore.getState().overlay).toBe("ssh"));
-  expect(useUIStore.getState().sshPrefill).toMatchObject({ host: "127.0.0.1", port: 2222, user: "qauser", identityFile: "~/.ssh/id_qa" });
+  await waitFor(() => {
+    expect(useSessionsStore.getState().sessions.some((s) =>
+      s.remote?.host === "127.0.0.1" && s.remote?.port === 2222 && s.remote?.user === "qauser" && s.remote?.identityFile === "~/.ssh/id_qa",
+    )).toBe(true);
+  });
 });
 
 test("session card marks a running multiplexer and explains where pane status comes from", () => {

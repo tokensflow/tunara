@@ -5,6 +5,8 @@ import { consumePendingSettingsSection, useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { CloseIcon } from "../shared";
 import { FileIcon } from "../icons";
+import { formatShortcut } from "../formatShortcut";
+import type { KeybindingAction } from "@/modules/config/keybindings";
 import { AppSettings } from "./settings/AppSettings";
 import { AppearanceSettings } from "./settings/AppearanceSettings";
 import { CliSettings } from "./settings/CliSettings";
@@ -20,22 +22,46 @@ const advancedSections = ["appearance-options", "terminal", "ssh", "advanced"] a
 const navSections = [
   { id: "appearance", label: "settings.section.appearance" },
   { id: "general", label: "settings.nav.general" },
-  { id: "about", label: "settings.section.about" },
+  { id: "appearance-options", label: "settings.advanced.appearance" },
   { id: "terminal", label: "settings.section.terminal" },
   { id: "ssh", label: "settings.nav.ssh" },
   { id: "advanced", label: "settings.advanced.cli" },
+  { id: "about", label: "settings.section.about" },
 ] as const;
 
 /** Sections in page order with the nav item each one lights up. */
 const spySections = [
   ["appearance", "appearance"],
   ["general", "general"],
-  ["about", "about"],
-  ["appearance-options", "appearance"],
+  ["appearance-options", "appearance-options"],
   ["terminal", "terminal"],
   ["ssh", "ssh"],
   ["advanced", "advanced"],
+  ["about", "about"],
 ] as const;
+
+const SHORTCUT_CHEATSHEET: ReadonlyArray<{ action: KeybindingAction | "splitZoom"; labelKey: string; fixed?: string }> = [
+  { action: "newTerminal", labelKey: "sidebar.new_terminal" },
+  { action: "closeSession", labelKey: "palette.cmd.close_current_session" },
+  { action: "commandPalette", labelKey: "sidebar.search.commands" },
+  { action: "globalTerminalSearch", labelKey: "palette.cmd.global_terminal_search" },
+  { action: "openSettings", labelKey: "settings.title" },
+  { action: "toggleSidebar", labelKey: "palette.cmd.toggle_sidebar" },
+  { action: "togglePanel", labelKey: "palette.cmd.toggle_panel" },
+  { action: "splitHorizontal", labelKey: "palette.cmd.split_horizontal" },
+  { action: "splitVertical", labelKey: "palette.cmd.split_vertical" },
+  { action: "splitZoom", labelKey: "palette.cmd.split_zoom", fixed: "Mod+Shift+Enter" },
+  { action: "focusSplitLeft", labelKey: "palette.cmd.focus_pane_left" },
+  { action: "focusSplitRight", labelKey: "palette.cmd.focus_pane_right" },
+  { action: "focusSplitUp", labelKey: "palette.cmd.focus_pane_up" },
+  { action: "focusSplitDown", labelKey: "palette.cmd.focus_pane_down" },
+  { action: "focusLatestAttention", labelKey: "palette.cmd.focus_latest_attention" },
+  { action: "fontSizeUp", labelKey: "palette.cmd.font_size_up" },
+  { action: "fontSizeDown", labelKey: "palette.cmd.font_size_down" },
+  { action: "fontSizeReset", labelKey: "palette.cmd.font_size_reset" },
+  { action: "copySelection", labelKey: "palette.cmd.copy_selection" },
+  { action: "safePaste", labelKey: "palette.cmd.safe_paste" },
+];
 
 /**
  * The nav item for the section at the top of the scrolled panel: the last
@@ -189,10 +215,11 @@ export function Settings({ onClose }: { onClose: () => void }) {
       >
         <EverydayAppearance />
         <section id="settings-section-general" tabIndex={-1} className="settings-group" aria-label={t("settings.nav.general")}>
+        <h2 className="settings-layout-heading">{t("settings.nav.general")}</h2>
         <DefaultFolderSetting />
         <section className="settings-everyday-row" aria-labelledby="settings-shortcuts-title">
           <div>
-            <h2 id="settings-shortcuts-title" className="settings-layout-label">{t("settings.everyday.shortcuts")}</h2>
+            <h3 id="settings-shortcuts-title" className="settings-layout-label">{t("settings.everyday.shortcuts")}</h3>
             <p className="settings-layout-hint">{t("settings.config.shortcuts_hint")}</p>
             {configError && <p role="alert" title={configError} className="settings-row-error">{t("settings.config_error")}</p>}
             {openConfigError && <p role="alert" className="settings-row-error">{t("settings.config.open_error")}</p>}
@@ -216,11 +243,22 @@ export function Settings({ onClose }: { onClose: () => void }) {
             {t("settings.everyday.open_config")}
           </button>
         </section>
+        <details className="settings-shortcuts-cheatsheet">
+          <summary>{t("settings.shortcuts.view_all")}</summary>
+          <dl className="settings-shortcuts-grid">
+            {SHORTCUT_CHEATSHEET.map((item) => {
+              const raw = item.fixed ?? useUIStore.getState().keybindings[item.action as KeybindingAction];
+              if (!raw) return null;
+              return (
+                <div key={item.action} className="settings-shortcut-item">
+                  <dt>{t(item.labelKey)}</dt>
+                  <dd><kbd className="ui-kbd">{formatShortcut(raw)}</kbd></dd>
+                </div>
+              );
+            })}
+          </dl>
+        </details>
         </section>
-
-        <SettingsSection id="about" title={t("settings.section.about")}>
-          <AppSettings {...appUpdate} />
-        </SettingsSection>
 
         <button
           type="button"
@@ -249,6 +287,10 @@ export function Settings({ onClose }: { onClose: () => void }) {
         <div id="settings-advanced-panel" hidden={!advancedOpen}>
           <AdvancedSettings />
         </div>
+
+        <SettingsSection id="about" title={t("settings.section.about")}>
+          <AppSettings {...appUpdate} />
+        </SettingsSection>
       </div>
 
       <div className="settings-dialog-footer">

@@ -1,7 +1,9 @@
 import { t } from "@/modules/i18n";
 import { captureSshReconnectForwards } from "@/modules/ssh/auto-reconnect";
 import { postConnectPendingInput } from "@/modules/ssh/post-connect";
-import { useSessionsStore } from "@/state/sessions";
+import { sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import type { SshProfileEntryV1, SshProfilesPanelModelV1 } from "@/modules/ssh/hosts-model";
+import { createRemoteSession, useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { errorToast } from "@/ui/lib/error-toast";
 import { reconnectPrefillFromSession, type RemoteInfo, type Session } from "@/ui/types";
@@ -77,4 +79,42 @@ export async function retrySshSessionInPlace(
   applySshInPlaceReconnect(session.id, latest.remote, forwards, { pendingSavedHost: latest.pendingSavedHost });
   useUIStore.getState().showTerminal();
   return "reconnecting";
+}
+
+/** Connect directly to a saved/config host when no interactive password prompt is required. */
+export function connectSshEntryDirect(
+  entry: SshProfileEntryV1,
+  panel: SshProfilesPanelModelV1,
+): "connected" | "dialog" {
+  const prefill = sshConnectPrefillFromEntry(entry, panel);
+  const needsDialog = !prefill.host
+    || !prefill.user
+    || prefill.authMethod === "password"
+    || prefill.route?.jump.authMethod === "password";
+  if (needsDialog) {
+    useUIStore.getState().openSshConnect(prefill);
+    return "dialog";
+  }
+
+  const rawAuth: NonNullable<RemoteInfo["authMethod"]> = prefill.authMethod ?? "auto";
+  const usesKey = rawAuth === "key" || (rawAuth === "auto" && Boolean(prefill.identityFile?.trim()));
+  const authMethod: NonNullable<RemoteInfo["authMethod"]> = usesKey && rawAuth === "auto" ? "key" : rawAuth;
+  const remote: RemoteInfo = {
+    host: prefill.host,
+    port: prefill.port ?? 22,
+    user: prefill.user!,
+    ...(prefill.hostLabel ? { hostLabel: prefill.hostLabel } : {}),
+    authMethod,
+    ...(authMethod === "key" && prefill.identityFile?.trim() ? { identityFile: prefill.identityFile.trim() } : {}),
+    ...(authMethod === "key" && prefill.certificateFile?.trim() ? { certificateFile: prefill.certificateFile.trim() } : {}),
+    injectShellIntegration: prefill.injectShellIntegration ?? true,
+    ...(prefill.autoReconnect ? { autoReconnect: true } : {}),
+    ...(prefill.postConnectCommand ? { postConnectCommand: prefill.postConnectCommand } : {}),
+    ...(prefill.route ? { route: prefill.route } : {}),
+  };
+
+  const session = createRemoteSession(remote);
+  useSessionsStore.getState().addSession({ ...session, ...postConnectPendingInput(remote) });
+  useUIStore.getState().showTerminal();
+  return "connected";
 }

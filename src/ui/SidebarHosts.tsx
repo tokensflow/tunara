@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "@/modules/i18n";
 import { useUIStore } from "@/state/ui";
 import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { sshProfileEntries } from "@/modules/ssh/hosts-model";
 import { representativeSession } from "@/modules/session/sidebar-groups";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
@@ -70,7 +71,7 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
             const detail = [endpoint, ...sources].join(" · ");
             const newOnHost = () => {
               if (latest) useSessionsStore.getState().duplicateOnHost(latest.id);
-              else useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel));
+              else connectSshEntryDirect(entry, panel);
             };
             return (
               <div key={`${entry.key}:${profile.host}`} className="sidebar-host-item">
@@ -104,14 +105,14 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
                     onSelectSession(latest.id);
                     return;
                   }
-                  useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel));
+                  connectSshEntryDirect(entry, panel);
                 }}
               >
                 <span className="sidebar-host-status-dot" aria-hidden="true" />
                 <span className="sidebar-host-copy">
                   <strong>{name}</strong>
                   <small>
-                    <span className="sidebar-host-endpoint">{profile.user} · :{profile.port}</span>
+                    <span className="sidebar-host-endpoint">{endpoint}</span>
                   </small>
                 </span>
               </button>

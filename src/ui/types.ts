@@ -136,6 +136,8 @@ export interface RemoteInfo {
   host: string;
   port: number;
   user: string;
+  /** Optional saved host or ssh-config alias shown in sidebar/titlebar instead of raw IP. */
+  hostLabel?: string;
   /** Missing only on legacy snapshots; every new connection sets it explicitly. */
   authMethod?: SshAuthMethod;
   /** 私钥文件路径（如 ~/.ssh/id_ed25519），仅 key 模式使用。 */
@@ -161,6 +163,7 @@ export interface RemoteInfo {
 /** Transient form state for a new SSH connection or an in-place reconnect. */
 export interface SshConnectPrefill {
   host: string;
+  hostLabel?: string;
   user?: string;
   port?: number;
   authMethod?: SshAuthMethod;
@@ -180,6 +183,7 @@ export function reconnectPrefillFromSession(session: Session): SshConnectPrefill
   if (!remote) return null;
   return {
     host: remote.host,
+    ...(remote.hostLabel ? { hostLabel: remote.hostLabel } : {}),
     port: remote.port,
     user: remote.user,
     authMethod: remote.authMethod,

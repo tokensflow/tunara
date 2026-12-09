@@ -216,7 +216,6 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
         <PanelActionButton onClick={() => { void refresh(); }} disabled={!binding || loading}>{t("common.refresh")}</PanelActionButton>
       </PanelToolbar>
       <div className="forwarding-panel-div-2">
-      <p className="forwarding-panel-p">{t("forwarding.loopback_only")}</p>
       {(phase === "reconnecting" || phase === "needsUserAction") && (
         <div role={phase === "needsUserAction" ? "alert" : "status"} className="forwarding-panel-div-3">
           <strong>{t(phase === "reconnecting" ? "forwarding.reconnecting" : "forwarding.needs_action")}</strong>
@@ -225,14 +224,93 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
         </div>
       )}
       {!binding && <p role="status">{t("forwarding.unavailable")}</p>}
+      {errorCode && <div role="alert" className="forwarding-panel-div">{t(`forwarding.error.${errorCode}`)}</div>}
+      {loading && <div role="status" className="forwarding-panel-p">{t("forwarding.loading")}</div>}
+      <div className="forwarding-active-block">
+        <h3 className="forwarding-panel-h3">
+          {t("forwarding.active")}
+          {localRules.length + dynamicRules.length + remoteRules.length > 0 && (
+            <span className="forwarding-active-count">{localRules.length + dynamicRules.length + remoteRules.length}</span>
+          )}
+        </h3>
+        {localRules.length + dynamicRules.length + remoteRules.length === 0 && !loading && <p className="forwarding-panel-p">{t("forwarding.empty")}</p>}
+        <ul className="forwarding-panel-ul">
+          {localRules.map((rule) => {
+            const endpoint = `${rule.bindHost}:${rule.localPort}`;
+            return (
+            <li key={rule.ruleId} className="forwarding-panel-li">
+              <div className="forwarding-rule-main">
+                <strong>{t("forwarding.local")}</strong>
+                <code>{endpoint} → {rule.targetHost}:{rule.targetPort}</code>
+                <div className="forwarding-rule-meta">
+                  <span>{rule.requestedLocalPort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedLocalPort })}</span>
+                  {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}
+                </div>
+              </div>
+              <div className="forwarding-rule-actions">
+                {rule.requestedLocalPort === 0 && (
+                  <PanelActionButton onClick={() => { void copyEndpoint(endpoint); }} aria-label={t("forwarding.copy_endpoint", { endpoint })}>
+                    {t("forwarding.copy")}
+                  </PanelActionButton>
+                )}
+                <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "local"); }} disabled={loading}>{t("forwarding.stop")}</button>
+              </div>
+              {rule.lastFailure && (
+                <div role="alert" className="forwarding-panel-div forwarding-rule-failure">
+                  {t(`forwarding.failure.${rule.lastFailure.kind}`, { count: rule.lastFailure.count })}
+                </div>
+              )}
+            </li>
+            );
+          })}
+          {dynamicRules.map((rule) => {
+            const endpoint = `${rule.bindHost}:${rule.localPort}`;
+            return (
+            <li key={rule.ruleId} className="forwarding-panel-li">
+              <div className="forwarding-rule-main">
+                <strong>{t("forwarding.dynamic")}</strong>
+                <code>SOCKS5 {endpoint}</code>
+                <div className="forwarding-rule-meta">
+                  <span>{rule.requestedLocalPort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedLocalPort })}</span>
+                  {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}
+                </div>
+              </div>
+              <div className="forwarding-rule-actions">
+                {rule.requestedLocalPort === 0 && (
+                  <PanelActionButton onClick={() => { void copyEndpoint(endpoint); }} aria-label={t("forwarding.copy_endpoint", { endpoint })}>
+                    {t("forwarding.copy")}
+                  </PanelActionButton>
+                )}
+                <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "dynamic"); }} disabled={loading}>{t("forwarding.stop")}</button>
+              </div>
+            </li>
+            );
+          })}
+          {remoteRules.map((rule) => (
+            <li key={rule.ruleId} className="forwarding-panel-li">
+              <div className="forwarding-rule-main">
+                <strong>{t("forwarding.remote")}</strong>
+                <code>{rule.remoteBindHost}:{rule.remotePort} → {rule.localTargetHost}:{rule.localTargetPort}</code>
+                <div className="forwarding-rule-meta">
+                  <span>{rule.requestedRemotePort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedRemotePort })}</span>
+                  {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}
+                </div>
+              </div>
+              <div className="forwarding-rule-actions">
+                <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "remote"); }} disabled={loading}>{t("forwarding.stop")}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
       {binding && (
         <form onSubmit={(event) => { void submit(event); }} className="forwarding-form">
           <fieldset className="ssh-connect-fieldset">
             <legend className="forwarding-field-label">{t("forwarding.kind")}</legend>
             <div role="radiogroup" aria-label={t("forwarding.kind")} className="forwarding-choice-list">
               {FORWARD_KINDS.map((option) => (
-                <label key={option} className="hover-bg ssh-connect-choice" data-selected={kind === option ? "true" : undefined}>
-                  <input className="ui-choice" type="radio" name="forward-kind" value={option} checked={kind === option} onChange={() => setKind(option)} />
+                <label key={option} className="hover-bg forwarding-segment-choice" data-selected={kind === option ? "true" : undefined}>
+                  <input className="ui-choice sr-only" type="radio" name="forward-kind" value={option} checked={kind === option} onChange={() => setKind(option)} />
                   <span>{t(`forwarding.${option}`)}</span>
                 </label>
               ))}
@@ -240,7 +318,7 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
           </fieldset>
           <label className="forwarding-field">
             <span className="forwarding-field-label">{kind === "remote" ? t("forwarding.remote_port") : t("forwarding.local_port")}</span>
-            <input className="ui-control" inputMode="numeric" value={localPort} onChange={(event) => { setLocalPort(event.target.value); setFieldErrors((current) => ({ ...current, localPort: false })); }} aria-invalid={fieldErrors.localPort ? "true" : undefined} aria-describedby="forwarding-port-hint" />
+            <input className="ui-control" inputMode="numeric" placeholder="0" value={localPort} onChange={(event) => { setLocalPort(event.target.value); setFieldErrors((current) => ({ ...current, localPort: false })); }} aria-invalid={fieldErrors.localPort ? "true" : undefined} aria-describedby="forwarding-port-hint" />
           </label>
           {fieldAlert("localPort", "forwarding.field.invalid_port")}
           <span id="forwarding-port-hint" className="forwarding-panel-span">{t(kind === "remote" ? "forwarding.remote_port_hint" : "forwarding.port_hint")}</span>
@@ -248,12 +326,12 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
             <>
               <label className="forwarding-field">
                 <span className="forwarding-field-label">{t("forwarding.target_host")}</span>
-                <input className="ui-control" value={targetHost} onChange={(event) => { setTargetHost(event.target.value); setFieldErrors((current) => ({ ...current, targetHost: false })); }} aria-invalid={fieldErrors.targetHost ? "true" : undefined} />
+                <input className="ui-control" placeholder="127.0.0.1" value={targetHost} onChange={(event) => { setTargetHost(event.target.value); setFieldErrors((current) => ({ ...current, targetHost: false })); }} aria-invalid={fieldErrors.targetHost ? "true" : undefined} />
               </label>
               {fieldAlert("targetHost", "forwarding.field.invalid_host")}
               <label className="forwarding-field">
                 <span className="forwarding-field-label">{t("forwarding.target_port")}</span>
-                <input className="ui-control" inputMode="numeric" value={targetPort} onChange={(event) => { setTargetPort(event.target.value); setFieldErrors((current) => ({ ...current, targetPort: false })); }} aria-invalid={fieldErrors.targetPort ? "true" : undefined} />
+                <input className="ui-control" inputMode="numeric" placeholder="8080" value={targetPort} onChange={(event) => { setTargetPort(event.target.value); setFieldErrors((current) => ({ ...current, targetPort: false })); }} aria-invalid={fieldErrors.targetPort ? "true" : undefined} />
               </label>
               {fieldAlert("targetPort", "forwarding.field.invalid_port")}
             </>
@@ -262,7 +340,7 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
             <>
               <label className="forwarding-field">
                 <span className="forwarding-field-label">{t("forwarding.local_target_port")}</span>
-                <input className="ui-control" inputMode="numeric" value={targetPort} onChange={(event) => { setTargetPort(event.target.value); setFieldErrors((current) => ({ ...current, targetPort: false })); }} aria-invalid={fieldErrors.targetPort ? "true" : undefined} />
+                <input className="ui-control" inputMode="numeric" placeholder="3000" value={targetPort} onChange={(event) => { setTargetPort(event.target.value); setFieldErrors((current) => ({ ...current, targetPort: false })); }} aria-invalid={fieldErrors.targetPort ? "true" : undefined} />
               </label>
               {fieldAlert("targetPort", "forwarding.field.invalid_port")}
             </>
@@ -274,60 +352,7 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
           <button type="submit" className="ui-button ui-button--primary" disabled={loading}>{t("forwarding.start")}</button>
         </form>
       )}
-      {errorCode && <div role="alert" className="forwarding-panel-div">{t(`forwarding.error.${errorCode}`)}</div>}
-      {loading && <div role="status" className="forwarding-panel-p">{t("forwarding.loading")}</div>}
-      <h3 className="forwarding-panel-h3">{t("forwarding.active")}</h3>
-      {localRules.length + dynamicRules.length + remoteRules.length === 0 && !loading && <p className="forwarding-panel-p">{t("forwarding.empty")}</p>}
-      <ul className="forwarding-panel-ul">
-        {localRules.map((rule) => {
-          const endpoint = `${rule.bindHost}:${rule.localPort}`;
-          return (
-          <li key={rule.ruleId} className="forwarding-panel-li">
-            <strong>{t("forwarding.local")}</strong>{" "}
-            <code>{endpoint} → {rule.targetHost}:{rule.targetPort}</code>{" "}
-            <span>{rule.requestedLocalPort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedLocalPort })}</span>{" "}
-            {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}{" "}
-            {rule.requestedLocalPort === 0 && (
-              <PanelActionButton onClick={() => { void copyEndpoint(endpoint); }} aria-label={t("forwarding.copy_endpoint", { endpoint })}>
-                {t("forwarding.copy")}
-              </PanelActionButton>
-            )}
-            <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "local"); }} disabled={loading}>{t("forwarding.stop")}</button>
-            {rule.lastFailure && (
-              <div role="alert" className="forwarding-panel-div">
-                {t(`forwarding.failure.${rule.lastFailure.kind}`, { count: rule.lastFailure.count })}
-              </div>
-            )}
-          </li>
-          );
-        })}
-        {dynamicRules.map((rule) => {
-          const endpoint = `${rule.bindHost}:${rule.localPort}`;
-          return (
-          <li key={rule.ruleId} className="forwarding-panel-li">
-            <strong>{t("forwarding.dynamic")}</strong>{" "}
-            <code>SOCKS5 {endpoint}</code>{" "}
-            <span>{rule.requestedLocalPort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedLocalPort })}</span>{" "}
-            {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}{" "}
-            {rule.requestedLocalPort === 0 && (
-              <PanelActionButton onClick={() => { void copyEndpoint(endpoint); }} aria-label={t("forwarding.copy_endpoint", { endpoint })}>
-                {t("forwarding.copy")}
-              </PanelActionButton>
-            )}
-            <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "dynamic"); }} disabled={loading}>{t("forwarding.stop")}</button>
-          </li>
-          );
-        })}
-        {remoteRules.map((rule) => (
-          <li key={rule.ruleId} className="forwarding-panel-li">
-            <strong>{t("forwarding.remote")}</strong>{" "}
-            <code>{rule.remoteBindHost}:{rule.remotePort} → {rule.localTargetHost}:{rule.localTargetPort}</code>{" "}
-            <span>{rule.requestedRemotePort === 0 ? t("forwarding.ephemeral") : t("forwarding.requested", { port: rule.requestedRemotePort })}</span>{" "}
-            {rule.recreateOnReconnect && <span>{t("forwarding.recreate_badge")}</span>}{" "}
-            <button type="button" className="ui-button ui-button--danger" onClick={() => { void stop(rule, "remote"); }} disabled={loading}>{t("forwarding.stop")}</button>
-          </li>
-        ))}
-      </ul>
+      <p className="forwarding-panel-p">{t("forwarding.loopback_only")}</p>
       </div>
     </section>
   );

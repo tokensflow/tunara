@@ -9,6 +9,7 @@ import { persistBootAppearance } from "@/styles/shell-tint-boot";
 import {
   canSplitLayout,
   emptySplitState,
+  equalizeSplitLayout,
   insertReaderPane as insertReaderPaneLayout,
   insertSplitPane as insertSplitPaneLayout,
   readerPaneId,
@@ -19,6 +20,7 @@ import {
   sessionIdFromPaneId,
   setSplitRatioAt,
   splitLayoutHasReader,
+  splitLayoutLeafIds,
   type SplitDirection,
   type SplitPath,
   type SplitState,
@@ -333,6 +335,8 @@ interface UIState extends AppearanceSettings {
   split: SplitState;
   /** Terminal session id or `reader:<sessionId>` for the focused split leaf. */
   focusedPaneId: string | null;
+  /** Temporarily maximized pane inside an active split layout. */
+  zoomedPaneId: string | null;
   readers: Record<string, SessionReaderState>;
   inspectorTab: InspectorTab;
   /** Keeps Preview discoverable after its source stops; never changes the view. */
@@ -388,6 +392,7 @@ interface UIState extends AppearanceSettings {
   setDefaultTerminalFolder: (folder: string) => void;
   setFontLigatures: (enabled: boolean) => void;
   setNerdFontFallback: (enabled: boolean) => void;
+  setScrollback: (lines: number) => void;
   setTerminalScreenReaderMode: (enabled: boolean) => void;
   setSidebarWidth: (w: number) => void;
   setPanelWidth: (w: number) => void;
@@ -398,6 +403,8 @@ interface UIState extends AppearanceSettings {
   removeSplitPane: (sessionId: string) => string | null;
   closeSplit: () => void;
   setSplitRatio: (path: SplitPath, ratio: number) => void;
+  toggleZoomPane: (paneId?: string) => void;
+  equalizeSplits: () => void;
   addToast: (toast: Omit<Toast, "id">) => void;
   removeToast: (id: string) => void;
   /** Append a host-key prompt to the queue (no-op if its promptId is already
@@ -448,6 +455,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     viewportWidth: typeof window === "undefined" ? 1200 : window.innerWidth,
     split: emptySplitState(),
     focusedPaneId: null,
+    zoomedPaneId: null,
     readers: {},
     inspectorTab: "files" as InspectorTab,
     inspectorPreviewOpenedSessionIds: {},
@@ -621,6 +629,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     setFontFamily: (fontFamily) => set({ fontFamily: sanitizeFontFamily(fontFamily) }),
     setFontLigatures: (fontLigatures) => set({ fontLigatures: typeof fontLigatures === "boolean" ? fontLigatures : DEFAULT_SETTINGS.fontLigatures }),
     setNerdFontFallback: (nerdFontFallback) => set({ nerdFontFallback: typeof nerdFontFallback === "boolean" ? nerdFontFallback : DEFAULT_SETTINGS.nerdFontFallback }),
+    setScrollback: (lines) => set({ scrollback: Number.isFinite(lines) ? Math.min(200_000, Math.max(1_000, Math.round(lines))) : DEFAULT_SETTINGS.scrollback }),
     setTerminalScreenReaderMode: (terminalScreenReaderMode) => set({ terminalScreenReaderMode: typeof terminalScreenReaderMode === "boolean" ? terminalScreenReaderMode : DEFAULT_SETTINGS.terminalScreenReaderMode }),
     setSidebarWidth: (sidebarWidth) => {
       set({ sidebarWidth: clampNumber(sidebarWidth, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SETTINGS.sidebarWidth) });
@@ -658,13 +667,27 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
           split: result.split,
           readers,
           focusedPaneId: focusedOnRemoved ? (result.focusSessionId ?? null) : state.focusedPaneId,
+          zoomedPaneId: result.split.root && state.zoomedPaneId && splitLayoutLeafIds(result.split).includes(state.zoomedPaneId)
+            ? state.zoomedPaneId
+            : null,
         };
       });
       return focusSessionId;
     },
-    closeSplit: () => set({ split: emptySplitState(), focusedPaneId: null }),
+    closeSplit: () => set({ split: emptySplitState(), focusedPaneId: null, zoomedPaneId: null }),
     setSplitRatio: (path, ratio) =>
       set((state) => ({ split: setSplitRatioAt(state.split, path, ratio) })),
+    toggleZoomPane: (paneId) =>
+      set((state) => {
+        if (!state.split.root) return { zoomedPaneId: null };
+        const leaves = splitLayoutLeafIds(state.split);
+        if (leaves.length < 2) return { zoomedPaneId: null };
+        const target = paneId ?? state.focusedPaneId ?? leaves[0] ?? null;
+        if (!target || !leaves.includes(target)) return { zoomedPaneId: null };
+        return { zoomedPaneId: state.zoomedPaneId === target ? null : target };
+      }),
+    equalizeSplits: () =>
+      set((state) => ({ split: equalizeSplitLayout(state.split) })),
     addToast: (toast) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       set((s) => ({ toasts: [...s.toasts.slice(-2), { ...toast, id }] }));

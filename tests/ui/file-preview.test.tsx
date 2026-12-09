@@ -247,8 +247,7 @@ describe("FilePreview editor behavior", () => {
       ...original, content: "- Install\n  - macOS\n  - Linux\n- Run\n\n3. Deploy\n   7. Stage\n      - **Ready**\n   8. Ship\n4. Done",
     } : null);
     renderLocal("nested.md");
-    await screen.findByRole("textbox", { name: "Edit nested.md" });
-    fireEvent.click(screen.getByRole("tab", { name: "Preview" }));
+    await screen.findByRole("tab", { name: "Preview" });
     const lists = screen.getAllByRole("list");
     expect(lists[0].children).toHaveLength(2);
     expect(lists[0].children[0].querySelector("ul")?.textContent).toBe("macOSLinux");
@@ -263,8 +262,7 @@ describe("FilePreview editor behavior", () => {
       ...original, content: "3. third step\n4. fourth step\n\n1. first step\n\n0. zero step\n\n1000. continued step\n1001. next step\n\n99. last two-digit step\n100. first three-digit step",
     } : null);
     renderLocal("steps.md");
-    await screen.findByRole("textbox", { name: "Edit steps.md" });
-    fireEvent.click(screen.getByRole("tab", { name: "Preview" }));
+    await screen.findByRole("tab", { name: "Preview" });
     const lists = screen.getAllByRole("list");
     expect(lists.map((list) => list.getAttribute("start"))).toEqual(["3", null, "0", "1000", "99"]);
     expect(lists.slice(0, 3).map((list) => list.style.paddingLeft)).toEqual(["16px", "16px", "16px"]);
@@ -337,11 +335,15 @@ describe("FilePreview editor behavior", () => {
     });
 
     renderLocal("notes.md");
-    await screen.findByRole("textbox", { name: "Edit notes.md" });
-    const editTab = screen.getByRole("tab", { name: "Edit" });
+    const editTab = await screen.findByRole("tab", { name: "Edit" });
     const previewTab = screen.getByRole("tab", { name: "Preview" });
+    expect(previewTab.getAttribute("aria-selected")).toBe("true");
 
-    editTab.focus();
+    previewTab.focus();
+    fireEvent.keyDown(previewTab, { key: "Home" });
+    await waitFor(() => expect(editTab.getAttribute("aria-selected")).toBe("true"));
+    expect(document.activeElement).toBe(editTab);
+
     fireEvent.keyDown(editTab, { key: "ArrowRight" });
     await waitFor(() => expect(previewTab.getAttribute("aria-selected")).toBe("true"));
     expect(document.activeElement).toBe(previewTab);
@@ -446,6 +448,7 @@ describe("FilePreview editor behavior", () => {
     });
 
     renderLocal("notes.md");
+    fireEvent.click(await screen.findByRole("tab", { name: "Edit" }));
     const editor = await screen.findByRole("textbox", { name: "Edit notes.md" });
     const visibleSource = document.querySelector<HTMLElement>(".file-editor-syntax");
     expect(visibleSource?.textContent).toBe("before\n");

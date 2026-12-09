@@ -13,6 +13,7 @@ export function sshConnectPrefillFromProfile(
   const jump = resolution.status === "ready" ? resolution.route.jump : undefined;
   return {
     host: target.host,
+    ...(profile.label.trim() ? { hostLabel: profile.label.trim() } : {}),
     port: target.port,
     user: target.user,
     authMethod: target.authMethod,

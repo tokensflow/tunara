@@ -141,8 +141,12 @@ export function MiniDiff({
   const patch = diff && diff.kind === "text" ? diff.patch : "";
   const allRows = useMemo(() => buildMiniDiffRows(patch), [patch]);
   const hunkTexts = useMemo(() => collectHunkTexts(allRows), [allRows]);
+  const displayRows = useMemo(
+    () => (hunkTexts.length > 0 ? allRows.filter((row) => !row.isPrelude) : allRows),
+    [allRows, hunkTexts.length],
+  );
   const q = searchQuery.trim();
-  const rows = useMemo(() => filterRowsByQuery(allRows, q), [allRows, q]);
+  const rows = useMemo(() => filterRowsByQuery(displayRows, q), [displayRows, q]);
   const [syntaxByKey, setSyntaxByKey] = useState<Map<string, SyntaxSegment[]> | null>(null);
 
   useEffect(() => {
@@ -240,19 +244,25 @@ export function MiniDiff({
         return (
           <div
             key={key}
-            className={highlighted && highlighted.length > 0 ? "syntax-tokens" : undefined}
+            className={highlighted && highlighted.length > 0 ? "diff-code-row syntax-tokens" : "diff-code-row"}
             style={{
-              padding: "1px 8px",
+              padding: "1px 8px 1px 0",
               background: isAdd ? "var(--c-diff-add-bg)" : isDel ? "var(--c-diff-del-bg)" : "transparent",
               color: isAdd ? "var(--c-diff-add-text)" : isDel ? "var(--c-diff-del-text)" : "var(--c-text-6)",
               whiteSpace: "pre",
             }}
           >
-            {highlighted && highlighted.length > 0 && !q
-              ? <>{line.charAt(0)}{highlighted.map((segment, segmentIndex) => (
-                <span data-syntax={segment.kind} key={`${segmentIndex}:${segment.text}`}>{segment.text}</span>
-              ))}</>
-              : renderHighlighted(line, q)}
+            <span className="diff-line-gutter" aria-hidden="true">
+              <span className="diff-line-num">{row.oldLine ?? ""}</span>
+              <span className="diff-line-num">{row.newLine ?? ""}</span>
+            </span>
+            <span className="diff-line-code">
+              {highlighted && highlighted.length > 0 && !q
+                ? <>{line.charAt(0)}{highlighted.map((segment, segmentIndex) => (
+                  <span data-syntax={segment.kind} key={`${segmentIndex}:${segment.text}`}>{segment.text}</span>
+                ))}</>
+                : renderHighlighted(line, q)}
+            </span>
           </div>
         );
       })}

@@ -144,6 +144,9 @@ export function hasCompletedAgentTurn(session: Session): boolean {
 }
 
 export function sessionDisplayRunState(session: Session): RunState {
+  if (session.lastExitCode !== undefined) return "idle";
+  const phase = session.connection?.phase;
+  if (phase === "exited" || phase === "disconnected" || phase === "failed") return "idle";
   if (!session.agent) return session.runState;
   if (isAgentActivityBusy(session.agentActivity)) return "running";
   return session.completedAt ? "done" : "idle";

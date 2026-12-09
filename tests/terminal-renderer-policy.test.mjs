@@ -189,6 +189,20 @@ test("missing glyphs, wide glyphs drawn at narrow advance, bleed and wrong colou
 
   const truncated = healthyColumns(layout).slice(0, 3);
   assert.equal(analyzeGlyphProbe(layout, truncated).passed, false);
+
+  // Sparse single-corner CJK punctuation (e.g. `，` at 16px-22px) sits in one
+  // half of a 2-column cell; it must pass without triggering a false WebGL->DOM
+  // fallback, while a genuinely empty glyph (0% coverage) still fails.
+  const punctuation = layout.cells.find((cell) => cell.label === "cjk-punctuation");
+  const sparsePunct = healthyColumns(layout);
+  sparsePunct[punctuation.column] = ink(0.015);
+  sparsePunct[punctuation.column + 1] = { coverage: 0, meanInk: null };
+  assert.equal(analyzeGlyphProbe(layout, sparsePunct).passed, true);
+
+  const missingPunct = healthyColumns(layout);
+  missingPunct[punctuation.column] = { coverage: 0, meanInk: null };
+  missingPunct[punctuation.column + 1] = { coverage: 0, meanInk: null };
+  assert.equal(analyzeGlyphProbe(layout, missingPunct).passed, false);
 });
 
 test("sampleColumnInk reduces an RGBA canvas row to per-column coverage and mean colour", () => {

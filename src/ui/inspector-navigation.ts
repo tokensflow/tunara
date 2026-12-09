@@ -39,7 +39,10 @@ export function resolveInspectorNavigation({
   }
 
   const all = INSPECTOR_TAB_IDS.filter((id) => !REMOTE_ONLY_INSPECTOR_TAB_IDS.has(id) || isRemote);
-  const primary = all.filter((id) => id === "files" || id === "changes" || id === current
+  const primary = all.filter((id) => id === "files"
+    || id === current
+    || (!isRemote && id === "changes")
+    || (isRemote && (id === "forwarding" || id === "transfers"))
     || (id === "preview" && previewAvailable)
     || (id === "transfers" && hasInProgressTransfer));
   return { all, primary, secondary: all.filter((id) => !primary.includes(id)) };

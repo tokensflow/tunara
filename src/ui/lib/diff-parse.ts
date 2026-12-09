@@ -4,6 +4,9 @@ export interface DiffRow {
   isAdd: boolean;
   isDel: boolean;
   isHunk: boolean;
+  isPrelude?: boolean;
+  oldLine?: number;
+  newLine?: number;
   hunkIndex: number;
 }
 
@@ -13,6 +16,8 @@ export function buildMiniDiffRows(patch: string): DiffRow[] {
   let hunkIndex = -1;
   let oldRemaining = 0;
   let newRemaining = 0;
+  let oldLine = 0;
+  let newLine = 0;
 
   return patch.split("\n").map((line) => {
     const i = idx++;
@@ -22,30 +27,37 @@ export function buildMiniDiffRows(patch: string): DiffRow[] {
     const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (hunk) {
       inHunk = true;
+      oldLine = Number(hunk[1]);
       oldRemaining = Number(hunk[2] ?? 1);
+      newLine = Number(hunk[3]);
       newRemaining = Number(hunk[4] ?? 1);
       hunkIndex += 1;
       return { key: `hunk:${i}`, line, isAdd: false, isDel: false, isHunk: true, hunkIndex };
     }
     if (!inHunk && (line.startsWith("---") || line.startsWith("+++"))) {
-      return { key: `file:${i}`, line, isAdd: false, isDel: false, isHunk: false, hunkIndex };
+      return { key: `file:${i}`, line, isAdd: false, isDel: false, isHunk: false, isPrelude: true, hunkIndex };
     }
     if (line.startsWith("+")) {
+      const assignedNew = inHunk ? newLine++ : undefined;
       if (inHunk) newRemaining -= 1;
-      return { key: `new:${i}`, line, isAdd: true, isDel: false, isHunk: false, hunkIndex };
+      return { key: `new:${i}`, line, isAdd: true, isDel: false, isHunk: false, newLine: assignedNew, hunkIndex };
     }
     if (line.startsWith("-")) {
+      const assignedOld = inHunk ? oldLine++ : undefined;
       if (inHunk) oldRemaining -= 1;
-      return { key: `old:${i}`, line, isAdd: false, isDel: true, isHunk: false, hunkIndex };
+      return { key: `old:${i}`, line, isAdd: false, isDel: true, isHunk: false, oldLine: assignedOld, hunkIndex };
     }
     if (inHunk) {
       if (line.startsWith(" ")) {
+        const assignedOld = oldLine++;
+        const assignedNew = newLine++;
         oldRemaining -= 1;
         newRemaining -= 1;
+        return { key: `ctx:${i}`, line, isAdd: false, isDel: false, isHunk: false, oldLine: assignedOld, newLine: assignedNew, hunkIndex };
       }
       return { key: `ctx:${i}`, line, isAdd: false, isDel: false, isHunk: false, hunkIndex };
     }
-    return { key: `prelude:${i}`, line, isAdd: false, isDel: false, isHunk: false, hunkIndex };
+    return { key: `prelude:${i}`, line, isAdd: false, isDel: false, isHunk: false, isPrelude: true, hunkIndex };
   });
 }
 

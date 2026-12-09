@@ -81,7 +81,7 @@ export function SidebarSessionGroup({
     : undefined;
   const agentCount = groupSessions.filter((session) => Boolean(session.agent)).length;
   const label = kind === "ssh" && remote
-    ? remote.host
+    ? (remote.hostLabel?.trim() || remote.host)
     : localDir?.split("/").pop() || localDir || key;
   const pathTitle = kind === "ssh" && remote ? sshEndpointLabel(remote) : localDir || key;
   const representative = representativeSession(groupSessions, activeSessionId);

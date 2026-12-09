@@ -380,6 +380,21 @@ export function setSplitRatioAt(split: SplitState, path: SplitPath, ratio: numbe
   return root === split.root ? split : { root };
 }
 
+function equalizeNode(node: SplitLayoutNode): SplitLayoutNode {
+  if (node.type !== "split") return node;
+  return {
+    ...node,
+    ratio: 0.5,
+    first: equalizeNode(node.first),
+    second: equalizeNode(node.second),
+  };
+}
+
+export function equalizeSplitLayout(split: SplitState): SplitState {
+  if (!split.root) return split;
+  return { root: equalizeNode(split.root) };
+}
+
 export function splitLayoutGeometry(split: SplitState): SplitLayoutGeometry {
   const panes: Record<string, SplitPaneGeometry> = {};
   const handles: SplitHandleGeometry[] = [];

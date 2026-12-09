@@ -19,6 +19,8 @@ import { CaretUp } from "@phosphor-icons/react/dist/ssr/CaretUp";
 import { Check } from "@phosphor-icons/react/dist/ssr/Check";
 import { ClipboardText } from "@phosphor-icons/react/dist/ssr/ClipboardText";
 import { CopySimple } from "@phosphor-icons/react/dist/ssr/CopySimple";
+import { CornersIn } from "@phosphor-icons/react/dist/ssr/CornersIn";
+import { CornersOut } from "@phosphor-icons/react/dist/ssr/CornersOut";
 import { DotsThree } from "@phosphor-icons/react/dist/ssr/DotsThree";
 import { DownloadSimple } from "@phosphor-icons/react/dist/ssr/DownloadSimple";
 import { File } from "@phosphor-icons/react/dist/ssr/File";
@@ -206,6 +208,8 @@ export {
   Check,
   ClipboardText,
   CopySimple,
+  CornersIn,
+  CornersOut,
   DotsThree,
   DownloadSimple,
   File,

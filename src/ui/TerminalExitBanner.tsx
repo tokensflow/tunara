@@ -3,7 +3,7 @@ import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { safeSshFailure, SSH_DISCONNECTED_EXIT_CODE } from "@/modules/terminal/lib/pty-bridge";
-import { reconnectPrefillFromSession, type Session } from "./types";
+import { type Session } from "./types";
 import { AccentActionButton, RestartIcon } from "./lib/ui-primitives";
 import { StatusDot } from "./shared";
 import { connectionDiagnostic, type ConnectionPhase } from "@/modules/terminal/lib/connection-state";
@@ -231,17 +231,18 @@ export function TerminalExitBanner({ session, exitCode }: TerminalExitBannerProp
 
   const restart = () => {
     if (isRemote && session.remote) {
-      // Keep the dead session and its snapshot until the replacement is
-      // configured. Cancelling the dialog must not destroy split
-      // placement, or scrollback.
-      useUIStore.getState().openSshConnect(reconnectPrefillFromSession(session));
+      void retrySshSessionInPlace(session);
       return;
     }
     restartLocalInPlace(session);
   };
 
   const disconnected = isRemote && exitCode === SSH_DISCONNECTED_EXIT_CODE;
-  const tone = disconnected ? "var(--c-warning)" : exitCode === 0 ? "var(--c-success)" : "var(--c-error)";
+  const tone = disconnected
+    ? "var(--c-warning)"
+    : exitCode === 0
+      ? (isRemote ? "var(--c-text-5)" : "var(--c-success)")
+      : "var(--c-error)";
   const label = disconnected
     ? t("terminal.exited.disconnected")
     : exitCode === 0

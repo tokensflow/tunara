@@ -76,7 +76,7 @@ beforeEach(() => {
   });
 });
 
-test("keeps Files mounted but hidden across tabs and puts unavailable tools in More", async () => {
+test("keeps Files mounted but hidden across tabs and puts secondary tools in More", async () => {
   render(<InspectorPanel session={remoteSession} filesOnly={false} />);
 
   expect(screen.getByTestId("files-panel")).toBeTruthy();
@@ -84,22 +84,23 @@ test("keeps Files mounted but hidden across tabs and puts unavailable tools in M
   expect(screen.queryByTestId("preview-panel")).toBeNull();
   expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"))).toEqual([
     "Files",
-    "Changes",
+    "Transfers",
+    "Forwarding",
   ]);
   expect(screen.queryByText("Auto")).toBeNull();
   expect(screen.queryByText("Locked")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "More inspector tools" }));
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Changes",
     "Preview",
-    "Transfers",
-    "Forwarding",
   ]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Preview" }));
   expect(screen.getByTestId("preview-panel")).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
   expect(useUIStore.getState().inspectorPreviewOpenedSessionIds[session.id]).toBe(true);
 
-  fireEvent.click(screen.getByRole("tab", { name: "Changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "More inspector tools" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Changes" }));
   expect(screen.getByTestId("files-panel").style.display).toBe("none");
   expect(await screen.findByTestId("changes-panel")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Return Inspector to automatic follow" })).toBeNull();
@@ -109,15 +110,14 @@ test("keeps Files mounted but hidden across tabs and puts unavailable tools in M
   expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
   expect(useUIStore.getState().inspectorPreviewOpenedSessionIds[session.id]).toBe(true);
 
-  fireEvent.click(screen.getByRole("button", { name: "More inspector tools" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Transfers" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Transfers" }));
   expect(screen.queryByTestId("preview-panel")).toBeNull();
   expect(screen.getByRole("tab", { name: "Transfers" }).getAttribute("aria-selected")).toBe("true");
   expect(await screen.findByTestId("transfers-panel")).toMatchObject({
     dataset: { scopeKind: "logical-session", scopeKey: `session:${session.id}`, session: session.id },
   });
 
-  expect(screen.queryByRole("tab", { name: "Forwarding" })).toBeNull();
+  expect(screen.getByRole("tab", { name: "Forwarding" })).toBeTruthy();
 });
 
 test("keeps the SSH Files and Changes scope description without a separate context row", () => {
@@ -126,14 +126,15 @@ test("keeps the SSH Files and Changes scope description without a separate conte
   const files = screen.getByRole("tabpanel", { name: "Files", description: "deploy@example.com: /tmp/project" });
   expect(files.getAttribute("aria-describedby")).toBe("inspector-scope-description");
 
-  fireEvent.click(screen.getByRole("tab", { name: "Changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "More inspector tools" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Changes" }));
   expect(container.querySelector("#inspector-context-bar")).toBeNull();
   expect(screen.getByRole("tabpanel", { name: "Changes", description: "deploy@example.com: /tmp/project" })).toBeTruthy();
 });
 
 test("preserves APG roving focus navigation", async () => {
   useUIStore.setState({ inspectorTab: "changes" });
-  render(<InspectorPanel session={remoteSession} filesOnly={false} />);
+  render(<InspectorPanel session={session} filesOnly={false} />);
   const changes = screen.getByRole("tab", { name: "Changes" });
   const files = screen.getByRole("tab", { name: "Files" });
 

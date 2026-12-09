@@ -549,6 +549,36 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       },
     });
 
+    if (uiStore.getState().split.root) {
+      cmds.push({
+        id: "split-zoom",
+        ...labelled("palette.cmd.split_zoom"),
+        shortcut: formatShortcut("Mod+Shift+Enter"),
+        icon: <PaletteIcon icon={SquareSplitHorizontal} />,
+        section: section.layout,
+        scopes: ["action", "layout"],
+        originalIndex: idx++,
+        action: () => {
+          uiStore.getState().recordCommandUse("split-zoom");
+          uiStore.getState().toggleZoomPane();
+          onClose();
+        },
+      });
+      cmds.push({
+        id: "split-equalize",
+        ...labelled("palette.cmd.split_equalize"),
+        icon: <PaletteIcon icon={SquareSplitVertical} />,
+        section: section.layout,
+        scopes: ["action", "layout"],
+        originalIndex: idx++,
+        action: () => {
+          uiStore.getState().recordCommandUse("split-equalize");
+          uiStore.getState().equalizeSplits();
+          onClose();
+        },
+      });
+    }
+
     const focusPane = (direction: SplitFocusDirection, usageId: string) => {
       const ui = uiStore.getState();
       const st = useSessionsStore.getState();

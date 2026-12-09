@@ -40,8 +40,12 @@ export function TerminalSettings() {
   const setTerminalHostModifier = useUIStore((s) => s.setTerminalHostModifier);
   const terminalOptionAsMeta = useUIStore((s) => s.terminalOptionAsMeta);
   const setTerminalOptionAsMeta = useUIStore((s) => s.setTerminalOptionAsMeta);
+  const scrollback = useUIStore((s) => s.scrollback);
+  const setScrollback = useUIStore((s) => s.setScrollback);
   const externalEditor = useUIStore((s) => s.externalEditor);
   const setExternalEditor = useUIStore((s) => s.setExternalEditor);
+
+  const scrollbackChoice = scrollback <= 5_000 ? "5000" : scrollback <= 10_000 ? "10000" : scrollback <= 50_000 ? "50000" : "100000";
 
   return (
     <div>
@@ -80,6 +84,21 @@ export function TerminalSettings() {
       <ToggleRow label={t("settings.terminal.option_as_meta")} hint={t(terminalOptionAsMeta && terminalHostModifier === "alt" ? "settings.terminal.option_as_meta.conflict" : "settings.terminal.option_as_meta.hint")} checked={terminalOptionAsMeta} onChange={() => setTerminalOptionAsMeta(!terminalOptionAsMeta)} />
       <ToggleRow label={t("settings.appearance.bell_notification")} hint={t("settings.appearance.bell_notification.hint")} checked={bellNotification} onChange={setBellNotification} />
       <ToggleRow label={t("settings.appearance.clipboard_write")} hint={t("settings.appearance.clipboard_write.hint")} checked={terminalClipboardWrite} onChange={() => setTerminalClipboardWrite(!terminalClipboardWrite)} />
+      <div className="terminal-settings-div">
+        <div style={SECTION_LABEL}>{t("settings.terminal.scrollback")}</div>
+        <Segmented
+          ariaLabel={t("settings.terminal.scrollback")}
+          options={[
+            { id: "5000", label: "5,000" },
+            { id: "10000", label: "10,000" },
+            { id: "50000", label: "50,000" },
+            { id: "100000", label: "100,000" },
+          ]}
+          value={scrollbackChoice}
+          onChange={(value) => setScrollback(Number(value))}
+        />
+        <div style={SECTION_HINT}>{t("settings.terminal.scrollback.hint")}</div>
+      </div>
       <div className="terminal-settings-div-2">
         <div style={SECTION_LABEL}>{t("settings.appearance.external_editor")}</div>
         <Segmented

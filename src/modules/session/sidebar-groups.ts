@@ -196,8 +196,12 @@ export function titlebarDeviceCaption(group: SidebarGroup): { label: string; det
   if (group.kind === "ssh") {
     const remote = sshRemoteFromGroup(group);
     const endpoint = remote ? sshEndpointLabel(remote) : group.key;
+    const displayName = remote?.hostLabel?.trim() || endpoint;
     const cwd = group.sessions.map((session) => knownRemoteCwd(session.dir)).find(Boolean) ?? null;
-    return { label: cwd ? `${endpoint} · ${cwd}` : endpoint, detail: cwd ? `${endpoint} · ${cwd}` : endpoint };
+    return {
+      label: cwd ? `${displayName} · ${cwd}` : displayName,
+      detail: cwd ? `${endpoint} · ${cwd}` : endpoint,
+    };
   }
   const dir = localDirFromGroup(group) ?? group.key.replace(/^local:/, "");
   const repo = group.sessions.find((session) => session.workspace)?.workspace?.repository.name;

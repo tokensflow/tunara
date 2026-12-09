@@ -7,6 +7,7 @@ import {
   Segmented,
   IS_MAC,
   Toggle,
+  ToggleRow,
   TOGGLE_ROW,
 } from "./controls";
 
@@ -57,36 +58,18 @@ export function AppearanceSettings() {
           onChange={setLanguage}
         />
       </div>
-      <div className="appearance-settings-div">
-        <div className="appearance-settings-div-2">
-          <button
-            type="button"
-            aria-pressed={nerdFontFallback}
-            onClick={() => setNerdFontFallback(!nerdFontFallback)}
-            style={{
-              height: 30, padding: "0 10px", borderRadius: "var(--r-btn)", border: "1px solid var(--c-border-2)", cursor: "pointer",
-              background: nerdFontFallback ? "var(--c-accent)" : "var(--c-bg-white)",
-              color: nerdFontFallback ? "var(--c-on-accent)" : "var(--c-text-3)",
-              fontSize: "var(--fs-secondary)", fontWeight: 600, flexShrink: 0, whiteSpace: "nowrap",
-            }}
-          >
-            {t("settings.appearance.nerd_font")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={fontLigatures}
-            onClick={() => setFontLigatures(!fontLigatures)}
-            style={{
-              height: 30, padding: "0 10px", borderRadius: "var(--r-btn)", border: "1px solid var(--c-border-2)", cursor: "pointer",
-              background: fontLigatures ? "var(--c-accent)" : "var(--c-bg-white)",
-              color: fontLigatures ? "var(--c-on-accent)" : "var(--c-text-3)",
-              fontSize: "var(--fs-secondary)", fontWeight: 600, flexShrink: 0, whiteSpace: "nowrap",
-            }}
-          >
-            {t("settings.appearance.ligatures")}
-          </button>
-        </div>
-      </div>
+      <ToggleRow
+        label={t("settings.appearance.nerd_font")}
+        hint={t("settings.appearance.nerd_font.hint")}
+        checked={nerdFontFallback}
+        onChange={() => setNerdFontFallback(!nerdFontFallback)}
+      />
+      <ToggleRow
+        label={t("settings.appearance.ligatures")}
+        hint={t("settings.appearance.ligatures.hint")}
+        checked={fontLigatures}
+        onChange={() => setFontLigatures(!fontLigatures)}
+      />
       <div className="appearance-settings-div-3">
         <div style={TOGGLE_ROW}>
           <span style={SECTION_LABEL_INLINE}>{t("settings.appearance.cursor_style")}</span>

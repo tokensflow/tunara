@@ -4,7 +4,7 @@ import { buildTerminalFontFamily } from "@/modules/terminal/lib/terminal-font";
 import { useUIStore } from "@/state/ui";
 import { getTerminalTheme, isDarkTheme } from "@/styles/terminalTheme";
 import { IS_MAC, Segmented, Stepper } from "./controls";
-import { Check, Icon } from "@/ui/icons";
+import { CaretDown, Check, Icon } from "@/ui/icons";
 
 const presets = [
   { id: "porcelain", theme: "light", terminalTheme: "default" },
@@ -13,7 +13,17 @@ const presets = [
   { id: "nord", theme: "dark", terminalTheme: "nord" },
 ] as const;
 
-const fonts = ["JetBrains Mono", "Menlo", "SF Mono", "Monaco", "Courier New"];
+const fonts = [
+  "JetBrains Mono",
+  "SF Mono",
+  "Menlo",
+  "Monaco",
+  "Fira Code",
+  "Cascadia Code",
+  "Maple Mono",
+  "Iosevka",
+  "Courier New",
+];
 
 export function EverydayAppearance() {
   const t = useT();
@@ -28,8 +38,18 @@ export function EverydayAppearance() {
   const glass = useUIStore((s) => s.backgroundOpacity < 1);
   const setWindowMaterial = useUIStore((s) => s.setWindowMaterial);
   const [fontDraft, setFontDraft] = useState(fontFamily);
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const fontPickerRef = useRef<HTMLDivElement>(null);
   const composingFont = useRef(false);
   useEffect(() => { setFontDraft(fontFamily); }, [fontFamily]);
+  useEffect(() => {
+    if (!fontMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!fontPickerRef.current?.contains(event.target as Node)) setFontMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [fontMenuOpen]);
 
   const [systemIsDark, setSystemIsDark] = useState(() => isDarkTheme("system"));
   useEffect(() => {
@@ -94,21 +114,62 @@ export function EverydayAppearance() {
             <label className="settings-layout-label" htmlFor="settings-font-family">{t("settings.everyday.font")}</label>
             <p className="settings-layout-hint">{t("settings.everyday.font_hint")}</p>
             <div className="settings-font-controls">
-              <input
-                id="settings-font-family"
-                className="settings-font-family"
-                list="settings-font-choices"
-                value={fontDraft}
-                onChange={(e) => setFontDraft(e.target.value)}
-                onCompositionStart={() => { composingFont.current = true; }}
-                onCompositionEnd={(e) => { composingFont.current = false; setFontDraft(e.currentTarget.value); }}
-                onBlur={() => { if (!composingFont.current) commitFont(); }}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                spellCheck={false}
-              />
+              <div className="settings-font-picker" ref={fontPickerRef}>
+                <input
+                  id="settings-font-family"
+                  className="settings-font-family"
+                  list="settings-font-choices"
+                  value={fontDraft}
+                  onChange={(e) => setFontDraft(e.target.value)}
+                  onCompositionStart={() => { composingFont.current = true; }}
+                  onCompositionEnd={(e) => { composingFont.current = false; setFontDraft(e.currentTarget.value); }}
+                  onBlur={() => { if (!composingFont.current) commitFont(); }}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur();
+                      setFontMenuOpen(false);
+                    } else if (e.key === "Escape" && fontMenuOpen) {
+                      e.stopPropagation();
+                      setFontMenuOpen(false);
+                    }
+                  }}
+                  spellCheck={false}
+                />
+                <button
+                  type="button"
+                  className="hover-bg settings-font-picker-toggle"
+                  aria-label={t("settings.everyday.font_choices")}
+                  aria-expanded={fontMenuOpen}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setFontMenuOpen((open) => !open)}
+                >
+                  <Icon icon={CaretDown} size={11} weight="bold" />
+                </button>
+                {fontMenuOpen && (
+                  <div className="settings-font-menu" role="listbox" aria-label={t("settings.everyday.font_choices")}>
+                    {fonts.map((font) => (
+                      <button
+                        key={font}
+                        type="button"
+                        role="option"
+                        aria-selected={fontDraft.trim().toLowerCase() === font.toLowerCase()}
+                        className="hover-bg settings-font-menu-item"
+                        style={{ fontFamily: `"${font}", monospace` }}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setFontDraft(font);
+                          setFontFamily(font);
+                          setFontMenuOpen(false);
+                        }}
+                      >
+                        <span>{font}</span>
+                        {fontDraft.trim().toLowerCase() === font.toLowerCase() && <Icon icon={Check} size={12} weight="bold" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <datalist id="settings-font-choices">
                 {fonts.map((font) => <option key={font} value={font} />)}
               </datalist>

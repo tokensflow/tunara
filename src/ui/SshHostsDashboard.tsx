@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/modules/i18n";
 import { loadSshProfilesPanel, sshProfileEntries, type SshProfileEntryV1, type SshProfilesPanelModelV1 } from "@/modules/ssh/hosts-bridge";
 import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { representativeSession } from "@/modules/session/sidebar-groups";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import { useSessionsStore } from "@/state/sessions";
@@ -107,7 +108,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
       useUIStore.getState().showTerminal();
       return;
     }
-    useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(entry, panel));
+    connectSshEntryDirect(entry, panel);
   };
 
   return (
@@ -120,9 +121,16 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
             <h1 id="ssh-dashboard-title">{t("ssh.dashboard.title")}</h1>
             <p>{t("ssh.dashboard.subtitle")}</p>
           </div>
-          <button type="button" className="ui-button ui-button--primary ssh-dashboard-add" onClick={() => useUIStore.getState().openSshConnect()}>
-            <Icon icon={Plus} size={15} />{t("ssh.dashboard.add")}
-          </button>
+          <div className="ssh-dashboard-header-actions">
+            {sessions.length > 0 && (
+              <button type="button" className="ui-button ssh-dashboard-back" onClick={() => useUIStore.getState().showTerminal()}>
+                <Icon icon={ArrowLeft} size={14} weight="bold" />{t("ssh.dashboard.back_terminal")}
+              </button>
+            )}
+            <button type="button" className="ui-button ui-button--primary ssh-dashboard-add" onClick={() => useUIStore.getState().openSshConnect()}>
+              <Icon icon={Plus} size={15} />{t("ssh.dashboard.add")}
+            </button>
+          </div>
         </header>
 
         <div className="ssh-dashboard-toolbar">
@@ -142,6 +150,21 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
         </div>
 
         <div className="ssh-dashboard-scroll">
+          {!loading && !loadFailed && panel.configSkipped > 0 && (
+            <details className="ssh-dashboard-config-notice">
+              <summary>{t("ssh.config.summary", { available: panel.configProfiles.length, skipped: panel.configSkipped })}</summary>
+              {panel.configDiagnostics.length > 0 && (
+                <ul className="ssh-dashboard-config-diagnostics">
+                  {panel.configDiagnostics.slice(0, 8).map((diag, idx) => (
+                    <li key={`${diag.alias}-${diag.line}-${idx}`}>
+                      <code>{diag.alias}</code>
+                      <span>{diag.directive || diag.code}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          )}
           {loading && <div className="ssh-dashboard-state" role="status">{t("ssh.dashboard.loading")}</div>}
           {!loading && loadFailed && (
             <div className="ssh-dashboard-state" role="alert">
@@ -221,13 +244,35 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
             <section className="ssh-host-detail-section">
               <h2>{t("ssh.dashboard.connection_info")}</h2>
               <dl className="ssh-host-facts">
-                <div><dt>{t("ssh.dashboard.address")}</dt><dd>{selected.profile.host}</dd></div>
-                <div><dt>{t("ssh.dashboard.port")}</dt><dd>{selected.profile.port}</dd></div>
-                <div><dt>{t("ssh.user")}</dt><dd>{selected.profile.user}</dd></div>
+                <div><dt>{t("ssh.auth.method")}</dt><dd>{t(`ssh.auth.${selected.profile.authMethod ?? "auto"}.label`)}</dd></div>
+                {selected.profile.identityFile && (
+                  <div><dt>{t("ssh.identityFile")}</dt><dd className="ssh-host-fact-mono">{selected.profile.identityFile}</dd></div>
+                )}
                 <div><dt>{t("ssh.dashboard.source")}</dt><dd>{sourceLabel(selected)}</dd></div>
                 <div><dt>{t("ssh.dashboard.sessions")}</dt><dd>{selectedLive.length}</dd></div>
               </dl>
             </section>
+            {selectedLive.length > 0 && (
+              <section className="ssh-host-detail-section">
+                <h2>{t("ssh.dashboard.active_sessions")}</h2>
+                <div className="ssh-host-session-list">
+                  {selectedLive.map((liveSession) => (
+                    <button
+                      key={liveSession.id}
+                      type="button"
+                      className="ui-button ssh-host-session-item"
+                      onClick={() => {
+                        useSessionsStore.getState().setActive(liveSession.id);
+                        useUIStore.getState().showTerminal();
+                      }}
+                    >
+                      <Icon icon={Terminal} size={13} />
+                      <span>{liveSession.title || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </aside>
       )}

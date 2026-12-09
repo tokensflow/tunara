@@ -187,7 +187,9 @@ export function PaletteFooter({ hints }: { hints: PaletteFooterHint[] }) {
       {hints.map((hint) => (
         <span key={hint.keys + hint.label} className="palette-footer-span">
           {hint.keys.split(/\s+/).map((keyDef) => (
-            <kbd key={keyDef} className="ui-kbd">{formatShortcut(keyDef)}</kbd>
+            <kbd key={keyDef} className="ui-kbd">
+              {keyDef.toLowerCase() === "escape" ? "Esc" : formatShortcut(keyDef)}
+            </kbd>
           ))}
           {hint.label}
         </span>

@@ -290,8 +290,7 @@ describe("FileExplorer directory navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "srv" }));
     await waitFor(() => expect(paths[paths.length - 1]).toBe("/srv"));
     if (remote) {
-      fireEvent.click(screen.getByRole("button", { name: "More inspector tools" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Transfers" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Transfers" }));
       await screen.findByRole("tab", { name: "Transfers" });
     } else {
       fireEvent.click(screen.getByRole("tab", { name: "Changes" }));

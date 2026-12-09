@@ -549,10 +549,15 @@ export function SshConnect({ onClose }: SshConnectProps) {
       ...(sessionJumpAuth === "key" && nextJumpIdentity.trim() ? { identityFile: nextJumpIdentity.trim() } : {}),
       ...(sessionJumpAuth === "key" && nextJumpCertificate.trim() ? { certificateFile: nextJumpCertificate.trim() } : {}),
     } } : undefined;
+    const resolvedHostLabel = (
+      (!commandInput ? match?.label : undefined)
+      || prefill?.hostLabel
+    )?.trim();
     const remote: RemoteInfo = {
       host: nextHost,
       port: safePort,
       user: nextUser,
+      ...(resolvedHostLabel && resolvedHostLabel !== nextHost ? { hostLabel: resolvedHostLabel } : {}),
       authMethod: sessionAuth,
       ...(sessionAuth === "key" && trimmedId ? { identityFile: trimmedId } : {}),
       ...(sessionAuth === "key" && trimmedCertificate ? { certificateFile: trimmedCertificate } : {}),
@@ -726,7 +731,7 @@ export function SshConnect({ onClose }: SshConnectProps) {
           </button>
         </div>
 
-        <div className="ssh-connect-content">
+        <div className="ssh-connect-content scroll-fade-y">
           <div className="ssh-connect-target">
             <label htmlFor="ssh-connect-host">{t("ssh.target_label")}</label>
             <div className="ssh-connect-target-input">

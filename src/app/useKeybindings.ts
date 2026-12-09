@@ -170,6 +170,18 @@ export function useKeybindings() {
       // Keep the workspace isolated while an overlay is still lazy-loading.
       if (ui.overlay) return;
       if (
+        ui.split.root
+        && hasPlatformModKey(e, isMac)
+        && e.shiftKey
+        && !e.altKey
+        && e.key === "Enter"
+      ) {
+        e.preventDefault();
+        advanceTerminalFocusEpoch();
+        ui.toggleZoomPane();
+        return;
+      }
+      if (
         ui.focusedPaneId
         && isReaderPaneId(ui.focusedPaneId)
         && hasPlatformModKey(e, isMac)

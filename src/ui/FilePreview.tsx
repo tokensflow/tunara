@@ -273,6 +273,47 @@ function InlineText({ text, findQuery = "", matchCursor }: { text: string; findQ
   );
 }
 
+function MarkdownCodeBlock({
+  language,
+  text,
+  findQuery,
+  matchCursor,
+}: {
+  language: ReturnType<typeof safeMarkdownLanguage>;
+  text: string;
+  findQuery: string;
+  matchCursor: MarkdownFindCursor;
+}) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const syntaxFile = language ? `snippet.${language.label.toLowerCase()}` : "";
+  const highlightedLines = useHighlightedLines(syntaxFile, text);
+  const handleCopy = () => {
+    void copyText(text).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    });
+  };
+  return (
+    <figure aria-label={t("preview.markdown.code")} className="markdown-block-figure">
+      <figcaption className="markdown-block-figcaption markdown-code-header">
+        <span>{language?.label ?? "code"}</span>
+        <button type="button" className="hover-bg markdown-code-copy" onClick={handleCopy}>
+          {copied ? t("clipboard.copy_success") : t("term.copy")}
+        </button>
+      </figcaption>
+      <pre tabIndex={0} aria-label={t("preview.markdown.code")} className="markdown-block-pre">
+        <code className={[language?.className, highlightedLines && !findQuery ? "syntax-tokens" : ""].filter(Boolean).join(" ") || undefined}>
+          {highlightedLines && !findQuery
+            ? renderSyntaxLines(highlightedLines)
+            : <HighlightedText text={text} query={findQuery} cursor={matchCursor} />}
+        </code>
+      </pre>
+    </figure>
+  );
+}
+
 function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReaderBlock; findQuery: string; matchCursor: MarkdownFindCursor }) {
   switch (block.type) {
     case "heading": {
@@ -286,12 +327,7 @@ function MarkdownBlock({ block, findQuery, matchCursor }: { block: MarkdownReade
       return <div className="markdown-block-div"><InlineText text={block.text} findQuery={findQuery} matchCursor={matchCursor} /></div>;
     case "code": {
       const language = safeMarkdownLanguage(block.language);
-      return (
-        <figure aria-label={staticT("preview.markdown.code")} className="markdown-block-figure">
-          {language && <figcaption className="markdown-block-figcaption">{language.label}</figcaption>}
-          <pre tabIndex={0} aria-label={staticT("preview.markdown.code")} className="markdown-block-pre"><code className={language?.className}><HighlightedText text={block.text} query={findQuery} cursor={matchCursor} /></code></pre>
-        </figure>
-      );
+      return <MarkdownCodeBlock language={language} text={block.text} findQuery={findQuery} matchCursor={matchCursor} />;
     }
     case "quote": {
       const paragraphs = block.text.trim().split(/\n(?:[ \t]*\n)+/).filter(Boolean);
@@ -961,7 +997,10 @@ function EditorSurface({
   const [content, setContent] = useState(restoredDraft?.content ?? initialContent);
   const [fingerprint, setFingerprint] = useState(restoredDraft?.fingerprint ?? initialFingerprint);
   const [savedContent, setSavedContent] = useState(restoredDraft?.savedContent ?? initialContent);
-  const [mode, setMode] = useState<"edit" | "preview">(isNotebook ? "preview" : "edit");
+  const previewable = isMarkdown || tabularKindFromName(fileName) !== null;
+  const [mode, setMode] = useState<"edit" | "preview">(
+    isNotebook || (previewable && !restoredDraft) ? "preview" : "edit",
+  );
   const [saveState, setSaveState] = useState<SaveState>(() => {
     if (!restoredDraft) return "idle";
     if ((restoredDraft.saveState === "saving" || restoredDraft.saveState === "reconciling") && restoredDraft.saveAttemptId) {
@@ -991,7 +1030,6 @@ function EditorSurface({
   const dirty = content !== savedContent;
   const mutationPending = saveState === "saving" || saveState === "reconciling" || saveState === "unknown";
   const guardedDraft = dirty || mutationPending;
-  const previewable = isMarkdown || tabularKindFromName(fileName) !== null;
   const siblings = useSiblingPaths(filePath, isRemote, remotePtyId);
   const lines = useMemo(() => content.split("\n"), [content]);
   // 语法分类挂在防抖后的值上；等待分类时同步渲染纯文本，避免透明
@@ -1493,10 +1531,12 @@ function EditorSurface({
         ) : mode === "preview" ? (
           <TextPreview content={content} fileName={fileName} fill />
         ) : (
-          <div className="file-editor-code">
-            <div ref={lineNumbersRef} className="file-editor-lines" aria-hidden="true">
-              {lines.map((_, index) => <span key={index}>{index + 1}</span>)}
-            </div>
+          <div className="file-editor-code" data-wrap={isMarkdown ? "true" : undefined}>
+            {!isMarkdown && (
+              <div ref={lineNumbersRef} className="file-editor-lines" aria-hidden="true">
+                {lines.map((_, index) => <span key={index}>{index + 1}</span>)}
+              </div>
+            )}
             <div className="file-editor-input" data-highlighted={highlightedLines !== null}>
               {highlightedLines && (
                 <pre ref={syntaxRef} className="file-editor-syntax syntax-tokens" aria-hidden="true">
@@ -1529,7 +1569,9 @@ function EditorSurface({
       </div>
 
       <div className="file-editor-footer">
-        <span className="file-editor-status" data-state={saveState}>{statusLabel}</span>
+        {(mode === "edit" || dirty || saveState !== "idle") && (
+          <span className="file-editor-status" data-state={saveState}>{statusLabel}</span>
+        )}
         <span>{t("common.lines", { count: lines.length })}</span>
         <span>{formatSize(byteLength)}</span>
         <div className="file-editor-footer-actions">
@@ -1559,7 +1601,7 @@ function EditorSurface({
           ) : (
             <button onClick={() => void openInEditorWithToast(externalEditor, filePath)}>{t("preview.editor.external")}</button>
           )}
-          {!isNotebook && <button data-editor-action="save" className="file-editor-save" disabled={remoteDisconnected || !dirty || saveState === "saving" || saveState === "reconciling" || saveState === "unknown"} onClick={() => void save()}>{t("preview.editor.save")}</button>}
+          {!isNotebook && (mode === "edit" || dirty) && <button data-editor-action="save" className="file-editor-save" disabled={remoteDisconnected || !dirty || saveState === "saving" || saveState === "reconciling" || saveState === "unknown"} onClick={() => void save()}>{t("preview.editor.save")}</button>}
         </div>
       </div>
     </div>

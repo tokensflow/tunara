@@ -13,7 +13,7 @@ describe("inspector navigation", () => {
     });
   });
 
-  test("shows contextual tools when available or currently selected", () => {
+  test("promotes SSH tools (Transfers and Forwarding) to primary tabs on remote sessions", () => {
     expect(resolveInspectorNavigation({
       filesOnly: false,
       isRemote: true,
@@ -21,14 +21,14 @@ describe("inspector navigation", () => {
       hasInProgressTransfer: true,
     }).primary).toEqual([
       "files",
-      "changes",
       "preview",
       "transfers",
+      "forwarding",
     ]);
     expect(resolveInspectorNavigation({ filesOnly: false, isRemote: true, current: "forwarding" })).toEqual({
       all: ["files", "changes", "preview", "transfers", "forwarding"],
-      primary: ["files", "changes", "forwarding"],
-      secondary: ["preview", "transfers"],
+      primary: ["files", "transfers", "forwarding"],
+      secondary: ["changes", "preview"],
     });
   });
 

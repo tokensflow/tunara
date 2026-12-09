@@ -28,10 +28,11 @@ export function AccessibilitySettings() {
           <div style={TOGGLE_ROW}>
             <span style={SECTION_LABEL_INLINE}>{t("settings.privacy.title")}</span>
             <button
+              type="button"
               onClick={() => {
                 invoke("open_privacy_settings").catch(() => {});
               }}
-              className="accessibility-settings-button"
+              className="settings-action-button hover-bg accessibility-settings-button"
             >
               {t("settings.privacy.open_system")}
             </button>

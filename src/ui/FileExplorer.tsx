@@ -240,6 +240,7 @@ export function FileExplorer({
     useUIStore.getState().setExplorerPath(sessionId, next, isRemote ? "" : rootDir);
   }, [sessionId, isRemote, rootDir]);
   const previousCwdFollow = useRef({ rootDir, followTerminalCwd });
+  const lastAutoFollowedPathRef = useRef<string | null>(null);
   const [entries, setEntries] = useState<DirEntry[]>([]);
   const [cachedListingKey, setCachedListingKey] = useState<string | null>(null);
   const listingCacheKey = `${isRemote ? "remote" : "local"}\0${sessionId}\0${currentPath}`;
@@ -627,11 +628,21 @@ export function FileExplorer({
     const previous = previousCwdFollow.current;
     previousCwdFollow.current = { rootDir, followTerminalCwd };
     if (previous.rootDir === rootDir && previous.followTerminalCwd === followTerminalCwd) return;
-    if (!isRemote || !followTerminalCwd || remoteDisconnected) return;
+    if (!isRemote) {
+      if (!rootDir) return;
+      const storedPath = useUIStore.getState().explorerPaths[sessionId];
+      if (storedPath === undefined || storedPath === lastAutoFollowedPathRef.current) {
+        lastAutoFollowedPathRef.current = rootDir;
+        setBaseDir(rootDir);
+        setCurrentPath(rootDir);
+      }
+      return;
+    }
+    if (!followTerminalCwd || remoteDisconnected) return;
     const knownStart = knownRemoteExplorerRoot(rootDir);
     if (!knownStart) return;
     setCurrentPath(knownStart);
-  }, [rootDir, isRemote, followTerminalCwd, remoteDisconnected, setCurrentPath]);
+  }, [rootDir, isRemote, followTerminalCwd, remoteDisconnected, sessionId, setCurrentPath]);
 
   useEffect(() => {
     if (!prefsKey || !currentPath.startsWith("/")) return;
@@ -1205,6 +1216,7 @@ export function FileExplorer({
         <div
           className="explorer-listing-grid explorer-listing-row"
           data-selectable={selectionMode ? "true" : undefined}
+          data-sort={sort.key}
           data-active={pinned || batchSelected || active}
         >
         {selectionMode && (
@@ -1419,7 +1431,7 @@ export function FileExplorer({
         onNavigate={navigateTo}
         onRefresh={refresh}
         searchToggle={!isRemote && searchToggle}
-        tools={isRemote && (
+        tools={isRemote ? (
           <ExplorerRemoteTools
             t={t}
             searchToggle={searchToggle}
@@ -1461,7 +1473,19 @@ export function FileExplorer({
               useUIStore.getState().setInspectorTab("transfers", { sessionId });
             }}
           />
-        )}
+        ) : (rootDir && currentPath !== rootDir ? (
+          <PanelIconButton
+            aria-label={t("explorer.sync_terminal_cwd")}
+            title={`${t("explorer.sync_terminal_cwd")}: ${rootDir}`}
+            onClick={() => {
+              lastAutoFollowedPathRef.current = rootDir;
+              setBaseDir(rootDir);
+              navigateTo(rootDir);
+            }}
+          >
+            <Icon icon={TerminalWindow} size={13} />
+          </PanelIconButton>
+        ) : undefined)}
       />
       <ExplorerSearchRow
         t={t}

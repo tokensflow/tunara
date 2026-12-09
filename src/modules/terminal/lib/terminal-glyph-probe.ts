@@ -175,9 +175,14 @@ export function analyzeGlyphProbe(
       failures.push({ label: cell.label, column: cell.column, reason: "missing-glyph", detail: "column outside the sampled canvas" });
       continue;
     }
-    const totalCoverage = halves.reduce((sum, half) => sum + half.coverage, 0) / halves.length;
-    if (totalCoverage < minGlyphCoverage) {
-      failures.push({ label: cell.label, column: cell.column, reason: "missing-glyph", detail: `coverage ${totalCoverage.toFixed(4)} < ${minGlyphCoverage}` });
+    const totalCoverage = cell.inkHalves === "any"
+      ? halves.reduce((best, half) => Math.max(best, half.coverage), 0)
+      : halves.reduce((sum, half) => sum + half.coverage, 0) / halves.length;
+    const requiredCoverage = cell.inkHalves === "any"
+      ? Math.min(minGlyphCoverage, 0.008)
+      : minGlyphCoverage;
+    if (totalCoverage < requiredCoverage) {
+      failures.push({ label: cell.label, column: cell.column, reason: "missing-glyph", detail: `coverage ${totalCoverage.toFixed(4)} < ${requiredCoverage}` });
       continue;
     }
     if (cell.width === 2 && cell.inkHalves === "both") {

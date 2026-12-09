@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTransferStore, type TransferItem } from "@/modules/ssh/transfer-store";
 import { useT } from "@/modules/i18n";
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { confirm, open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { InspectorScopedPanelProps } from "./inspector-scope";
 import { PanelActionButton, PanelEmptyState, PanelToolbar } from "./shared";
 import { formatTransferEta, formatTransferRate, transferEta, transferRate } from "@/modules/ssh/transfer-rate";
 import { canResumeRecovery } from "@/modules/ssh/transfer-resume";
 import { openResource, resourceRefForSession } from "@/modules/resources/resource-ref";
+import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import type { MutableRefObject, ReactNode } from "react";
@@ -124,10 +125,39 @@ export function TransferCenter({ inspectorScope }: Partial<InspectorScopedPanelP
   const [activeCount, clearableCount] = statusSummary.split(":").map(Number);
   const canCancel = activeCount > 0;
   const canClear = clearableCount > 0;
+  const currentSession = useSessionsStore((state) => (
+    logicalSessionId ? state.sessions.find((session) => session.id === logicalSessionId) : undefined
+  ));
+  const uploadBinding = readyBindingForSession(currentSession);
+  const uploadFilesToRemote = async () => {
+    if (!uploadBinding || !logicalSessionId) return;
+    const selected = await openDialog({ title: t("explorer.upload.choose_file"), multiple: true });
+    if (!selected) return;
+    const paths = Array.isArray(selected) ? selected : [selected];
+    const remoteDir = useUIStore.getState().explorerPaths[logicalSessionId] || currentSession?.dir || ".";
+    const base = remoteDir.replace(/\/+$/, "") || "/";
+    for (const localPath of paths) {
+      const name = localPath.split(/[\\/]/).pop();
+      if (!name) continue;
+      const destination = base === "/" ? `/${name}` : `${base}/${name}`;
+      useTransferStore.getState().enqueue({
+        binding: uploadBinding,
+        direction: "upload",
+        source: localPath,
+        destination,
+        conflict: "rename",
+      });
+    }
+  };
   return (
     <section aria-label={t("transfer.center.aria_label")} data-inspector-scope={inspectorScope?.key} className="transfer-center-section">
       <AnnouncementController visibleIds={visibleIds} announceRef={announceRef} />
       <PanelToolbar title={global ? t("transfer.center.global_title") : t("transfer.center.session_title")}>
+        {uploadBinding && hasVisibleContent && (
+          <PanelActionButton onClick={() => { void uploadFilesToRemote(); }}>
+            {t("explorer.upload")}
+          </PanelActionButton>
+        )}
         {logicalSessionId && (global || hasAnyContent) && (
           <PanelActionButton onClick={() => setGlobal((value) => !value)}>
             {global ? t("transfer.center.session_view") : t("transfer.center.global_view")}
@@ -149,6 +179,11 @@ export function TransferCenter({ inspectorScope }: Partial<InspectorScopedPanelP
         <PanelEmptyState
           label={t("transfer.center.empty")}
           sublabel={t(global ? "transfer.center.empty_global" : "transfer.center.empty_session")}
+          action={uploadBinding ? (
+            <button type="button" className="ui-button ui-button--primary" onClick={() => { void uploadFilesToRemote(); }}>
+              {t("explorer.upload")}
+            </button>
+          ) : undefined}
         />
       ) : (
         <div className="transfer-center-content">
