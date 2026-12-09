@@ -12,37 +12,47 @@ for (const theme of ["Light", "Dark"] as const) {
     await dialog.getByRole("button", { name: "Advanced", exact: true }).click();
 
     for (const name of ["Nerd Font", "Ligatures"]) {
-      const button = dialog.getByRole("button", { name, exact: true });
-      if (await button.getAttribute("aria-pressed") === "true") await button.click();
-      await expect(button).toHaveAttribute("aria-pressed", "false");
+      const toggle = dialog.getByRole("switch", { name, exact: true });
+      if (await toggle.getAttribute("aria-checked") === "true") await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-checked", "false");
 
       for (let cycle = 0; cycle < 2; cycle += 1) {
-        await button.click();
-        await expect(button).toHaveAttribute("aria-pressed", "true");
-        // Pressed toggles use the preset's on-accent ink (white on the light
-        // slate accent, dark ink on the brighter dark-theme accent).
-        await expect.poll(async () => button.evaluate((element) => {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-checked", "true");
+        await expect.poll(async () => toggle.evaluate((element) => {
+          const track = element.firstElementChild as HTMLElement | null;
+          if (!track) return false;
           const probe = document.createElement("span");
-          probe.style.color = "var(--c-on-accent)";
+          probe.style.backgroundColor = "var(--c-accent)";
           element.parentElement!.appendChild(probe);
-          const expected = getComputedStyle(probe).color;
+          const expected = getComputedStyle(probe).backgroundColor;
           probe.remove();
-          return getComputedStyle(element).color === expected;
+          return getComputedStyle(track).backgroundColor === expected;
         })).toBe(true);
 
-        const colors = await button.evaluate((element) => {
-          const style = getComputedStyle(element);
-          // Canvas normalizes the browser's computed CSS colors to sRGB hex.
-          const context = document.createElement("canvas").getContext("2d")!;
-          context.fillStyle = style.color;
-          const foreground = context.fillStyle;
-          context.fillStyle = style.backgroundColor;
-          return { foreground, background: context.fillStyle };
+        const colors = await toggle.evaluate((element) => {
+          const track = element.firstElementChild as HTMLElement;
+          const knob = track.firstElementChild as HTMLElement;
+          const canvas = document.createElement("canvas");
+          canvas.width = 1;
+          canvas.height = 1;
+          const context = canvas.getContext("2d")!;
+          const toHex = (cssColor: string) => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = cssColor;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+            return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+          };
+          return {
+            foreground: toHex(getComputedStyle(knob).backgroundColor),
+            background: toHex(getComputedStyle(track).backgroundColor),
+          };
         });
         expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
 
-        await button.click();
-        await expect(button).toHaveAttribute("aria-pressed", "false");
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-checked", "false");
       }
     }
     await page.keyboard.press("Escape");

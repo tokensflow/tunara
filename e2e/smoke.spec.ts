@@ -15,7 +15,7 @@ test("terminal insets leave the workspace statusbar unobscured", async ({ page, 
   await backend.emitPtyOutput(1, "\x1b]7;file://localhost/home/e2e/project\x07");
 
   const bar = page.locator(".tunara-statusbar");
-  await expect(bar.getByText("/home/e2e/project", { exact: true })).toBeVisible();
+  await expect(bar.getByText("~/project", { exact: true })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Split left/right" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Split top/bottom" })).toBeVisible();
   await expect.poll(() => bar.evaluate((element) => {

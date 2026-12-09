@@ -87,9 +87,9 @@ test("SSH Files keeps favorites and file upload one click away and reveals selec
   await searchToggle.press("Enter");
   const searchInput = search.getByRole("textbox", { name: "Search this folder" });
   await expect(searchInput).toBeFocused();
-  const changesTab = page.getByRole("tab", { name: "Changes", exact: true });
-  await changesTab.click();
-  await changesTab.press("ArrowLeft");
+  const transfersTab = page.getByRole("tab", { name: "Transfers", exact: true });
+  await transfersTab.click();
+  await transfersTab.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: "Files", exact: true })).toBeFocused();
   await expect(searchInput).toBeVisible();
   await searchInput.press("Escape");
