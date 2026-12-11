@@ -8,6 +8,14 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.5.4] - 2026-12-10
+
+### 安全
+- 将 Rust 依赖 `serde_json` 从 `1.0.151` 升级至 `1.0.157`，修复安全公告 `RUSTSEC-2026-0649`、`RUSTSEC-2026-0650`、`RUSTSEC-2026-0659`。
+
+### 改进
+- 同步更新适配 v3.5.3 界面变动的 E2E 测试（状态栏 `~` 缩写路径、SSH 一级“传输”页签、开关对比度检测）。
+
 ## [3.5.3] - 2026-12-09
 
 ### 改进
