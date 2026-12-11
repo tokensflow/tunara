@@ -8,6 +8,11 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+## [3.5.5] - 2026-12-11
+
+### 安全
+- 将 Rust 传递依赖 `p521` 从 `0.14.0` 升级至 `0.14.1`（联动 `ecdsa` `0.17.1`），修复安全公告 `RUSTSEC-2026-0662`。
+
 ## [3.5.4] - 2026-12-10
 
 ### 安全
