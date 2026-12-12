@@ -8,6 +8,9 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+### 修复
+- GPU（WebGL）渲染下持续输出大量彩色中英文（如 SSH + HerdR 多 pane）时，页面进程内存一路涨到约 8 GB 后被 macOS 杀掉、页面重载并断开 SSH：`@xterm/addon-webgl` 字形图集清空时改为从一张小页重新开始，修正合并页导致清空被跳过的判断，并立即释放被合并或清掉的图集页与纹理；新增图集内存回归测试。
+
 ## [3.5.6] - 2026-12-12
 
 ### 修复

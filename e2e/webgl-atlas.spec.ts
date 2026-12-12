@@ -26,6 +26,7 @@ const HARNESS = `
 import { Terminal } from "/xterm.mjs";
 import { WebglAddon } from "/addon-webgl.mjs";
 const terms = {};
+const seenPages = new Set();
 // Per-cell 4x4 RGB average of the renderer's own WebGL canvas.
 function signatures(id) {
   const { term, addon } = terms[id];
@@ -74,13 +75,18 @@ window.harness = {
   clearAtlas: (id) => terms[id].addon.clearTextureAtlas(),
   sharesAtlas: (a, b) => atlas(a) === atlas(b),
   pageCount: (id) => atlas(id).pages.length,
+  pageSizes: (id) => atlas(id).pages.map((p) => p.canvas.width),
+  // Remember every page canvas the atlas has held, then count the ones it has
+  // dropped that still hold a backing store (GPU memory freed only on GC).
+  trackPages: (id) => { for (const p of atlas(id).pages) seenPages.add(p.canvas); },
+  liveDroppedPages: (id) => [...seenPages].filter((c) => c.width > 0 && !atlas(id).pages.some((p) => p.canvas === c)).length,
   // A small page budget makes merges happen within a few frames instead of minutes.
   setMaxAtlasPages: (id, max) => { atlas(id).constructor.maxAtlasPages = max ?? undefined; },
   line: (id, y) => terms[id].term.buffer.active.getLine(y)?.translateToString(true),
 };
 `;
 
-type HarnessFn = "open" | "write" | "capture" | "rebuild" | "clearAtlas" | "sharesAtlas" | "pageCount" | "setMaxAtlasPages" | "line";
+type HarnessFn = "open" | "write" | "capture" | "rebuild" | "clearAtlas" | "sharesAtlas" | "pageCount" | "pageSizes" | "trackPages" | "liveDroppedPages" | "setMaxAtlasPages" | "line";
 
 function call<T>(page: Page, fn: HarnessFn, ...args: unknown[]): Promise<T> {
   return page.evaluate(
@@ -142,6 +148,30 @@ test.describe("addon-webgl atlas corruption regressions", () => {
     expect(await call(page, "line", "a", 0)).toBe(HEADER);
     const bad = garbledCells(drawn, await call<number[][]>(page, "rebuild", "a"));
     expect(bad, `garbled cells ${bad.slice(0, 12).join(",")} (atlas pages ${pages})`).toEqual([]);
+    await call(page, "setMaxAtlasPages", "a", null);
+  });
+
+  // Tunara clears the shared atlas every few seconds under output pressure.
+  // Stock 0.19 kept merged pages at full size through a clear and left merged-
+  // away canvases to GC, so WKWebView's WebContent grew to ~8 GB and was killed.
+  test("atlas memory stays bounded across merges and repeated clears", async ({ page }) => {
+    await openHarness(page);
+    await call(page, "open", "a");
+    await call(page, "setMaxAtlasPages", "a", 4);
+    let merged = false;
+    for (let frame = 0; frame < 40; frame++) {
+      await call(page, "write", "a", stressFrame(frame));
+      await call(page, "trackPages", "a");
+      merged ||= (await call<number[]>(page, "pageSizes", "a")).some((size) => size > 512);
+      if (frame % 10 === 9) await call(page, "clearAtlas", "a");
+    }
+    expect(merged, "stress frames should have merged atlas pages").toBe(true);
+    expect(await call<number>(page, "liveDroppedPages", "a")).toBe(0);
+    await call(page, "clearAtlas", "a");
+    expect(await call<number[]>(page, "pageSizes", "a")).toEqual([512]);
+    await call(page, "write", "a", `\x1b[1;1H${HEADER}`);
+    const bad = garbledCells(await call<number[][]>(page, "capture", "a"), await call<number[][]>(page, "rebuild", "a"));
+    expect(bad, `garbled cells after clears ${bad.slice(0, 12).join(",")}`).toEqual([]);
     await call(page, "setMaxAtlasPages", "a", null);
   });
 
