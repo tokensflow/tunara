@@ -70,6 +70,29 @@ test("online filter and Open terminal use existing connection state only", async
   expect(useSessionsStore.getState().activeSessionId).toBe(session.id);
 });
 
+test.each(["connecting", "needsUserAction", "failed", "disconnected", "exited"] as const)("%s SSH terminal is reused unless a new connection is requested", async (phase) => {
+  mockHosts();
+  const session: Session = {
+    id: "original", title: "Deploy", dir: "~", branch: "", runState: "idle", updatedAt: 1,
+    remote: { host: savedHost.host, user: savedHost.user, port: savedHost.port, authMethod: "agent" },
+    connection: { transport: "ssh", phase, source: "backend", updatedAt: 1 },
+  };
+  useSessionsStore.setState({ sessions: [session], activeSessionId: "" });
+  useUIStore.setState({ mainSurface: "ssh-hosts" });
+  render(<SshHostsDashboard sessions={[session]} />);
+  const card = await screen.findByRole("button", { name: "View Production API host details" });
+  if (phase === "needsUserAction") expect(within(card).getByText("Needs your action")).toBeTruthy();
+  fireEvent.click(card);
+  fireEvent.click(screen.getByRole("button", { name: "Open terminal" }));
+  expect(useSessionsStore.getState().activeSessionId).toBe(session.id);
+  expect(useSessionsStore.getState().sessions).toHaveLength(1);
+  expect(useUIStore.getState().mainSurface).toBe("terminal");
+  useUIStore.setState({ mainSurface: "ssh-hosts" });
+  fireEvent.click(screen.getByRole("button", { name: "New SSH connection" }));
+  expect(useSessionsStore.getState().sessions).toHaveLength(2);
+  expect(useSessionsStore.getState().activeSessionId).not.toBe(session.id);
+});
+
 test("hosts on one endpoint behind different bastions do not share a live terminal", async () => {
   const bastion = (id: string, host: string) => ({ id, label: id, host, port: 22, user: "deploy", auth_method: "agent", identity_file: "" });
   const database = (id: string, label: string, jump: string) => ({ ...bastion(id, "10.0.0.5"), label, proxy_jump_profile_id: jump });

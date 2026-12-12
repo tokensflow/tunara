@@ -1,5 +1,22 @@
 import { expect, openLocalTerminal, test } from "./fixtures";
 
+test("hidden sidebar stops loading hosts while the titlebar still opens SSH hosts", async ({ page, backend }) => {
+  await openLocalTerminal(page, backend);
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const loads = await backend.callCount("ssh_hosts_load");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect(await backend.callCount("ssh_hosts_load")).toBe(loads);
+  await page.getByRole("button", { name: "New…", exact: true }).click();
+  await page.getByRole("menuitem", { name: "SSH hosts" }).click();
+  await expect(page.getByRole("button", { name: "View staging host details" })).toBeVisible();
+  expect(await backend.callCount("ssh_hosts_load")).toBe(loads + 1);
+  expect(await backend.callCount("ssh_open_v2")).toBe(0);
+  await toggle.click();
+  await expect(page.locator(".sidebar-host-row")).toBeVisible();
+});
+
 test("expanded SSH hosts preserve session browsing in a short window", async ({ page, backend }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
   await openLocalTerminal(page, backend);

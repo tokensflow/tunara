@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useT } from "@/modules/i18n";
 import { useUIStore } from "@/state/ui";
-import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { sshProfileEntries } from "@/modules/ssh/hosts-model";
 import { representativeSession } from "@/modules/session/sidebar-groups";
-import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import type { Session } from "./types";
 import { useSshProfilesPanel } from "./useSshProfilesPanel";
 import { CaretRight, HardDrives, Icon, Plus } from "@/ui/icons";
@@ -62,8 +61,6 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
             const { profile, source } = entry;
             const live = liveSessionsForHost(sessions, entry, panel);
             const latest = representativeSession(live, activeSessionId);
-            const online = live.some((session) => readyBindingForSession(session));
-            const connecting = !online && live.some((session) => session.connection && !["failed", "disconnected", "exited"].includes(session.connection.phase));
             const name = hostProfileButtonLabel(profile);
             const endpoint = `${profile.user}@${profile.host}${profile.port === 22 ? "" : `:${profile.port}`}`;
             const sources = [source === "saved" ? t("ssh.source.saved") : t("ssh.source.config")];
@@ -78,7 +75,7 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
               <button
                 type="button"
                 className="hover-bg sidebar-host-row"
-                data-status={online ? "online" : connecting ? "connecting" : "offline"}
+                data-status={sshHostStatus(live)}
                 aria-label={name}
                 title={`${latest ? t("sidebar.hosts.focus_session") : name}\n${detail}`}
                 onContextMenu={(event) => {

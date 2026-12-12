@@ -189,6 +189,7 @@ function TitlebarImpl({
         { id: "new-terminal", label: t("common.new_terminal"), icon: "terminal", action: onNewTerminal },
         { id: "new-terminal-directory", label: t("titlebar.new_terminal_in_directory"), icon: "folder", action: onNewTerminalInDirectory },
         null,
+        { id: "ssh-hosts", label: t("ssh.dashboard.title"), icon: "ssh", action: () => useUIStore.getState().openSshHosts() },
         { id: "new-ssh-session", label: t("titlebar.new_ssh_session"), icon: "ssh", action: () => useUIStore.getState().openSshConnect() },
       ],
     });

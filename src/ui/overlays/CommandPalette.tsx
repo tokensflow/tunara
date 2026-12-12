@@ -55,6 +55,7 @@ import { openNewTerminalDirectoryDialog } from "@/modules/session/new-terminal-d
 import { sessionIdFromPaneId, splitFocusTarget, type SplitFocusDirection } from "@/modules/session/split-layout";
 import { copyActiveTerminal, openTerminalMenu, safePasteActiveTerminal } from "@/modules/terminal/lib/terminal-action-registry";
 import { nextAttentionSessionId } from "@/modules/session/session-attention";
+import { sshCardConnectionPhase, sshEndpointLabel } from "@/modules/session/sidebar-groups";
 import { requestTerminalScrollbackExport } from "@/modules/terminal/lib/terminal-export-file";
 
 interface Command {
@@ -134,10 +135,15 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
       .forEach((s: Session) => {
         const { primary, subtitle } = deriveTitle(s);
+        const phase = sshCardConnectionPhase(s);
         cmds.push({
           id: `switch-${s.id}`,
           label: primary,
-          subtitle,
+          subtitle: s.remote ? [
+            phase && t(`connection.phase.${phase}`),
+            s.remote.route ? `${sshEndpointLabel(s.remote.route.jump)} → ${sshEndpointLabel(s.remote)}` : sshEndpointLabel(s.remote),
+            subtitle,
+          ].filter(Boolean).join(" · ") : subtitle,
           icon: s.pinned ? <PaletteIcon icon={PushPin} /> : <PaletteIcon icon={Terminal} />,
           section: section.session,
           scopes: ["session"],

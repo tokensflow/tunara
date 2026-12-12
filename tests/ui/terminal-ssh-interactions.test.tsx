@@ -806,6 +806,13 @@ test("credential-required SSH Retry opens the prefilled dialog", () => {
   expectRetryDialog({ ...agentReconnectSession, sshReconnectNeedsCredential: true });
 });
 
+test("backend authentication failure asks for credentials before retrying", () => {
+  expectRetryDialog({
+    ...agentReconnectSession,
+    connection: { ...agentReconnectSession.connection!, reason: "auth" },
+  });
+});
+
 test("failed auth phase SSH Retry opens the prefilled dialog", () => {
   const authPhaseSession = {
     ...agentReconnectSession,

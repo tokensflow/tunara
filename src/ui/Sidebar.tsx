@@ -63,6 +63,7 @@ export function Sidebar({
   useEffect(() => () => dragTeardownRef.current?.(), []);
   const closeConfirmations = useSessionsStore((s) => s.closeConfirmations);
   const dirCloseConfirmations = useSessionsStore((s) => s.dirCloseConfirmations);
+  const sidebarVisible = useUIStore((s) => s.sidebarVisible);
   const collapsedDirs = useUIStore((s) => s.collapsedDirs);
   const toggleDirCollapsed = useUIStore((s) => s.toggleDirCollapsed);
   const hasSessions = sessions.length > 0;
@@ -307,7 +308,7 @@ export function Sidebar({
         ))}
       </div>
 
-      {hasSessions && <SidebarHosts sessions={sessions} activeSessionId={activeSessionId} onSelectSession={onSelectSession} />}
+      {hasSessions && sidebarVisible && <SidebarHosts sessions={sessions} activeSessionId={activeSessionId} onSelectSession={onSelectSession} />}
 
       {contextMenu && (
         <ContextMenu

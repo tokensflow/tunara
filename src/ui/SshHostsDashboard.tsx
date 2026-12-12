@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/modules/i18n";
 import { loadSshProfilesPanel, sshProfileEntries, type SshProfileEntryV1, type SshProfilesPanelModelV1 } from "@/modules/ssh/hosts-bridge";
-import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry } from "@/modules/ssh/hosts-prefill";
+import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { representativeSession } from "@/modules/session/sidebar-groups";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
@@ -28,17 +28,10 @@ function ServerIcon() {
   return <Icon icon={HardDrives} size={18} />;
 }
 
-function connectionState(live: Session[]) {
-  const ready = live.find((session) => readyBindingForSession(session));
-  if (ready) return { kind: "online" as const, ready };
-  if (live.some((session) => session.connection && !["failed", "disconnected", "exited"].includes(session.connection.phase))) {
-    return { kind: "connecting" as const };
-  }
-  return { kind: "offline" as const };
-}
-
 export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
   const t = useT();
+  const statusLabel = (status: ReturnType<typeof sshHostStatus>) => status === "needsUserAction"
+    ? t("connection.phase.needsUserAction") : t(`ssh.dashboard.status.${status}`);
   const sshProfilesEpoch = useUIStore((state) => state.sshProfilesEpoch);
   const [panel, setPanel] = useState(EMPTY_PANEL);
   const [loading, setLoading] = useState(true);
@@ -81,10 +74,10 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
   const visibleHosts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return hosts.filter((entry) => {
-      const live = liveSessionsForHost(sessions, entry, panel);
-      const online = connectionState(live).kind === "online";
-      if (filter === "online" && !online) return false;
-      if (filter === "offline" && online) return false;
+      if (filter !== "all") {
+        const online = sshHostStatus(liveSessionsForHost(sessions, entry, panel)) === "online";
+        if ((filter === "online") !== online) return false;
+      }
       if (!normalized) return true;
       const profile = entry.profile;
       const alias = entry.configProfile?.label ?? "";
@@ -94,7 +87,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
 
   const selected = hosts.find((host) => host.key === selectedKey) ?? null;
   const selectedLive = selected ? liveSessionsForHost(sessions, selected, panel) : [];
-  const selectedConnection = connectionState(selectedLive);
+  const selectedConnection = sshHostStatus(selectedLive);
 
   const sourceLabel = (entry: DashboardHost) => entry.source === "saved"
     ? entry.configProfile ? `${t("ssh.source.saved")} · ~/.ssh/config` : t("ssh.source.saved")
@@ -102,7 +95,9 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
 
   const openConnection = (entry: DashboardHost) => {
     const live = liveSessionsForHost(useSessionsStore.getState().sessions, entry, panel);
-    const current = representativeSession(live.filter((session) => readyBindingForSession(session)), useSessionsStore.getState().activeSessionId ?? "");
+    const activeId = useSessionsStore.getState().activeSessionId ?? "";
+    const current = representativeSession(live.filter((session) => readyBindingForSession(session)), activeId)
+      ?? representativeSession(live, activeId);
     if (current) {
       useSessionsStore.getState().setActive(current.id);
       useUIStore.getState().showTerminal();
@@ -186,14 +181,14 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
           <div className="ssh-host-grid">
             {visibleHosts.map((entry) => {
               const live = liveSessionsForHost(sessions, entry, panel);
-              const connection = connectionState(live);
+              const connection = sshHostStatus(live);
               return (
                 <button
                   key={entry.key}
                   type="button"
                   className="ssh-host-card"
                   data-selected={selectedKey === entry.key}
-                  data-status={connection.kind}
+                  data-status={connection}
                   aria-pressed={selectedKey === entry.key}
                   aria-label={t("ssh.dashboard.open_details", { name: hostProfileButtonLabel(entry.profile) })}
                   onClick={() => setSelectedKey(entry.key)}
@@ -204,7 +199,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                       <strong>{hostProfileButtonLabel(entry.profile)}</strong>
                       <span>{entry.profile.user}@{entry.profile.host}</span>
                     </span>
-                    <span className="ssh-host-status"><i />{t(`ssh.dashboard.status.${connection.kind}`)}</span>
+                    <span className="ssh-host-status"><i />{statusLabel(connection)}</span>
                   </span>
                   <span className="ssh-host-card-meta">
                     <span><small>{t("ssh.dashboard.address")}</small><b>{entry.profile.host}</b></span>
@@ -227,15 +222,21 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
               <strong>{hostProfileButtonLabel(selected.profile)}</strong>
               <small>{selected.profile.user}@{selected.profile.host}:{selected.profile.port}</small>
             </span>
-            <span className="ssh-host-status" data-status={selectedConnection.kind}><i />{t(`ssh.dashboard.status.${selectedConnection.kind}`)}</span>
+            <span className="ssh-host-status" data-status={selectedConnection}><i />{statusLabel(selectedConnection)}</span>
           </header>
 
           <div className="ssh-host-detail-scroll">
             <div className="ssh-host-detail-actions">
               <button type="button" className="ui-button ui-button--primary" onClick={() => openConnection(selected)}>
                 <Icon icon={Terminal} size={15} />
-                {selectedConnection.kind === "online" ? t("ssh.dashboard.open_terminal") : t("ssh.connect")}
+                {selectedLive.length ? t("ssh.dashboard.open_terminal") : t("ssh.connect")}
               </button>
+              {selectedLive.length > 0 && (
+                <button type="button" className="ui-button" onClick={() => connectSshEntryDirect(selected, panel)}>
+                  <Icon icon={Plus} size={13} />
+                  {t("palette.cmd.new_ssh_session")}
+                </button>
+              )}
               <button type="button" className="ui-button" onClick={() => useUIStore.getState().openSshConnect(sshConnectPrefillFromEntry(selected, panel))}>
                 {t("ssh.dashboard.edit")}
               </button>
@@ -268,6 +269,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                     >
                       <Icon icon={Terminal} size={13} />
                       <span>{liveSession.title || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
+                      {liveSession.connection && <small>{t(`connection.phase.${liveSession.connection.phase}`)}</small>}
                     </button>
                   ))}
                 </div>

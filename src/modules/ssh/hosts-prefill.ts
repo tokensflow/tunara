@@ -1,7 +1,15 @@
 import type { SshHostProfile, SshProfileEntryV1, SshProfilesPanelModelV1 } from "./hosts-model.ts";
 import { resolveSshProfileRoute } from "./hosts-model.ts";
 import { liveSessionsOnRoute } from "../session/sidebar-groups.ts";
+import { readyBindingForSession } from "../terminal/lib/connection-state.ts";
 import type { Session } from "../../ui/types.ts";
+
+export function sshHostStatus(sessions: readonly Session[]) {
+  if (sessions.some((session) => readyBindingForSession(session))) return "online";
+  if (sessions.some((session) => session.connection?.phase === "needsUserAction")) return "needsUserAction";
+  if (sessions.some((session) => session.connection && !["failed", "disconnected", "exited"].includes(session.connection.phase))) return "connecting";
+  return "offline";
+}
 
 export function sshConnectPrefillFromProfile(
   profile: SshHostProfile,

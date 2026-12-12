@@ -1189,6 +1189,7 @@ select.ui-control {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-text-7) 12%, transparent);
 }
 .sidebar-host-row[data-status="online"] .sidebar-host-status-dot { background: var(--c-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-success) 12%, transparent); }
+.sidebar-host-row[data-status="needsUserAction"] .sidebar-host-status-dot,
 .sidebar-host-row[data-status="connecting"] .sidebar-host-status-dot { background: var(--c-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-warning) 13%, transparent); }
 .sidebar-host-copy { min-width: 0; display: block; }
 .sidebar-host-copy strong,
@@ -2698,8 +2699,12 @@ select:focus-visible {
 .ssh-host-status[data-status="online"] { color: var(--c-success); }
 .ssh-host-card[data-status="online"] .ssh-host-status i,
 .ssh-host-status[data-status="online"] i { background: var(--c-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-success) 12%, transparent); }
+.ssh-host-card[data-status="needsUserAction"] .ssh-host-status,
+.ssh-host-status[data-status="needsUserAction"],
 .ssh-host-card[data-status="connecting"] .ssh-host-status,
 .ssh-host-status[data-status="connecting"] { color: var(--c-warning-text); }
+.ssh-host-card[data-status="needsUserAction"] .ssh-host-status i,
+.ssh-host-status[data-status="needsUserAction"] i,
 .ssh-host-card[data-status="connecting"] .ssh-host-status i,
 .ssh-host-status[data-status="connecting"] i { background: var(--c-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-warning) 12%, transparent); }
 .ssh-host-card-meta {

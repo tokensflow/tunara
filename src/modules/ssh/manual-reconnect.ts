@@ -50,6 +50,7 @@ export function sshRetryNeedsDialog(session: Session): boolean {
     session.sshReconnectNeedsCredential === true
     || remote.authMethod === "password"
     || remote.route?.jump.authMethod === "password"
+    || session.connection?.reason === "auth"
     || failedAtPhase === "auth"
   ));
 }
