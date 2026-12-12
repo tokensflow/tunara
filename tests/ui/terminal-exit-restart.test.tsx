@@ -74,7 +74,7 @@ test("a disconnected SSH pane can opt the host into auto reconnect", async () =>
   useSessionsStore.setState({ sessions: [dead], activeSessionId: dead.id });
 
   render(<TerminalExitBanner session={dead} exitCode={SSH_DISCONNECTED_EXIT_CODE} />);
-  fireEvent.click(screen.getByRole("button", { name: "Always auto-reconnect this host" }));
+  fireEvent.click(screen.getByRole("button", { name: "Auto-reconnect this host" }));
 
   expect(useSessionsStore.getState().sessions[0].remote?.autoReconnect).toBe(true);
   await waitFor(() => expect(saves).toEqual([expect.objectContaining({ auto_reconnect: true })]));

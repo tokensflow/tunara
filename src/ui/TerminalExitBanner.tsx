@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
@@ -10,8 +10,9 @@ import { connectionDiagnostic, type ConnectionPhase } from "@/modules/terminal/l
 import { copyText } from "./lib/clipboard";
 import { diagnosticReportText } from "@/modules/ssh/diagnostics-bridge";
 import { enableSavedHostAutoReconnect } from "@/modules/ssh/save-successful-host";
-import { retrySshSessionInPlace } from "@/modules/ssh/manual-reconnect";
-import { SessionRemediationNotice, useSessionRemediationAction } from "./SessionRemediationNotice";
+import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { DotsThree, Icon } from "./icons";
+import { useSessionRemediationAction } from "./SessionRemediationNotice";
 import { motionDurationMs } from "./lib/motion";
 
 /**
@@ -45,8 +46,14 @@ function useFocusPrimaryActionOnMount() {
   return rootRef;
 }
 
-function ConnectionDiagnosticButton({ session }: { session: Session }) {
+function RecoveryActions({ session, disconnected, changeSettings, messageWrap }: {
+  session: Session;
+  disconnected: boolean;
+  changeSettings: () => void;
+  messageWrap: boolean;
+}) {
   const t = useT();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const copy = async () => {
     const ok = await copyText(session.remote ? diagnosticReportText(session.id) : connectionDiagnostic({
       sessionId: session.id,
@@ -59,21 +66,6 @@ function ConnectionDiagnosticButton({ session }: { session: Session }) {
       variant: ok ? "success" : "error",
     });
   };
-  return (
-    <button
-      type="button"
-      onClick={() => { void copy(); }}
-      className="hover-bg"
-      style={{ border: "none", background: "transparent", color: "var(--c-text-4)", cursor: "pointer", fontSize: "var(--fs-meta)", padding: "4px 6px", borderRadius: "var(--r-btn)", flexShrink: 0, whiteSpace: "nowrap" }}
-    >
-      {t("connection.diagnostics.copy")}
-    </button>
-  );
-}
-
-/** Opt a disconnected host into auto reconnect without reopening the SSH dialog. */
-function EnableAutoReconnectButton({ session }: { session: Session }) {
-  const t = useT();
   const enable = () => {
     const remote = session.remote;
     if (!remote) return;
@@ -82,54 +74,59 @@ function EnableAutoReconnectButton({ session }: { session: Session }) {
     void enableSavedHostAutoReconnect(next);
     useUIStore.getState().addToast({ sessionId: session.id, title: t("terminal.exited.auto_reconnect_enabled"), subtitle: "", variant: "success" });
   };
+  const items: MenuItem[] = [];
+  if (session.remote) items.push({ label: t("terminal.exited.change_settings"), action: changeSettings });
+  if (session.remote || messageWrap) items.push({ label: t("connection.diagnostics.copy"), action: copy });
+  if (disconnected && !session.remote?.autoReconnect) items.push({ label: t("terminal.exited.enable_auto_reconnect"), action: enable });
+  items.push({ label: t("common.close_session"), action: () => useSessionsStore.getState().closeSession(session.id), icon: "close" });
   return (
-    <button
-      type="button"
-      onClick={enable}
-      className="hover-bg"
-      style={{ border: "none", background: "transparent", color: "var(--c-text-4)", cursor: "pointer", fontSize: "var(--fs-meta)", padding: "4px 6px", borderRadius: "var(--r-btn)", flexShrink: 0, whiteSpace: "nowrap" }}
-    >
-      {t("terminal.exited.enable_auto_reconnect")}
-    </button>
-  );
-}
-
-function CloseSessionButton({ session }: { session: Session }) {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      onClick={() => { useSessionsStore.getState().closeSession(session.id); }}
-      className="hover-bg"
-      style={{ border: "1px solid var(--c-border-1)", background: "transparent", color: "var(--c-text-3)", cursor: "pointer", fontSize: "var(--fs-meta)", padding: "4px 8px", borderRadius: "var(--r-btn)", flexShrink: 0, whiteSpace: "nowrap" }}
-    >
-      {t("common.close_session")}
-    </button>
+    <>
+      {items.map((item) => (
+        <button key={item.label} type="button" className="hover-bg pane-recovery-bar__secondary" onClick={item.action}
+          style={{ border: item.icon === "close" ? "1px solid var(--c-border-1)" : "none", background: "transparent", color: "var(--c-text-3)", cursor: "pointer", fontSize: "var(--fs-meta)", padding: "4px 6px", borderRadius: "var(--r-btn)", flexShrink: 0, whiteSpace: "nowrap" }}>
+          {item.label}
+        </button>
+      ))}
+      {session.remote && (
+        <button type="button" className="ui-button pane-recovery-bar__more" aria-haspopup="menu" aria-expanded={!!menu}
+          aria-label={t("common.more_actions")} title={t("common.more_actions")}
+          onClick={(event) => {
+            const { left, bottom } = event.currentTarget.getBoundingClientRect();
+            setMenu({ x: left, y: bottom });
+          }}>
+          <Icon icon={DotsThree} size={16} />
+        </button>
+      )}
+      {menu && <ContextMenu items={items} position={menu} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 
 /**
- * Shared pane-bar layout for dead terminals. The status label stays on one
- * line and truncates (full text in `title`) so narrow panes never break short
- * CJK labels mid-word; the action group wraps as a unit to the next row. The
+ * Shared pane-bar layout for dead terminals. The
  * primary action must stay the last button: pane activation and attention
  * reveal focus the last button inside the `[role="alert"]` bar.
  */
-function PaneRecoveryBar({ rootRef, role, tone, label, context, messageWrap = false, children }: {
-  rootRef: RefObject<HTMLDivElement | null>;
+function PaneRecoveryBar({ session, role, tone, label, disconnected = false, messageWrap = false, primary }: {
+  session: Session;
   role: "alert" | "status";
   tone: string;
   label: string;
-  context?: ReactNode;
+  disconnected?: boolean;
   messageWrap?: boolean;
-  children: ReactNode;
+  primary: string;
 }) {
+  const rootRef = useFocusPrimaryActionOnMount();
+  const action = useSessionRemediationAction(session);
+  const actionLabel = action.label ?? primary;
+  const { remote } = session;
   return (
     <div
       ref={rootRef}
       role={role}
       aria-atomic="true"
       data-pane-recovery-bar
+      data-ssh-recovery={remote ? "true" : undefined}
       className={messageWrap ? "pane-recovery-bar--wrap" : undefined}
       style={{
         position: "absolute",
@@ -150,9 +147,16 @@ function PaneRecoveryBar({ rootRef, role, tone, label, context, messageWrap = fa
         zIndex: 5,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 12em", minWidth: 0 }}>
+      <div className="pane-recovery-bar__message" style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 12em", minWidth: 0 }}>
         <StatusDot size="md" tone={tone} />
+        {remote && (
+          <div className="pane-recovery-bar__host" data-remediation-kind={action.remediation?.kind}>
+            {remote.hostLabel && <strong>{remote.hostLabel}</strong>}
+            <span>{remote.user}@<wbr />{remote.host}<wbr /><bdi style={{ whiteSpace: "nowrap" }}>:{remote.port}</bdi></span>
+          </div>
+        )}
         <span
+          className="pane-recovery-bar__reason"
           title={label}
           style={{
             fontSize: "var(--fs-meta)",
@@ -170,13 +174,16 @@ function PaneRecoveryBar({ rootRef, role, tone, label, context, messageWrap = fa
         >
           {label}
         </span>
-        {context}
       </div>
       <div
-        className={messageWrap ? "pane-recovery-bar__actions" : undefined}
+        className="pane-recovery-bar__actions"
         style={{ display: "flex", flexWrap: messageWrap ? "nowrap" : "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, marginLeft: "auto" }}
       >
-        {children}
+        <RecoveryActions session={session} disconnected={disconnected} messageWrap={messageWrap} changeSettings={action.changeSettings} />
+        <AccentActionButton onClick={remote ? action.run : () => restartLocalInPlace(session)} title={actionLabel} ariaLabel={actionLabel} disabled={action.retrying}>
+          <RestartIcon size={10} />
+          {actionLabel}
+        </AccentActionButton>
       </div>
     </div>
   );
@@ -209,7 +216,7 @@ export function RestoredHistoryNotice({ remote, onDismiss }: { remote: boolean; 
   const label = t(remote ? "terminal.history.remote_ready" : "terminal.history.local_ready");
   return (
     <div role="status" data-restored-history-notice data-exiting={exiting ? "true" : undefined} style={{ flexShrink: 0, margin: "0 8px 8px", display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid var(--c-border-1)", borderRadius: "var(--r-btn)", background: "var(--c-bg-1)", color: "var(--c-text-4)", fontSize: "var(--fs-secondary)" }}>
-      <span title={label} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{label}</span>
       <button type="button" className="ui-button" onClick={() => onDismiss()} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{t("common.done")}</button>
     </div>
   );
@@ -226,16 +233,6 @@ export function RestoredHistoryNotice({ remote, onDismiss }: { remote: boolean; 
 export function TerminalExitBanner({ session, exitCode }: TerminalExitBannerProps) {
   const t = useT();
   const isRemote = !!session.remote;
-  const rootRef = useFocusPrimaryActionOnMount();
-  const remediation = useSessionRemediationAction(session);
-
-  const restart = () => {
-    if (isRemote && session.remote) {
-      void retrySshSessionInPlace(session);
-      return;
-    }
-    restartLocalInPlace(session);
-  };
 
   const disconnected = isRemote && exitCode === SSH_DISCONNECTED_EXIT_CODE;
   const tone = disconnected
@@ -248,29 +245,24 @@ export function TerminalExitBanner({ session, exitCode }: TerminalExitBannerProp
     : exitCode === 0
       ? t("terminal.exited.ok")
       : t("terminal.exited.failed", { code: exitCode });
+  const reason = session.connection?.reason;
+  const detail = reason && reason !== "pty" && reason !== "cancelled" ? t(`ssh.fail.${reason}`) : undefined;
   const visibleLabel = disconnected
-    ? `${label} · ${t("terminal.exited.history_readonly")}`
+    ? [label, detail, t("terminal.exited.history_readonly")].filter(Boolean).join(" · ")
     : label;
-  const actionLabel = remediation?.label ?? (isRemote
+  const actionLabel = isRemote
     ? disconnected ? t("common.reconnect") : t("terminal.exited.open_new_shell")
-    : t("terminal.exited.restart"));
+    : t("terminal.exited.restart");
 
   return (
     <PaneRecoveryBar
-      rootRef={rootRef}
+      session={session}
       role={disconnected || exitCode !== 0 ? "alert" : "status"}
       tone={tone}
       label={visibleLabel}
-      context={<SessionRemediationNotice session={session} compact showAction={false} />}
-    >
-      {isRemote && <ConnectionDiagnosticButton session={session} />}
-      {disconnected && !session.remote?.autoReconnect && <EnableAutoReconnectButton session={session} />}
-      <CloseSessionButton session={session} />
-      <AccentActionButton onClick={remediation?.run ?? restart} title={actionLabel} ariaLabel={actionLabel}>
-        <RestartIcon size={10} />
-        {actionLabel}
-      </AccentActionButton>
-    </PaneRecoveryBar>
+      disconnected={disconnected}
+      primary={actionLabel}
+    />
   );
 }
 
@@ -288,9 +280,6 @@ interface PtyErrorBannerProps {
 export function PtyErrorBanner({ session, error, failure }: PtyErrorBannerProps) {
   const t = useT();
   const isRemote = !!session.remote;
-  const rootRef = useFocusPrimaryActionOnMount();
-  const remediation = useSessionRemediationAction(session);
-  const [retrying, setRetrying] = useState(false);
   const title = isRemote ? t("ssh.error.title") : t("pty.error.title");
   // Re-derive the SSH failure text from the raw error so a language switch
   // after the failure does not leave the detail in the previous language.
@@ -298,36 +287,16 @@ export function PtyErrorBanner({ session, error, failure }: PtyErrorBannerProps)
   const phase: string | undefined = session.connection?.failedAtPhase;
   const phaseLabel = phase ? t(`connection.failedAt.${phase === "auth" ? "authenticating" : phase}`) : "";
   const summary = phaseLabel ? `${title} · ${phaseLabel} · ${detail}` : `${title} · ${detail}`;
-  const retryLabel = remediation?.label ?? (retrying ? t("ssh.connecting") : t("common.retry"));
-
-  const retry = () => {
-    if (isRemote) {
-      if (!session.remote) return;
-      setRetrying(true);
-      void retrySshSessionInPlace(session).then((result) => {
-        if (result !== "reconnecting") setRetrying(false);
-      });
-      return;
-    }
-    restartLocalInPlace(session);
-  };
 
   return (
     <PaneRecoveryBar
-      rootRef={rootRef}
+      session={session}
       role="alert"
       tone="var(--c-error)"
       label={summary}
-      context={<SessionRemediationNotice session={session} compact showAction={false} />}
+      primary={t("common.retry")}
       messageWrap
-    >
-      <ConnectionDiagnosticButton session={session} />
-      <CloseSessionButton session={session} />
-      <AccentActionButton onClick={remediation?.run ?? retry} title={retryLabel} ariaLabel={retryLabel} disabled={retrying}>
-        <RestartIcon size={10} />
-        {retryLabel}
-      </AccentActionButton>
-    </PaneRecoveryBar>
+    />
   );
 }
 

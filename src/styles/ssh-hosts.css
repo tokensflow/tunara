@@ -54,7 +54,9 @@
 .ssh-dashboard-config-diagnostics span { color: var(--c-text-5); font-family: var(--font-mono); }
 .ssh-host-fact-mono { font-family: var(--font-mono); font-size: var(--fs-meta); }
 .ssh-host-session-list { display: grid; gap: 6px; margin-top: 8px; }
-.ssh-host-session-item {
+.ui-button.ssh-host-session-item {
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   gap: 8px;
   min-height: 34px;
@@ -63,6 +65,8 @@
   overflow: hidden;
 }
 .ssh-host-session-item > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssh-host-session-item > small { margin-left: auto; color: var(--c-text-4); }
+.ssh-host-session-item[data-pending] > small { color: var(--c-warning-text); }
 .ssh-dashboard-scroll { padding: 24px 2px 28px; }
 .ssh-host-grid { grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 18px; }
 .ssh-host-card {
@@ -83,6 +87,9 @@
 .ssh-host-card-identity span { margin-top: 6px; color: var(--c-text-5); white-space: normal; overflow-wrap: anywhere; }
 .ssh-host-status i { width: 5px; height: 5px; box-shadow: none; }
 .ssh-host-card .ssh-host-status { font-size: 10px; padding-top: 2px; }
+.ssh-host-card .ssh-host-status[data-pending], .ssh-host-status[data-status][data-pending] { color: var(--c-warning-text); }
+.ssh-host-card .ssh-host-status[data-pending] i, .ssh-host-status[data-status][data-pending] i { background: var(--c-warning); box-shadow: none; }
+.ssh-host-card .ssh-host-status[data-pending] { flex-basis: 100%; font-size: var(--fs-meta); }
 .ssh-host-card-meta { margin: 20px 0 0; padding: 16px 20px 0 0; grid-template-columns: minmax(0, 1fr) 44px minmax(72px, 1fr); border-bottom: 0; }
 .ssh-host-card-meta small { font-weight: 450; }
 .ssh-host-card-meta b { margin-top: 6px; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }

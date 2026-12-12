@@ -50,6 +50,7 @@ export function sshRetryNeedsDialog(session: Session): boolean {
     session.sshReconnectNeedsCredential === true
     || remote.authMethod === "password"
     || remote.route?.jump.authMethod === "password"
+    || session.connection?.reason === "hostKey"
     || session.connection?.reason === "auth"
     || failedAtPhase === "auth"
   ));
@@ -76,7 +77,10 @@ export async function retrySshSessionInPlace(
   }
 
   const latest = useSessionsStore.getState().sessions.find((candidate) => candidate.id === session.id);
-  if (!latest?.remote) return "failed";
+  // Another retry may have replaced the transport while we read its forwards.
+  if (!latest?.remote || latest.sshReconnectLifecycle !== session.sshReconnectLifecycle
+    || latest.ptyId !== session.ptyId || latest.transportGeneration !== session.transportGeneration
+    || latest.remote !== session.remote || sshRetryNeedsDialog(latest)) return "failed";
   applySshInPlaceReconnect(session.id, latest.remote, forwards, { pendingSavedHost: latest.pendingSavedHost });
   useUIStore.getState().showTerminal();
   return "reconnecting";

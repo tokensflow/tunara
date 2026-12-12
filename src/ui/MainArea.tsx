@@ -97,7 +97,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   const launchedSessionIds = useSessionsStore((s) => s.launchedSessionIds);
   const split = useUIStore((s) => s.split);
   const focusedPaneId = useUIStore((s) => s.focusedPaneId);
-  const zoomedPaneId = useUIStore((s) => s.zoomedPaneId);
+  const paneZoomed = useUIStore((s) => s.paneZoomed);
   const readers = useUIStore((s) => s.readers);
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
@@ -136,7 +136,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
   const effectiveFocusedPaneId = focusedPaneId && leafIds.includes(focusedPaneId)
     ? focusedPaneId
     : (isSplit ? (leafIds.includes(activeSessionId) ? activeSessionId : leafIds[leafIds.length - 1] ?? activeSessionId) : activeSessionId);
-  const activeZoomedPaneId = isSplit && zoomedPaneId && leafIds.includes(zoomedPaneId) ? zoomedPaneId : null;
+  const activeZoomedPaneId = isSplit && paneZoomed ? effectiveFocusedPaneId : null;
 
   const mountedIdsForRender = new Set(Object.keys(launchedSessionIds));
   const mountedSessions = sessions.filter((s) => mountedIdsForRender.has(s.id));

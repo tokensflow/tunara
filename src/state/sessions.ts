@@ -61,6 +61,7 @@ import {
   initialConnectionEvidence,
   readyBindingForSession,
   reduceConnectionEvidence,
+  shouldRestoreSshOffline,
   type ConnectionEvent,
 } from "@/modules/terminal/lib/connection-state";
 import type { SessionBindingV1 } from "@/modules/terminal/lib/pty-bridge";
@@ -191,6 +192,8 @@ function sameWorkspaceValue(left: unknown, right: unknown): boolean {
 }
 
 export function sessionPatchChangesWorkspaceProjection(session: Session, patch: Partial<Session>): boolean {
+  if ("connection" in patch && shouldRestoreSshOffline(session.remote, session.connection)
+    !== shouldRestoreSshOffline(session.remote, patch.connection)) return true;
   const current = session as unknown as Record<string, unknown>;
   const candidate = patch as unknown as Record<string, unknown>;
   return WORKSPACE_SESSION_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(patch, field)

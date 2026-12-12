@@ -6,7 +6,7 @@ import {
   trimTerminalSnapshotSerialized,
 } from "../modules/terminal/lib/terminal-snapshot-trim.ts";
 import { tailTerminalHistoryWithinUtf8Limit } from "../modules/terminal/lib/terminal-safe-history.ts";
-import { initialConnectionEvidence } from "../modules/terminal/lib/connection-state.ts";
+import { initialConnectionEvidence, shouldRestoreSshOffline } from "../modules/terminal/lib/connection-state.ts";
 import { isSshAuthMethod, normalizePostConnectCommand, parseSshPort } from "../modules/ssh/hosts-model.ts";
 import { sanitizeRecentDirs } from "./recent-dirs.ts";
 import { t } from "../modules/i18n/core.ts";
@@ -33,7 +33,7 @@ import {
 export type PersistedSession = Pick<
   Session,
   "id" | "title" | "dir" | "branch" | "updatedAt"
-> & { customTitle?: string; defaultTitleIndex?: number; remote?: Session["remote"]; pinned?: boolean };
+> & { customTitle?: string; defaultTitleIndex?: number; remote?: Session["remote"]; pinned?: boolean; sshOffline?: true };
 
 export type PersistedSessionV2 = PersistedSession;
 
@@ -78,12 +78,14 @@ function sanitizeRemoteInfo(remote: unknown): Session["remote"] | undefined {
   const rawRoute = r.route && typeof r.route === "object" ? r.route as Record<string, unknown> : null;
   const rawJump = rawRoute?.jump && typeof rawRoute.jump === "object" ? rawRoute.jump as Record<string, unknown> : null;
   const sanitizedJump = rawJump ? sanitizeRemoteEndpoint(rawJump) : undefined;
+  const hostLabel = typeof r.hostLabel === "string" ? r.hostLabel.trim() : "";
   const profileId = typeof rawRoute?.profileId === "string" ? rawRoute.profileId.trim() : "";
   const route = profileId && profileId.length <= 1024 && !/[\0\r\n]/.test(profileId) && sanitizedJump
     ? { profileId, jump: sanitizedJump }
     : undefined;
   return {
     ...endpoint,
+    ...(hostLabel && hostLabel.length <= 1024 && !/[\0\r\n]/.test(hostLabel) ? { hostLabel } : {}),
     // Persist the explicit boolean both ways: the backend now defaults a
     // missing value to `true`, so an opt-OUT (`false`) must survive a reopen —
     // dropping it would silently re-enable injection. Only an undefined value
@@ -193,11 +195,10 @@ export function toPersistedSession(s: Session): PersistedSession {
   if (customTitle) p.customTitle = customTitle;
   if (isDefaultTitleIndex(s.defaultTitleIndex)) p.defaultTitleIndex = s.defaultTitleIndex;
   if (s.pinned === true) p.pinned = true;
-  // Persist remote connection info (no secrets) so an SSH session can be
-  // re-established after restart. The connection itself is re-opened lazily
-  // when the terminal mounts.
+  // Keep only the restore decision, never failure details or a stale binding.
   const remote = sanitizeRemoteInfo(s.remote);
   if (remote) p.remote = remote;
+  if (shouldRestoreSshOffline(remote, s.connection)) p.sshOffline = true;
   return p;
 }
 
@@ -235,17 +236,20 @@ export function sanitizePersistedSession(p: PersistedSession): PersistedSession 
     ...(customTitle ? { customTitle } : {}),
     ...(defaultTitleIndex ? { defaultTitleIndex } : {}),
     ...(remote ? { remote } : {}),
+    ...(remote && !remote.autoReconnect && p.sshOffline === true ? { sshOffline: true } : {}),
     ...(p.pinned === true ? { pinned: true } : {}),
   };
 }
 
 export function fromPersistedSession(p: PersistedSession): Session {
-  const session = sanitizePersistedSession(p);
-  return {
+  const { sshOffline, ...session } = sanitizePersistedSession(p);
+  const restored = {
     ...session,
     runState: "idle",
     connection: initialConnectionEvidence(session.remote ? "ssh" : "local", "restore"),
-  };
+  } satisfies Session;
+  if (sshOffline) restored.connection.phase = "disconnected";
+  return restored;
 }
 
 export function localSessionDirs(sessions: readonly PersistedSession[]): string[] {

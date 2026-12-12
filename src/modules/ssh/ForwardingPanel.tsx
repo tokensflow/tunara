@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useT } from "@/modules/i18n";
 import {
@@ -43,6 +43,7 @@ function parsePort(value: string, allowZero: boolean): number | null {
 
 export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
   const t = useT();
+  const formId = useId();
   const [kind, setKind] = useState<(typeof FORWARD_KINDS)[number]>("local");
   const [localPort, setLocalPort] = useState("0");
   const [targetHost, setTargetHost] = useState("");
@@ -304,7 +305,7 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
         </ul>
       </div>
       {binding && (
-        <form onSubmit={(event) => { void submit(event); }} className="forwarding-form">
+        <form id={formId} onSubmit={(event) => { void submit(event); }} className="forwarding-form">
           <fieldset className="ssh-connect-fieldset">
             <legend className="forwarding-field-label">{t("forwarding.kind")}</legend>
             <div role="radiogroup" aria-label={t("forwarding.kind")} className="forwarding-choice-list">
@@ -349,12 +350,13 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
             <input className="ui-choice" type="checkbox" checked={recreateOnReconnect} onChange={(event) => setRecreateOnReconnect(event.target.checked)} />
             <span>{t("forwarding.recreate")}</span>
           </label>
-          <button type="submit" className="ui-button ui-button--primary" disabled={loading}>{t("forwarding.start")}</button>
         </form>
       )}
       <p className="forwarding-panel-p">{t("forwarding.loopback_only")}</p>
       </div>
+      {binding && (
+        <button form={formId} type="submit" className="ui-button ui-button--primary forwarding-submit" disabled={loading}>{t("forwarding.start")}</button>
+      )}
     </section>
   );
 }
-

@@ -7,7 +7,9 @@ import { tryGetCurrentWindow } from "@/ui/lib/current-window";
 import { handleBorderlessTitlebarMouseDown } from "@/ui/lib/titlebar-drag";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
-import { CaretDown, Gear, Icon, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
+import { Gear, Icon, MagnifyingGlass, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
+import { AttentionRow } from "./AttentionRow";
+import { sessionDisplayTitle } from "@/modules/session/default-title";
 import {
   CONNECTION_TONE_COLORS,
   groupSessionsForSidebar,
@@ -146,7 +148,7 @@ function TitlebarImpl({
   sidebarVisible,
   onToggleSidebar,
   onTogglePanel,
-  onSelectSession: _onSelectSession,
+  onSelectSession,
   onCloseSession: _onCloseSession,
   onNewTerminal,
   onNewTerminalInDirectory,
@@ -160,17 +162,21 @@ function TitlebarImpl({
       ? groups.find((candidate) => candidate.key === sidebarGroupKey(active)) ?? null
       : null;
     if (!group) return null;
-    const { label, detail } = titlebarDeviceCaption(group);
     const currentSession = representativeSession(group.sessions, activeSessionId);
+    const { label, detail } = titlebarDeviceCaption(group.kind === "ssh" && currentSession
+      ? { ...group, sessions: [currentSession] } : group);
     return {
       key: group.key,
       kind: group.kind,
       label,
       detail,
+      terminal: group.sessions.length > 1 ? currentSession : null,
       connectionPhase: group.kind === "ssh" ? currentSession?.connection?.phase ?? null : null,
     };
   }, [sessions, activeSessionId]);
   const trafficLightWidth = useUIStore((s) => s.trafficLightWidth);
+  const commandShortcut = useUIStore((s) => s.keybindings.commandPalette);
+  const terminalTitle = deviceCaption?.terminal ? sessionDisplayTitle(deviceCaption.terminal) : "";
   const newTerminalShortcut = useUIStore((s) => s.keybindings.newTerminal);
   const togglePanelShortcut = useUIStore((s) => s.keybindings.togglePanel);
   const [newTerminalMenu, setNewTerminalMenu] = useState<{
@@ -205,11 +211,8 @@ function TitlebarImpl({
         deviceCaption.kind === "ssh"
           ? `${deviceCaption.label}, ${t("workspace.ssh")}`
           : deviceCaption.label,
-        deviceConnectionLabel,
+        terminalTitle, deviceConnectionLabel, t("sidebar.search.commands"),
       ].filter(Boolean).join(", ")
-    : "";
-  const deviceTitle = deviceCaption
-    ? [deviceCaption.detail || deviceCaption.label, deviceConnectionLabel].filter(Boolean).join(" · ")
     : "";
   return (
     <div
@@ -236,6 +239,7 @@ function TitlebarImpl({
           </button>
           </Tooltip>
         )}
+        {!sidebarVisible && <AttentionRow compact sessions={sessions} onSelectSession={onSelectSession} />}
         {(!sidebarVisible || sessions.length === 0) && (
           <Tooltip label={`${t("titlebar.new_menu")} · ${t("common.new_terminal")}`} shortcut={newTerminalShortcut}>
             <button onClick={openNewTerminalMenu} onContextMenu={openNewTerminalMenu} aria-label={t("titlebar.new_menu")} aria-haspopup="menu" aria-expanded={Boolean(newTerminalMenu)} className="hover-bg titlebar-impl-button-2">
@@ -246,23 +250,29 @@ function TitlebarImpl({
       </div>
 
       {deviceCaption && (
-        <button
-          type="button"
-          className="titlebar-command-pill hover-bg"
-          onClick={() => useUIStore.getState().setOverlay("command-palette")}
-          data-titlebar-device={deviceCaption.key}
-          data-titlebar-device-kind={deviceCaption.kind}
-          title={deviceTitle}
-          aria-label={deviceAccessibleName}
-          style={{ transform: titlebarControlTransform }}
+        <Tooltip
+          label={<>{t("sidebar.search.commands")}<span className="titlebar-device-detail">{[deviceCaption.detail, terminalTitle, deviceConnectionLabel].filter(Boolean).join(" · ")}</span></>}
+          shortcut={commandShortcut}
+          style={{ gridColumn: 2, justifySelf: "center", minWidth: 0, maxWidth: "100%" }}
         >
-          <DeviceIdentityContent
-            label={deviceCaption.label}
-            kind={deviceCaption.kind}
-            connectionPhase={deviceCaption.connectionPhase}
-          />
-          <Icon icon={CaretDown} size={10} weight="bold" className="titlebar-command-chevron" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            className="titlebar-command-pill hover-bg"
+            onClick={() => useUIStore.getState().setOverlay("command-palette")}
+            data-titlebar-device={deviceCaption.key}
+            data-titlebar-device-kind={deviceCaption.kind}
+            aria-label={deviceAccessibleName}
+            style={{ transform: titlebarControlTransform }}
+          >
+            <DeviceIdentityContent
+              label={deviceCaption.label}
+              kind={deviceCaption.kind}
+              connectionPhase={deviceCaption.connectionPhase}
+            />
+            {terminalTitle && <span className="titlebar-terminal">{terminalTitle}</span>}
+            <Icon icon={MagnifyingGlass} size={12} className="titlebar-command-search" aria-hidden="true" />
+          </button>
+        </Tooltip>
       )}
 
       <div

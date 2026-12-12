@@ -772,6 +772,19 @@ test("agent-auth SSH Retry reconnects in place and shows pending feedback", asyn
   expect(useUIStore.getState().overlay).toBeNull();
 });
 
+test("a late forward snapshot cannot reconnect over a replacement SSH transport", async () => {
+  let resolveSnapshot!: (intents: ForwardReconnectIntent[]) => void;
+  mockIPC(() => new Promise<ForwardReconnectIntent[]>((resolve) => { resolveSnapshot = resolve; }));
+  const session = agentReconnectSession;
+  useSessionsStore.setState({ sessions: [session], activeSessionId: session.id });
+  render(<PtyErrorBanner session={session} error="SSH failed" />);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  useSessionsStore.getState().updateSession(session.id, { transportGeneration: "replacement" });
+  await act(async () => { resolveSnapshot([]); });
+  expect(useSessionsStore.getState().sessions[0].transportGeneration).toBe("replacement");
+  expect(useSessionsStore.getState().sessions[0].reconnectNonce).toBeUndefined();
+});
+
 test.each(["agent", "password"] as const)("live SSH session menu reconnects with %s authentication", async (authMethod) => {
   mockIPC((command) => {
     if (command === "ssh_forwarding_reconnect_snapshot") return [];

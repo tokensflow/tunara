@@ -4,6 +4,8 @@ import { loadSshProfilesPanel, sshProfileEntries, type SshProfileEntryV1, type S
 import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { representativeSession } from "@/modules/session/sidebar-groups";
+import { connectionNeedsYou } from "@/modules/session/session-attention";
+import { sessionDisplayTitle } from "@/modules/session/default-title";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
@@ -30,8 +32,14 @@ function ServerIcon() {
 
 export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
   const t = useT();
-  const statusLabel = (status: ReturnType<typeof sshHostStatus>) => status === "needsUserAction"
-    ? t("connection.phase.needsUserAction") : t(`ssh.dashboard.status.${status}`);
+  const hostSummary = (live: Session[]) => {
+    const status = sshHostStatus(live);
+    const pending = live.length > 1 ? live.filter(connectionNeedsYou).length : 0;
+    const label = pending
+      ? t("ssh.dashboard.status.mixed", { online: live.filter(readyBindingForSession).length, pending })
+      : status === "needsUserAction" ? t("connection.phase.needsUserAction") : t(`ssh.dashboard.status.${status}`);
+    return { status, label, pending: pending || undefined };
+  };
   const sshProfilesEpoch = useUIStore((state) => state.sshProfilesEpoch);
   const [panel, setPanel] = useState(EMPTY_PANEL);
   const [loading, setLoading] = useState(true);
@@ -87,7 +95,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
 
   const selected = hosts.find((host) => host.key === selectedKey) ?? null;
   const selectedLive = selected ? liveSessionsForHost(sessions, selected, panel) : [];
-  const selectedConnection = sshHostStatus(selectedLive);
+  const selectedConnection = hostSummary(selectedLive);
 
   const sourceLabel = (entry: DashboardHost) => entry.source === "saved"
     ? entry.configProfile ? `${t("ssh.source.saved")} · ~/.ssh/config` : t("ssh.source.saved")
@@ -181,14 +189,15 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
           <div className="ssh-host-grid">
             {visibleHosts.map((entry) => {
               const live = liveSessionsForHost(sessions, entry, panel);
-              const connection = sshHostStatus(live);
+              const connection = hostSummary(live);
               return (
                 <button
                   key={entry.key}
                   type="button"
                   className="ssh-host-card"
                   data-selected={selectedKey === entry.key}
-                  data-status={connection}
+                  data-status={connection.status}
+                  aria-description={connection.label}
                   aria-pressed={selectedKey === entry.key}
                   aria-label={t("ssh.dashboard.open_details", { name: hostProfileButtonLabel(entry.profile) })}
                   onClick={() => setSelectedKey(entry.key)}
@@ -199,7 +208,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                       <strong>{hostProfileButtonLabel(entry.profile)}</strong>
                       <span>{entry.profile.user}@{entry.profile.host}</span>
                     </span>
-                    <span className="ssh-host-status"><i />{statusLabel(connection)}</span>
+                    <span className="ssh-host-status" data-pending={connection.pending}><i />{connection.label}</span>
                   </span>
                   <span className="ssh-host-card-meta">
                     <span><small>{t("ssh.dashboard.address")}</small><b>{entry.profile.host}</b></span>
@@ -222,7 +231,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
               <strong>{hostProfileButtonLabel(selected.profile)}</strong>
               <small>{selected.profile.user}@{selected.profile.host}:{selected.profile.port}</small>
             </span>
-            <span className="ssh-host-status" data-status={selectedConnection}><i />{statusLabel(selectedConnection)}</span>
+            <span className="ssh-host-status" data-status={selectedConnection.status} data-pending={selectedConnection.pending}><i />{selectedConnection.label}</span>
           </header>
 
           <div className="ssh-host-detail-scroll">
@@ -262,13 +271,14 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                       key={liveSession.id}
                       type="button"
                       className="ui-button ssh-host-session-item"
+                      data-pending={connectionNeedsYou(liveSession) || undefined}
                       onClick={() => {
                         useSessionsStore.getState().setActive(liveSession.id);
                         useUIStore.getState().showTerminal();
                       }}
                     >
                       <Icon icon={Terminal} size={13} />
-                      <span>{liveSession.title || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
+                      <span>{sessionDisplayTitle(liveSession) || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
                       {liveSession.connection && <small>{t(`connection.phase.${liveSession.connection.phase}`)}</small>}
                     </button>
                   ))}

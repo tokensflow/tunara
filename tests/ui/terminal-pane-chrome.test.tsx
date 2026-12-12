@@ -12,7 +12,8 @@ import type { Session } from "@/ui/types";
 
 const disconnected: Session = {
   id: "ssh-dead", title: "SSH", dir: "/srv", branch: "", runState: "failed", updatedAt: 1,
-  remote: { host: "target.internal", port: 22, user: "deploy", autoReconnect: false },
+  remote: { hostLabel: "Production", host: "target.internal", port: 2202, user: "deploy", autoReconnect: false },
+  sshReconnectForwards: [],
   ptyId: 7,
   transportGeneration: "generation-7",
   connection: { transport: "ssh", phase: "needsUserAction", source: "transport", updatedAt: 2, reason: "connect" },
@@ -22,7 +23,7 @@ function renderInPane(node: React.ReactNode) {
   return render(<div data-terminal-session-id={disconnected.id}>{node}</div>);
 }
 
-test.each([["en", "Reconnect"], ["zh-CN", "重新连接"]] as const)("a disconnected SSH bar offers exactly one primary Reconnect (%s)", (lang, name) => {
+test.each([["en", "Reconnect"], ["zh-CN", "重新连接"]] as const)("a disconnected SSH bar offers exactly one primary Reconnect (%s)", async (lang, name) => {
   setLanguage(lang);
   useSessionsStore.setState({ sessions: [disconnected], activeSessionId: disconnected.id });
   useUIStore.setState({ overlay: null, sshPrefill: null });
@@ -37,9 +38,33 @@ test.each([["en", "Reconnect"], ["zh-CN", "重新连接"]] as const)("a disconne
   // The remediation still contributes its context, without its own button.
   expect(bar.querySelector("[data-remediation-kind=\"reconnect\"]")).not.toBeNull();
 
-  fireEvent.click(reconnects[0]);
+  expect(bar.textContent).toContain("Production");
+  expect(bar.textContent).toContain("deploy@target.internal:2202");
+  await act(async () => { fireEvent.click(reconnects[0]); });
+  expect(useSessionsStore.getState().sessions[0]).toMatchObject({ id: disconnected.id, reconnectNonce: 1 });
+  expect(useUIStore.getState().overlay).toBeNull();
+});
+
+test("the SSH recovery menu offers settings and auto-reconnect without retrying", () => {
+  useSessionsStore.setState({ sessions: [disconnected], activeSessionId: disconnected.id });
+  useUIStore.setState({ overlay: null, sshPrefill: null });
+  renderInPane(<TerminalExitBanner session={disconnected} exitCode={SSH_DISCONNECTED_EXIT_CODE} />);
+  expect(screen.getByRole("alert").textContent).toContain("Couldn't reach host");
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  expect(screen.getByRole("menuitem", { name: "Auto-reconnect this host" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Change settings" }));
   expect(useUIStore.getState().overlay).toBe("ssh");
   expect(useUIStore.getState().sshPrefill).toMatchObject({ host: "target.internal", reconnectSessionId: disconnected.id });
+  expect(useSessionsStore.getState().sessions[0].reconnectNonce).toBeUndefined();
+});
+
+test("host key remediation still requires confirmation", () => {
+  const blocked: Session = { ...disconnected, connection: { ...disconnected.connection!, reason: "hostKey" } };
+  useSessionsStore.setState({ sessions: [blocked], activeSessionId: blocked.id });
+  useUIStore.setState({ overlay: null, sshPrefill: null });
+  renderInPane(<TerminalExitBanner session={blocked} exitCode={SSH_DISCONNECTED_EXIT_CODE} />);
+  fireEvent.click(screen.getByRole("button", { name: "Verify host key" }));
+  expect(useUIStore.getState().sshPrefill?.reconnectSessionId).toBe(blocked.id);
 });
 
 test("a credential remediation replaces the open-error retry instead of adding a second action", () => {

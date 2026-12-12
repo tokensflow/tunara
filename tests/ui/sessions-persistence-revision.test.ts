@@ -15,6 +15,27 @@ function session(id: string, dir = "/repo"): Session {
 }
 
 describe("workspace persistence revision", () => {
+  test("SSH connection events only dirty the workspace when the offline restore decision changes", () => {
+    const remote = { host: "box", port: 22, user: "me" };
+    useSessionsStore.setState({
+      sessions: [{ ...session("ssh"), remote }],
+      workspacePersistenceRevision: 0,
+    });
+    const { handleConnectionEvent, updateSession } = useSessionsStore.getState();
+    const revision = () => useSessionsStore.getState().workspacePersistenceRevision;
+    handleConnectionEvent("ssh", { type: "ready", transport: "ssh" });
+    expect(revision()).toBe(0);
+    handleConnectionEvent("ssh", { type: "transportLost" });
+    expect(revision()).toBe(1);
+    handleConnectionEvent("ssh", { type: "needsUserAction", reason: "pty" });
+    expect(revision()).toBe(1);
+    handleConnectionEvent("ssh", { type: "reconnectRequested" });
+    expect(revision()).toBe(2);
+    updateSession("ssh", { remote: { ...remote, autoReconnect: true } });
+    handleConnectionEvent("ssh", { type: "transportLost" });
+    expect(revision()).toBe(3);
+  });
+
   test("ignores 10k runtime updates and bumps exactly once for each changed persisted field", () => {
     useSessionsStore.setState({
       sessions: [session("one"), session("two", "/other")],

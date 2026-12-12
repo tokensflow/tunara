@@ -53,7 +53,8 @@ import {
 } from "./PaletteShell";
 import { openNewTerminalDirectoryDialog } from "@/modules/session/new-terminal-directory";
 import { sessionIdFromPaneId, splitFocusTarget, type SplitFocusDirection } from "@/modules/session/split-layout";
-import { copyActiveTerminal, openTerminalMenu, safePasteActiveTerminal } from "@/modules/terminal/lib/terminal-action-registry";
+import { copyActiveTerminal, openTerminalMenu, revealSessionAttention, safePasteActiveTerminal } from "@/modules/terminal/lib/terminal-action-registry";
+import { herdrAttention } from "@/state/multiplexer-status";
 import { nextAttentionSessionId } from "@/modules/session/session-attention";
 import { sshCardConnectionPhase, sshEndpointLabel } from "@/modules/session/sidebar-groups";
 import { requestTerminalScrollbackExport } from "@/modules/terminal/lib/terminal-export-file";
@@ -254,7 +255,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       originalIndex: idx++,
       action: () => {
         const sessionsState = useSessionsStore.getState();
-        const target = nextAttentionSessionId(sessionsState.sessions, sessionsState.activeSessionId);
+        const target = nextAttentionSessionId(sessionsState.sessions, sessionsState.activeSessionId, herdrAttention(sessionsState.sessions));
         uiStore.getState().recordCommandUse("focus-latest-attention");
         if (!target) {
           onClose();
@@ -263,6 +264,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         sessionsState.setActive(target);
         uiStore.getState().showTerminal();
         onClose();
+        revealSessionAttention(target);
       },
     });
 

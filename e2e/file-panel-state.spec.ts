@@ -296,8 +296,9 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   expect(await backend.callCount("ssh_fs_read_file")).toBe(readCount);
 
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
-  await dialog.getByRole("button", { name: "Reconnect", exact: true }).click();
   await expect.poll(() => backend.openPtyIds()).toEqual([2]);
+  await expect(dialog).not.toBeVisible();
+  expect(await backend.callCount("ssh_open_v2")).toBe(2);
   await expect(page.getByRole("treeitem", { name: "refreshed.ts" })).toBeVisible();
   await expectListingBreadcrumb(page, true, "deploy@example.test");
   await expect(file.getByRole("button", { name: "More actions: file-tree.tsx" })).toBeVisible();

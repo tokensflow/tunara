@@ -38,6 +38,13 @@ export type ConnectionEvidenceSource =
 
 export type ConnectionFailureReason = SshFailureReason | "pty" | "cancelled";
 
+/** A failed SSH open also awaits manual recovery. A command failure or a
+ * shell that exited normally is not a lost connection. */
+export function shouldRestoreSshOffline(remote: Session["remote"], connection: Session["connection"]): boolean {
+  return !!remote && remote.autoReconnect !== true && connection?.transport === "ssh"
+    && (connection.phase === "disconnected" || connection.phase === "needsUserAction" || connection.phase === "failed");
+}
+
 export interface ConnectionEvidence {
   transport: ConnectionTransport;
   phase: ConnectionPhase;

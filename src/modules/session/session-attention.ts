@@ -14,7 +14,7 @@ export type AttentionRowModel =
   | { kind: "running"; count: number }
   | { kind: null; count: 0 };
 
-function connectionNeedsYou(session: Session): boolean {
+export function connectionNeedsYou(session: Session): boolean {
   const phase = session.connection?.phase;
   return phase === "needsUserAction" || phase === "failed" || phase === "disconnected";
 }

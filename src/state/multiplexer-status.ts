@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
+import type { Session } from "@/ui/types";
+import { sessionTerminalMultiplexer } from "@/modules/session/terminal-multiplexer";
 import {
   sameMultiplexerSummary,
   summarizeMultiplexerPanes,
@@ -36,6 +38,11 @@ export const useMultiplexerStatusStore = create<MultiplexerStatusState>((set, ge
     set({ summaries: next });
   },
 }));
+
+export function herdrAttention(sessions: readonly Session[], summaries = useMultiplexerStatusStore.getState().summaries) {
+  const target = sessions.find((s) => !s.remote && summaries[s.id]?.blocked && sessionTerminalMultiplexer(s) === "herdr");
+  return target ? { sessionId: target.id, blocked: summaries[target.id].blocked } : null;
+}
 
 export function useMultiplexerSummary(sessionId: string | null): MultiplexerStatusSummary | null {
   return useMultiplexerStatusStore((s) => (sessionId ? s.summaries[sessionId] ?? null : null));

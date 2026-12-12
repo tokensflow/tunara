@@ -90,6 +90,7 @@ function TerminalViewImpl({
   const [openError, setOpenError] = useState<string | null>(null);
   const [openFailure, setOpenFailure] = useState<unknown>(undefined);
   const session = useSessionsStore((s) => s.sessions.find((x) => x.id === sessionId));
+  const restoredOffline = session?.connection?.source === "restore" && session.connection.phase === "disconnected";
   const search = useTerminalSearch(sessionId);
   const blocks = useTerminalBlocks(termRef);
   const sessionIdRef = useRef(sessionId);
@@ -386,6 +387,18 @@ function TerminalViewImpl({
           if (existingSnapshot.viewportY !== undefined) term.scrollToLine(existingSnapshot.viewportY);
         });
       }
+      const observeSize = () => observeTerminalResize({
+        element: containerRef.current!, terminal: term, fit, isDisposed: () => disposed,
+        resizePty: (cols, rows) => { ptyRef.current?.resize(cols, rows).catch(() => {}); },
+        rebuildAtlas: requestGlobalTerminalAtlasRebuild,
+      });
+      // Explicit reconnect remounts the pane. Until then leave the snapshot intact.
+      if (restoredOffline) {
+        term.options.disableStdin = true;
+        cleanups.push(observeSize());
+        setExitCode(SSH_DISCONNECTED_EXIT_CODE);
+        return;
+      }
       const snapshotScheduler = createTerminalSnapshotScheduler({
         term,
         serializeAddon,
@@ -540,11 +553,6 @@ function TerminalViewImpl({
         sendInput: writePty,
       }));
       cleanups.push(registerTerminalColorSchemeHandler(term, { sendInput: writePty }));
-      const resizePty = (cols: number, rows: number) => {
-        ptyRef.current!.resize(cols, rows).catch(() => {
-          /* Resize can race with process exit or pane teardown. */
-        });
-      };
       const submitCommandBuffer = (submitted: string) => { if (term.buffer.active.type === "alternate") return; // full-screen TUI input is not a shell command
         const trimmed = cleanTerminalText(submitted).trim();
         const currentAgent = getCurrentSession()?.agent;
@@ -588,15 +596,7 @@ function TerminalViewImpl({
         requestInformationalAttention(`bell:${sessionIdRef.current}`);
       });
       cleanups.push(() => bellDisposable.dispose());
-      const el = containerRef.current!;
-      cleanups.push(observeTerminalResize({
-        element: el,
-        terminal: term,
-        fit,
-        resizePty,
-        isDisposed: () => disposed,
-        rebuildAtlas: requestGlobalTerminalAtlasRebuild, // global: shared atlas across panes
-      }));
+      cleanups.push(observeSize());
       // Self-heal the idle-garble case: rebuild the WebGL atlas on focus /
       // visibility regain (see terminal-atlas-refresh for the root cause).
       cleanups.push(registerTerminalAtlasRefresh(rebuildWebglAtlas));
@@ -610,7 +610,7 @@ function TerminalViewImpl({
     });
     return () => {
       disposed = true; initRef.current = false; // Fast Refresh preserves refs across effect lifecycles.
-      if (session?.remote) {
+      if (session?.remote && !restoredOffline) {
         void cancelSshOpen(sessionIdRef.current);
       }
       // Run every cleanup even if one throws — a failing disposable must not

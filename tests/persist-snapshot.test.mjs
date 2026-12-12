@@ -125,6 +125,40 @@ test("persisted session helpers keep only durable fields and restore idle runtim
   assert.equal(connection.source, "restore");
 });
 
+test("SSH manual recovery persists only an offline marker across repeated restores", () => {
+  const remote = { host: "box", hostLabel: "Staging", port: 22, user: "me" };
+  const base = persistedSession("ssh", "/repo", 1, { title: "box", remote });
+  for (const phase of ["disconnected", "needsUserAction", "failed"]) {
+    const persisted = toPersistedSession({
+      ...base,
+      connection: { transport: "ssh", phase, detail: "sensitive error" },
+      ptyId: 8, transportGeneration: "old", pendingInput: "old input",
+    });
+    assert.deepEqual(persisted, { ...base, sshOffline: true });
+    const snapshot = sanitizeSnapshot({ version: 1, sessions: [persisted] });
+    const restored = fromPersistedSession(snapshot.sessions[0]);
+    assert.equal(restored.connection.phase, "disconnected");
+    assert.equal(restored.connection.source, "restore");
+    assert.deepEqual(toPersistedSession(restored), persisted);
+  }
+});
+
+test("SSH restore stays lazy for legacy, ready, exited and opted-in sessions", () => {
+  const remote = { host: "box", port: 22, user: "me" };
+  const base = persistedSession("ssh", "/repo", 1, { remote });
+  for (const phase of ["ready", "exited", "connecting"]) {
+    const persisted = toPersistedSession({ ...base, runState: "failed", connection: { transport: "ssh", phase } });
+    assert.equal(persisted.sshOffline, undefined);
+  }
+  const optedIn = { ...base, remote: { ...remote, autoReconnect: true } };
+  assert.equal(toPersistedSession({ ...optedIn, connection: { transport: "ssh", phase: "disconnected" } }).sshOffline, undefined);
+  for (const session of [base, { ...base, sshOffline: "true" }, { ...optedIn, sshOffline: true }, { ...base, remote: undefined, sshOffline: true }]) {
+    const snapshot = sanitizeSnapshot({ version: 1, sessions: [session] });
+    assert.equal(snapshot.sessions[0].sshOffline, undefined);
+    assert.equal(fromPersistedSession(snapshot.sessions[0]).connection.phase, "pending");
+  }
+});
+
 // Regression: shell-integration injection is default-ON in the backend, so a
 // user opting OUT (injectShellIntegration:false) must survive a persist/reopen
 // round-trip. An earlier version only persisted `=== true`, which silently

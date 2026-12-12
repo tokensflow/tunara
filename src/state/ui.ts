@@ -20,7 +20,6 @@ import {
   sessionIdFromPaneId,
   setSplitRatioAt,
   splitLayoutHasReader,
-  splitLayoutLeafIds,
   type SplitDirection,
   type SplitPath,
   type SplitState,
@@ -336,7 +335,7 @@ interface UIState extends AppearanceSettings {
   /** Terminal session id or `reader:<sessionId>` for the focused split leaf. */
   focusedPaneId: string | null;
   /** Temporarily maximized pane inside an active split layout. */
-  zoomedPaneId: string | null;
+  paneZoomed: boolean;
   readers: Record<string, SessionReaderState>;
   inspectorTab: InspectorTab;
   /** Keeps Preview discoverable after its source stops; never changes the view. */
@@ -403,7 +402,7 @@ interface UIState extends AppearanceSettings {
   removeSplitPane: (sessionId: string) => string | null;
   closeSplit: () => void;
   setSplitRatio: (path: SplitPath, ratio: number) => void;
-  toggleZoomPane: (paneId?: string) => void;
+  toggleZoomPane: () => void;
   equalizeSplits: () => void;
   addToast: (toast: Omit<Toast, "id">) => void;
   removeToast: (id: string) => void;
@@ -455,7 +454,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     viewportWidth: typeof window === "undefined" ? 1200 : window.innerWidth,
     split: emptySplitState(),
     focusedPaneId: null,
-    zoomedPaneId: null,
+    paneZoomed: false,
     readers: {},
     inspectorTab: "files" as InspectorTab,
     inspectorPreviewOpenedSessionIds: {},
@@ -571,6 +570,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
       const focusedOnThis = state.focusedPaneId === readerPaneId(sessionId);
       return {
         split: result.split,
+        paneZoomed: state.paneZoomed && Boolean(result.split.root),
         focusedPaneId: focusedOnThis
           ? (result.focusPaneId ?? sessionId)
           : state.focusedPaneId,
@@ -583,7 +583,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
         || sessionIdFromPaneId(state.focusedPaneId ?? "") === sessionId;
       return {
         readers,
-        ...(result.removed ? { split: result.split } : {}),
+        ...(result.removed ? { split: result.split, paneZoomed: state.paneZoomed && Boolean(result.split.root) } : {}),
         focusedPaneId: focusedOnThis
           ? (result.focusPaneId ?? null)
           : state.focusedPaneId,
@@ -667,25 +667,15 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
           split: result.split,
           readers,
           focusedPaneId: focusedOnRemoved ? (result.focusSessionId ?? null) : state.focusedPaneId,
-          zoomedPaneId: result.split.root && state.zoomedPaneId && splitLayoutLeafIds(result.split).includes(state.zoomedPaneId)
-            ? state.zoomedPaneId
-            : null,
+          paneZoomed: state.paneZoomed && Boolean(result.split.root),
         };
       });
       return focusSessionId;
     },
-    closeSplit: () => set({ split: emptySplitState(), focusedPaneId: null, zoomedPaneId: null }),
+    closeSplit: () => set({ split: emptySplitState(), focusedPaneId: null, paneZoomed: false }),
     setSplitRatio: (path, ratio) =>
       set((state) => ({ split: setSplitRatioAt(state.split, path, ratio) })),
-    toggleZoomPane: (paneId) =>
-      set((state) => {
-        if (!state.split.root) return { zoomedPaneId: null };
-        const leaves = splitLayoutLeafIds(state.split);
-        if (leaves.length < 2) return { zoomedPaneId: null };
-        const target = paneId ?? state.focusedPaneId ?? leaves[0] ?? null;
-        if (!target || !leaves.includes(target)) return { zoomedPaneId: null };
-        return { zoomedPaneId: state.zoomedPaneId === target ? null : target };
-      }),
+    toggleZoomPane: () => set((state) => ({ paneZoomed: Boolean(state.split.root) && !state.paneZoomed })),
     equalizeSplits: () =>
       set((state) => ({ split: equalizeSplitLayout(state.split) })),
     addToast: (toast) => {

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { retrySshSessionInPlace, sshRetryNeedsDialog } from "@/modules/ssh/manual-reconnect";
 import { remediationForSession, remediationIsCurrent } from "@/modules/terminal/lib/connection-state";
 import { useT } from "@/modules/i18n";
 import { useSessionsStore } from "@/state/sessions";
@@ -12,34 +14,41 @@ import { AccentActionButton } from "./lib/ui-primitives";
 export function useSessionRemediationAction(session: Session) {
   const t = useT();
   const remediation = remediationForSession(session);
-  if (!remediation) return null;
-  const run = () => {
-    const latest = useSessionsStore.getState().sessions.find((candidate) => candidate.id === remediation.sessionId);
-    if (!latest || !remediationIsCurrent(latest, remediation)) {
+  const [retrying, setRetrying] = useState(false);
+  const recover = (edit: boolean) => {
+    const latest = useSessionsStore.getState().sessions.find((candidate) => candidate.id === session.id);
+    if (!latest?.remote || (remediation && !remediationIsCurrent(latest, remediation))) {
       useUIStore.getState().addToast({
-        sessionId: remediation.sessionId,
+        sessionId: session.id,
         title: t("remediation.stale"),
         subtitle: t("remediation.stale_detail"),
         variant: "warning",
       });
       return;
     }
-    const prefill = reconnectPrefillFromSession(latest);
-    if (prefill) useUIStore.getState().openSshConnect(prefill);
+    if (edit || sshRetryNeedsDialog(latest)) {
+      useUIStore.getState().openSshConnect(reconnectPrefillFromSession(latest));
+      return;
+    }
+    setRetrying(true);
+    void retrySshSessionInPlace(latest).then((result) => {
+      if (result !== "reconnecting") setRetrying(false);
+    });
   };
-  return { remediation, label: t(`remediation.${remediation.kind}.action`), run };
+  return {
+    remediation,
+    label: retrying ? t("ssh.connecting") : remediation ? t(`remediation.${remediation.kind}.action`) : undefined,
+    retrying,
+    run: () => recover(false),
+    changeSettings: () => recover(true),
+  };
 }
 
-/**
- * Generation-scoped user action for an SSH state that cannot self-heal.
- * `showAction={false}` renders only the context when the host bar already owns
- * the primary action through useSessionRemediationAction.
- */
-export function SessionRemediationNotice({ session, compact = false, showAction = true }: { session: Session; compact?: boolean; showAction?: boolean }) {
+export function SessionRemediationNotice({ session, compact = false }: { session: Session; compact?: boolean }) {
   const t = useT();
   const action = useSessionRemediationAction(session);
-  if (!action) return null;
   const { remediation } = action;
+  if (!remediation) return null;
 
   const binding = remediation.source === "binding"
     ? `${remediation.binding.physicalPtyId} · ${remediation.binding.transportGeneration}`
@@ -74,11 +83,9 @@ export function SessionRemediationNotice({ session, compact = false, showAction 
         </div>
         {!compact && <div>{t("remediation.replacement_shell")}</div>}
       </div>
-      {showAction && (
-        <AccentActionButton onClick={action.run}>
-          {action.label}
-        </AccentActionButton>
-      )}
+      <AccentActionButton onClick={action.run} disabled={action.retrying}>
+        {action.label}
+      </AccentActionButton>
     </div>
   );
 }
