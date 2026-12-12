@@ -21,8 +21,10 @@ import type { PtySession } from "@/modules/terminal/lib/pty-bridge";
 
 export type TerminalWebglRenderer = WebglAddon;
 
-// addon-webgl 0.19 can corrupt glyph UVs/texture bindings when atlas pages
-// merge (xterm.js #5883, #6042, #6055). WebGL is therefore opt-in per
+// Stock addon-webgl 0.19 corrupts glyph UVs/texture bindings when atlas pages
+// merge or a shared atlas is cleared (xterm.js #5883, #6042, #6055); those
+// fixes are backported in patches/@xterm__addon-webgl@0.19.0.patch and
+// guarded by e2e/webgl-atlas.spec.ts. WebGL nevertheless stays opt-in per
 // process: `auto` only enables it after the runtime glyph self-check draws
 // the mixed-width probe correctly, and any context loss under `auto` pins the
 // process back to DOM. Existing mitigations (per-pane atlas isolation, atlas

@@ -8,6 +8,9 @@ Advisory resolutions, russh pin policy, and bump checklist: **[docs/DEPENDENCY_A
 
 ## [Unreleased]
 
+### 修复
+- GPU（WebGL）渲染下长时间输出大量彩色中英文（如 SSH + HerdR 多 pane），或从后台恢复、缩放窗口后，终端出现英文缺字、中文字形错乱或残片：为 `@xterm/addon-webgl` 0.19.0 回移 xterm.js #5883、#6042、#6055 的字形图集修复（页合并后重新绑定纹理、合并期间重建模型、共享图集合并或清空后各终端独立失效旧模型），与 #273 的透明度补丁合并为同一份补丁，并新增 WebGL 像素回归测试。
+
 ## [3.5.5] - 2026-12-11
 
 ### 安全
