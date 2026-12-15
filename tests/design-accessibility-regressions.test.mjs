@@ -171,7 +171,12 @@ test("Files keeps aligned action-aware columns and a non-wrapping compact SSH to
   assert.match(styles, /\.file-explorer \{ container: file-explorer \/ inline-size; \}/);
   assert.match(styles, /\.explorer-listing-grid \{[\s\S]*?grid-template-columns: var\(--explorer-listing-columns\)/);
   assert.match(styles, /\.explorer-listing-grid\[data-selectable="true"\] \{[\s\S]*?20px minmax\(0, 1fr\) minmax\(42px, 92px\) 54px/);
-  assert.match(styles, /@container file-explorer \(max-width: 360px\) \{[\s\S]*?\.explorer-listing-modified \{ display: none; \}[\s\S]*?20px minmax\(0, 1fr\) 54px/);
+  // Narrow panels keep the Modified cell in every row (a header over blank cells
+  // read as missing data); actions replace it only while a row is hovered.
+  const narrow = styles.match(/@container file-explorer \(max-width: 360px\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.doesNotMatch(narrow, /^\s*\.explorer-listing-row \.explorer-listing-modified \{ display: none; \}/m);
+  assert.match(narrow, /:is\(:hover, :focus-within\) > \.explorer-listing-row \.explorer-listing-modified \{ display: none; \}/);
+  assert.match(styles, /\.file-explorer\[data-no-mtime\] \.explorer-listing-modified \{ display: none; \}/);
   assert.equal((explorer.match(/explorer-listing-grid/g) ?? []).length, 2);
   assert.match(explorer, /className="explorer-listing-grid explorer-listing-row"/);
   assert.match(styles, /\.explorer-tree-node:is\(:hover, :focus-within\) > \.explorer-listing-row/);

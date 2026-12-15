@@ -59,7 +59,7 @@ export function formatModifiedTime(mtime: number, now = new Date()): string {
   if (date.getFullYear() === now.getFullYear()) {
     return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
   }
-  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(date);
+  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "numeric", day: "numeric" }).format(date);
 }
 
 export function nextOperationId(): string {

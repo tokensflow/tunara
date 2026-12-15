@@ -18,3 +18,11 @@ export function remoteExplorerSearchRoot(currentPath: string, homeDir: string | 
   if (homeDir && homeDir.startsWith("/") && homeDir !== "/") return homeDir;
   return "/";
 }
+
+/** True when `path` is `base` or lies under it (`/root/src` is inside `/root`, `/rootfs` is not). */
+export function isSameOrDescendantPath(path: string | undefined, base: string): boolean {
+  if (!path) return false;
+  if (path === base) return true;
+  const prefix = base.endsWith("/") ? base : `${base}/`;
+  return path.startsWith(prefix);
+}

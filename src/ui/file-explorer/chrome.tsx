@@ -3,7 +3,7 @@ import { CloseIcon, PanelIconButton, RefreshIcon, SearchIcon, UploadIcon } from 
 import { ContextMenu, type MenuEntry } from "../ContextMenu";
 import { breadcrumbSegments } from "../lib/breadcrumbs";
 import { FileContentIcon, FileNameIcon } from "./icons";
-import { ArrowLeft, ArrowRight, ArrowsDownUp, BookmarkSimple, DotsThree, Icon, PencilSimple } from "@/ui/icons";
+import { ArrowLeft, ArrowRight, ArrowsDownUp, BookmarkSimple, DotsThree, Icon, PencilSimple, TerminalWindow } from "@/ui/icons";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -356,11 +356,6 @@ export function ExplorerRemoteTools({
     }
     if (showPlaces) {
       items.push({
-        id: "action:follow-cwd",
-        label: t(followTerminalCwd ? "explorer.follow_cwd_disable" : "explorer.follow_cwd"),
-        action: onToggleFollowCwd,
-      });
-      items.push({
         id: "action:favorite",
         label: t(isFavorite ? "explorer.favorite_remove" : "explorer.favorite_add"),
         icon: "pin",
@@ -415,6 +410,17 @@ export function ExplorerRemoteTools({
   return (
     <div className="explorer-tools" role="toolbar" aria-label={t("explorer.chrome.tools")}>
       <div className="explorer-places" role="group" aria-label={t("explorer.chrome.places")}>
+        {showPlaces && (
+          <PanelIconButton
+            title={t("explorer.follow_cwd_toggle")}
+            aria-label={t("explorer.follow_cwd_toggle")}
+            aria-pressed={followTerminalCwd}
+            data-active={followTerminalCwd ? "true" : undefined}
+            onClick={onToggleFollowCwd}
+          >
+            <Icon icon={TerminalWindow} size={14} />
+          </PanelIconButton>
+        )}
         <PanelIconButton
           title={t("explorer.paths")}
           aria-haspopup="menu"

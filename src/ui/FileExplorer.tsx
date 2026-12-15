@@ -30,7 +30,7 @@ import { errorToast } from "./lib/error-toast";
 import { useT } from "@/modules/i18n";
 import { ExplorerNav, ExplorerRemoteTools, ExplorerSearchRow } from "./file-explorer/chrome";
 import { copyText } from "./lib/clipboard";
-import { knownRemoteExplorerRoot, remoteExplorerListingRoot, remoteExplorerSearchRoot } from "./lib/file-explorer-root";
+import { isSameOrDescendantPath, knownRemoteExplorerRoot, remoteExplorerListingRoot, remoteExplorerSearchRoot } from "./lib/file-explorer-root";
 import { openRemoteInExternalEditor } from "@/modules/ssh/remote-external-edit";
 import { dropDestinationFromListing, type DropListingNode } from "@/modules/ssh/drop-target";
 import {
@@ -360,6 +360,8 @@ export function FileExplorer({
       .map((entry) => ({ entry, path: joinPath(currentPath, entry.name) }));
   }, [hasCachedListing, entries, currentPath, sort, includeHidden, pinnedFileName]);
   const nodeIndexByPath = useMemo(() => new Map(listingNodes.map(({ path }, index) => [path, index])), [listingNodes]);
+  // Some servers report no mtime at all; hide the column rather than a header over blanks.
+  const listingHasMtime = listingNodes.length === 0 || listingNodes.some(({ entry }) => entry.mtime > 0);
   const isConfirmedMissingFile = useCallback((path: string) => (
     parentPath(path) === (currentPath.replace(/\/+$/, "") || "/")
       && listingNodes[nodeIndexByPath.get(path) ?? -1]?.entry.kind !== "file"
@@ -588,8 +590,17 @@ export function FileExplorer({
     if (isRemote) {
       const listingRoot = remoteExplorerListingRoot();
       setBaseDir(listingRoot);
-      const knownStart = useUIStore.getState().explorerPaths[sessionId] ?? knownRemoteExplorerRoot(rootDir);
-      if (knownStart) setCurrentPath((current) => current || knownStart);
+      // Following the terminal: open where the shell is unless the remembered
+      // directory is inside it. A stale remembered `/` used to win while the
+      // shell sat in `/root`.
+      const terminalCwd = knownRemoteExplorerRoot(rootDir);
+      const remembered = useUIStore.getState().explorerPaths[sessionId];
+      const followStart = sourceChanged && followTerminalCwd && terminalCwd && !isSameOrDescendantPath(remembered, terminalCwd)
+        ? terminalCwd
+        : null;
+      const knownStart = followStart ?? remembered ?? terminalCwd;
+      if (followStart) setCurrentPath(followStart);
+      else if (knownStart) setCurrentPath((current) => current || knownStart);
       if (remoteDisconnected) {
         setCurrentPath((current) => current || knownStart || listingRoot);
         setLoading(false);
@@ -1216,7 +1227,6 @@ export function FileExplorer({
         <div
           className="explorer-listing-grid explorer-listing-row"
           data-selectable={selectionMode ? "true" : undefined}
-          data-sort={sort.key}
           data-active={pinned || batchSelected || active}
         >
         {selectionMode && (
@@ -1404,6 +1414,7 @@ export function FileExplorer({
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropActive(false); }}
       onDrop={(event) => { event.preventDefault(); setDropActive(false); }}
       data-drop-active={dropActive}
+      data-no-mtime={listingHasMtime ? undefined : "true"}
     >
       {dropActive && (
         <div role="status" className="explorer-drop-notice">

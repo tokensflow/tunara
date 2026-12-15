@@ -447,8 +447,6 @@
   "explorer.chrome.tools": "远程文件操作",
   "explorer.chrome.places": "远程位置",
   "explorer.chrome.transfers": "文件传输",
-  "explorer.follow_cwd": "跟随终端目录",
-  "explorer.follow_cwd_disable": "停止跟随终端目录",
   "explorer.favorite_add": "收藏此目录",
   "explorer.favorite_remove": "取消收藏",
   "explorer.paths": "收藏和最近目录",
@@ -1056,5 +1054,6 @@
   "ssh.dashboard.via_jump": "跳板",
   "forwarding.kind.local": "本地 (-L)",
   "forwarding.kind.dynamic": "SOCKS5 (-D)",
-  "forwarding.kind.remote": "远程 (-R)"
+  "forwarding.kind.remote": "远程 (-R)",
+  "explorer.follow_cwd_toggle": "跟随终端目录"
 }

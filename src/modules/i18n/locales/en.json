@@ -445,8 +445,6 @@
   "explorer.chrome.tools": "Remote file tools",
   "explorer.chrome.places": "Remote locations",
   "explorer.chrome.transfers": "File transfers",
-  "explorer.follow_cwd": "Follow terminal directory",
-  "explorer.follow_cwd_disable": "Stop following terminal CWD",
   "explorer.favorite_add": "Favorite this directory",
   "explorer.favorite_remove": "Remove favorite",
   "explorer.paths": "Favorite and recent directories",
@@ -1056,5 +1054,6 @@
   "ssh.dashboard.via_jump": "Via",
   "forwarding.kind.local": "Local (-L)",
   "forwarding.kind.dynamic": "SOCKS5 (-D)",
-  "forwarding.kind.remote": "Remote (-R)"
+  "forwarding.kind.remote": "Remote (-R)",
+  "explorer.follow_cwd_toggle": "Follow terminal directory"
 }

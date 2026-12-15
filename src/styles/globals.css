@@ -455,6 +455,7 @@ select.ui-control {
   color: var(--c-text-primary);
   background: var(--c-accent-bg-soft);
 }
+.panel-icon-button[aria-pressed="true"][data-active="true"] { color: var(--c-accent-text); }
 
 /* Shared panel language: one compact header and one state treatment across
    files, transfers, diagnostics and lazily loaded workspace surfaces. */
@@ -1390,19 +1391,24 @@ select.ui-control {
 /* Every ancestor keeps a complete target; long names share the remaining space. */
 .explorer-breadcrumb:not(:last-child) { min-width: 34px; }
 .explorer-breadcrumb:last-child { min-width: 24px; }
-/* Remote actions need their own track before they squeeze ancestor hit targets. */
+/* Remote actions need their own track before they squeeze ancestor hit targets.
+   The path row also carries the hover-only refresh/edit actions; on their own
+   row they left an empty band between the toolbar and the path. */
 @container file-explorer (max-width: 520px) {
   .explorer-nav[data-remote] { flex-wrap: wrap; row-gap: 4px; }
-  .explorer-nav[data-remote] :is(.explorer-breadcrumbs, .explorer-path-input) { order: 1; flex-basis: 100%; }
+  .explorer-nav[data-remote] :is(.explorer-breadcrumbs, .explorer-path-input) {
+    order: 1;
+    flex: 1 1 calc(100% - var(--h-titlebar-control) * 2 - 6px);
+  }
   .explorer-nav[data-remote] .explorer-breadcrumbs { margin-block: 0; }
-  .explorer-nav[data-remote] .explorer-nav-actions { margin-left: auto; }
+  .explorer-nav[data-remote] .explorer-nav-actions { order: 2; }
 }
 @container file-explorer (max-width: 320px) {
   .explorer-nav { flex-wrap: wrap; row-gap: 4px; }
   .explorer-breadcrumbs,
-  .explorer-path-input { order: 1; flex-basis: 100%; }
+  .explorer-path-input { order: 1; flex: 1 1 calc(100% - var(--h-titlebar-control) * 2 - 6px); }
   .explorer-breadcrumbs { margin-block: 0; }
-  .explorer-nav-actions { margin-left: auto; }
+  .explorer-nav-actions { order: 2; }
 }
 .explorer-breadcrumb-link,
 .explorer-breadcrumb-current {
@@ -1724,20 +1730,17 @@ button.explorer-listing-action {
   place-items: center;
 }
 .explorer-state-shell .panel-state { width: min(100%, 280px); }
-/* Names outrank dates: the default 320px panel drops the Modified column from
-   rows, while the header keeps its sort button over the action column. */
+.file-explorer[data-no-mtime] .explorer-listing-modified { display: none; }
+.file-explorer[data-no-mtime] .explorer-listing-grid { --explorer-listing-columns: minmax(0, 1fr) 54px; }
+.file-explorer[data-no-mtime] .explorer-listing-grid[data-selectable="true"] { --explorer-listing-columns: 20px minmax(0, 1fr) 54px; }
+.file-explorer[data-no-mtime] .explorer-listing-row .explorer-listing-actions { display: flex; }
+/* Narrow panels (the default is 320px) keep a compact Modified column in every
+   row; row actions replace the date while the row is hovered or focused. */
 @container file-explorer (max-width: 360px) {
-  .explorer-listing-row .explorer-listing-modified { display: none; }
   .explorer-listing-grid {
-    --explorer-listing-columns: minmax(0, 1fr) 54px;
-  }
-  .explorer-listing-grid[data-selectable="true"] {
-    --explorer-listing-columns: 20px minmax(0, 1fr) 54px;
-  }
-  .explorer-listing-header {
     --explorer-listing-columns: minmax(0, 1fr) auto;
   }
-  .explorer-listing-header[data-selectable="true"] {
+  .explorer-listing-grid[data-selectable="true"] {
     --explorer-listing-columns: 20px minmax(0, 1fr) auto;
   }
   .explorer-listing-header > .explorer-listing-actions { display: none; }
@@ -1754,25 +1757,10 @@ button.explorer-listing-action {
     border-color: var(--c-accent-border);
     color: var(--c-accent-text);
   }
-  .explorer-listing-row[data-sort="modified"] {
-    --explorer-listing-columns: minmax(0, 1fr) auto;
-  }
-  .explorer-listing-row[data-sort="modified"][data-selectable="true"] {
-    --explorer-listing-columns: 20px minmax(0, 1fr) auto;
-  }
-  .explorer-listing-row[data-sort="modified"] .explorer-listing-modified {
-    display: block;
-    font-size: 10.5px;
-  }
-  .explorer-listing-row[data-sort="modified"] .explorer-listing-actions {
-    display: none;
-  }
-  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row[data-sort="modified"] .explorer-listing-modified {
-    display: none;
-  }
-  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row[data-sort="modified"] .explorer-listing-actions {
-    display: flex;
-  }
+  .explorer-listing-row .explorer-listing-modified { font-size: 10.5px; }
+  .explorer-listing-row .explorer-listing-actions { display: none; }
+  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-modified { display: none; }
+  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-actions { display: flex; }
 }
 .explorer-tree-node {
   overflow: visible;

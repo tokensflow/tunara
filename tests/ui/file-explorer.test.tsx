@@ -472,17 +472,50 @@ describe("FileExplorer directory navigation", () => {
 
     const view = render(<FileExplorer sessionId="remote" rootDir="/srv/app" remotePtyId={40} />);
     await waitFor(() => expect(readPaths).toContain("/srv/app"));
-    expect(openFileActions().getByRole("menuitem", { name: "Stop following terminal CWD" })).toBeTruthy();
+    const follow = screen.getByRole("button", { name: "Follow terminal directory" });
+    expect(follow.getAttribute("aria-pressed")).toBe("true");
 
     view.rerender(<FileExplorer sessionId="remote" rootDir="/var/log" remotePtyId={40} />);
     await waitFor(() => expect(readPaths).toContain("/var/log"));
 
-    fireEvent.click(openFileActions().getByRole("menuitem", { name: "Stop following terminal CWD" }));
+    fireEvent.click(follow);
     expect(useSessionsStore.getState().hostFilePrefs["deploy@example:22"]?.followTerminalCwd).toBe(false);
     const afterToggle = readPaths.length;
     view.rerender(<FileExplorer sessionId="remote" rootDir="/tmp" remotePtyId={40} />);
-    expect(openFileActions().getByRole("menuitem", { name: "Follow terminal directory" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Follow terminal directory" }).getAttribute("aria-pressed")).toBe("false");
     expect(readPaths.slice(afterToggle)).not.toContain("/tmp");
+  });
+
+  test("reopening SSH Files follows the terminal unless the remembered folder is inside it", async () => {
+    useSessionsStore.setState({
+      activeSessionId: "remote",
+      hostFilePrefs: {},
+      sessions: [{
+        id: "remote", title: "root@host", dir: "/root", branch: "", runState: "idle", updatedAt: 1,
+        remote: { host: "host", port: 16201, user: "root" }, ptyId: 41,
+      }],
+    });
+    const readPaths: string[] = [];
+    mockIPC((command, payload) => {
+      if (command === "ssh_fs_read_dir") {
+        readPaths.push((payload as { path: string }).path);
+        return [];
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+
+    // A stale `/` from an earlier visit must not win over the shell's /root.
+    useUIStore.getState().setExplorerPath("remote", "/", "");
+    const first = render(<FileExplorer sessionId="remote" rootDir="/root" remotePtyId={41} />);
+    await waitFor(() => expect(readPaths.at(-1)).toBe("/root"));
+    first.unmount();
+
+    // Browsing deeper from the shell's folder is kept when Files reopens.
+    useUIStore.getState().setExplorerPath("remote", "/root/projects", "");
+    readPaths.length = 0;
+    render(<FileExplorer sessionId="remote" rootDir="/root" remotePtyId={41} />);
+    await waitFor(() => expect(readPaths.at(-1)).toBe("/root/projects"));
+    expect(readPaths).not.toContain("/root");
   });
 
   test("favorites the current remote directory for the host", async () => {
@@ -537,7 +570,7 @@ describe("FileExplorer directory navigation", () => {
     const nav = screen.getByRole("navigation", { name: "Directory" });
     expect(within(nav).getByRole("button", { name: "Back" })).toBeTruthy();
     expect(within(nav).getByRole("button", { name: "Refresh file list" })).toBeTruthy();
-    expect(within(nav).queryByRole("button", { name: "Follow terminal directory" })).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Follow terminal directory" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(nav).queryByRole("button", { name: "Show dotfiles" })).toBeNull();
     expect(within(nav).getByRole("button", { name: "Upload file…" })).toBeTruthy();
 
@@ -563,8 +596,9 @@ describe("FileExplorer directory navigation", () => {
     expect(within(tools).getByRole("button", { name: "Upload file…" })).toBeTruthy();
     expect(within(tools).queryByRole("button", { name: "Show dotfiles" })).toBeNull();
     expect(within(tools).queryByRole("button", { name: "Back" })).toBeNull();
+    expect(within(tools).getByRole("button", { name: "Follow terminal directory" })).toBeTruthy();
     const menu = openFileActions();
-    expect(menu.getByRole("menuitem", { name: "Stop following terminal CWD" })).toBeTruthy();
+    expect(menu.queryByRole("menuitem", { name: /terminal/i })).toBeNull();
     expect(menu.getByRole("menuitem", { name: "Favorite this directory" })).toBeTruthy();
   });
 
