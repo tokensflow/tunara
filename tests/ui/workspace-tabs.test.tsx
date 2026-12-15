@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { mockIPC } from "@tauri-apps/api/mocks";
 import { describe, expect, test, vi } from "vitest";
 import type { Session } from "@/ui/types";
 import { useUIStore } from "@/state/ui";
@@ -10,6 +11,8 @@ import {
   requestDirtyDraftFileAction,
 } from "@/modules/editor/dirty-draft-guard";
 import { readerPaneId, splitLayoutLeafIds } from "@/modules/session/split-layout";
+import { DEFAULT_KEYBINDINGS } from "@/modules/config/keybindings";
+import { formatShortcut } from "@/ui/formatShortcut";
 
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "macos" }));
 vi.mock("@/ui/lib/current-window", () => ({ tryGetCurrentWindow: () => null }));
@@ -197,12 +200,36 @@ describe("workspace reader pane and titlebar chrome", () => {
     useSessionsStore.setState({ sessions: [remoteSession], activeSessionId: remoteSession.id });
     renderTitlebar({ sessions: [remoteSession], activeSessionId: remoteSession.id, sidebarVisible: true });
 
-    const identity = screen.getByRole("button", { name: /tuna@pi/ });
+    const identity = screen.getByRole("button", { name: /^pi · \/srv, SSH/ });
     expect(identity.getAttribute("data-titlebar-device-kind")).toBe("ssh");
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("button", { name: "New…" })).toBeNull();
     fireEvent.click(identity);
     expect(useUIStore.getState().overlay).toBe("command-palette");
+  });
+
+  test("titlebar names an SSH host by its config alias and never repeats the user", async () => {
+    // Typed `root@10.178.14.5:16201`, so the sessions carry no alias of their own.
+    mockIPC((command) => {
+      if (command === "ssh_hosts_load") return [];
+      if (command === "ssh_hosts_import_config") {
+        return { imported: [{ id: "cfg-a", label: "auto-a", host: "10.178.14.5", port: 16201, user: "root", identity_file: "" }], skipped: 0, diagnostics: [] };
+      }
+      return undefined;
+    });
+    const base: Session = {
+      ...session,
+      dir: "/root",
+      remote: { host: "10.178.14.5", port: 16201, user: "root" },
+      connection: { transport: "ssh", phase: "ready", source: "backend", updatedAt: 1 },
+    };
+    const sessions = [{ ...base, id: "a", title: "", defaultTitleIndex: 1 }, { ...base, id: "b", title: "", defaultTitleIndex: 2 }];
+    useSessionsStore.setState({ sessions, activeSessionId: "b" });
+    renderTitlebar({ sessions, activeSessionId: "b" });
+
+    const pill = await screen.findByRole("button", { name: /^auto-a · \/root, SSH/ });
+    expect(pill.textContent).toBe(`auto-a · /root${formatShortcut(DEFAULT_KEYBINDINGS.commandPalette)}`);
+    expect(pill.textContent?.match(/root/g)).toHaveLength(1);
   });
 
   test("closing a session drops its reader", () => {

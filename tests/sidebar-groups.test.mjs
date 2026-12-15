@@ -15,6 +15,8 @@ import {
   sshCardConnectionPhase,
   sshConnectionPhaseTone,
   sshEndpointLabel,
+  titlebarDeviceCaption,
+  titlebarTerminalActivity,
 } from "../src/modules/session/sidebar-groups.ts";
 import { autoSessionTitle, autoTitleCollides, sessionDisplayTitle } from "../src/modules/session/default-title.ts";
 
@@ -194,4 +196,21 @@ test("foregroundSshTarget names the host of an ssh still running in a local shel
   assert.equal(foregroundSshTarget(running("echo ssh us-16gb")), null);
   assert.equal(foregroundSshTarget(local("s", "/tmp", { runState: "idle", lastCommand: "ssh us-16gb" })), null);
   assert.equal(foregroundSshTarget(running("ssh us-16gb", { remote: { host: "x", port: 22, user: "u" } })), null);
+});
+
+test("the titlebar pill names an SSH host once instead of repeating its user", () => {
+  // `root@10.178.14.5:16201 · /root | root · HerdR 2` showed `root` three times.
+  const session = remote("a", "/root", { host: "10.178.14.5", port: 16201, user: "root" });
+  const group = groupSessionsForSidebar([session])[0];
+  assert.deepEqual(titlebarDeviceCaption(group), { label: "10.178.14.5:16201 · /root", detail: "root@10.178.14.5:16201 · /root" });
+  assert.equal(titlebarDeviceCaption(group, "auto-a").label, "auto-a · /root");
+  const named = groupSessionsForSidebar([remote("b", "/root", { host: "10.178.14.5", port: 16201, user: "root", hostLabel: "prod" })])[0];
+  assert.equal(titlebarDeviceCaption(named, "auto-a").label, "prod · /root");
+
+  assert.equal(titlebarTerminalActivity("root · HerdR 2", "/root"), "HerdR 2");
+  assert.equal(titlebarTerminalActivity("root", "/root"), "");
+  assert.equal(titlebarTerminalActivity("root 2", "/root"), "");
+  assert.equal(titlebarTerminalActivity("rootfs · vim", "/root"), "rootfs · vim");
+  assert.equal(titlebarTerminalActivity("api · vim", "/srv/web"), "api · vim");
+  assert.equal(titlebarTerminalActivity("Deploy", "/root"), "Deploy");
 });
