@@ -39,8 +39,8 @@ test("the light translucent terminal corners match the surrounding rail on a bla
   await openLocalTerminal(page, backend);
   await page.keyboard.press("Meta+,");
   const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("tab", { name: "Appearance", exact: true }).click();
   await dialog.getByRole("radio", { name: "Light", exact: true }).click();
-  await dialog.getByRole("button", { name: "Advanced", exact: true }).click();
   await dialog.getByRole("slider", { name: "Background opacity" }).fill("75");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -234,29 +234,27 @@ test("Settings opens and every section is reachable", async ({ page, backend }) 
   await page.keyboard.press("Meta+,");
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Appearance", exact: true })).toBeInViewport();
-  await dialog.getByRole("navigation").getByRole("button", { name: "General", exact: true }).click();
+  const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+  // Settings opens on General; each tab shows only its own page.
+  await expect(tab("General")).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByRole("heading", { name: "Default folder" })).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Open config file" })).toBeInViewport();
-  const advanced = dialog.getByRole("button", { name: "Advanced", exact: true });
-  await expect(advanced).toHaveAttribute("aria-expanded", "false");
-  const about = dialog.getByRole("heading", { name: "About", exact: true });
-  await about.scrollIntoViewIfNeeded();
-  await expect(about).toBeInViewport();
-  await expect(dialog.getByText("Software updates", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Appearance", exact: true })).toHaveCount(0);
 
+  await tab("Appearance").click();
   for (let step = 0; step < 4; step += 1) {
     await dialog.getByRole("button", { name: "Increase · Font size", exact: true }).click();
   }
   await dialog.getByRole("button", { name: "Warm Paper", exact: true }).click();
   await expect(dialog.locator(".settings-preview-terminal")).toHaveCSS("font-size", "18px");
-  await advanced.click();
-  await expect(advanced).toHaveAttribute("aria-expanded", "true");
-  for (const label of ["More appearance options", "Terminal", "Connections & transfers", "CLI tools"]) {
-    const heading = dialog.getByRole("heading", { name: label, exact: true });
-    await heading.scrollIntoViewIfNeeded();
-    await expect(heading).toBeInViewport();
+  await expect(dialog.locator(".settings-preview-terminal")).toBeInViewport({ ratio: 1 });
+
+  for (const label of ["Terminal", "SSH & transfers", "CLI tools", "About Tunara"]) {
+    await tab(label).click();
+    await expect(tab(label)).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("tabpanel").getByRole("heading").first()).toBeInViewport();
   }
+  await expect(dialog.getByText("Software updates", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });

@@ -8,8 +8,8 @@ for (const theme of ["Light", "Dark"] as const) {
     await openLocalTerminal(page, backend);
     await page.keyboard.press("Meta+,");
     const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("tab", { name: "Appearance", exact: true }).click();
     await dialog.getByRole("radio", { name: theme, exact: true }).click();
-    await dialog.getByRole("button", { name: "Advanced", exact: true }).click();
 
     for (const name of ["Nerd Font", "Ligatures"]) {
       const toggle = dialog.getByRole("switch", { name, exact: true });

@@ -78,7 +78,8 @@ test("SSH Files keeps favorites and file upload one click away and reveals selec
   await expect(checkbox).toHaveCount(0);
   await expect(selectAll).toHaveCount(0);
   await expect(toolbar.getByRole("button", { name: "Upload file…" })).toBeEnabled();
-  await expect(toolbar.getByRole("button")).toHaveCount(4);
+  await expect(toolbar.getByRole("button")).toHaveCount(5);
+  await expect(toolbar.getByRole("button", { name: "Follow terminal directory" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("navigation", { name: "Directory" }).getByRole("button", { name: "deploy@example.test", exact: true })).toBeVisible();
 
   const searchToggle = toolbar.getByRole("button", { name: "Show file search" });

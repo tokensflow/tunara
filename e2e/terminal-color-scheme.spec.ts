@@ -9,6 +9,7 @@ test("TUIs can detect and follow the light/dark appearance", async ({ page, back
   const dialog = page.getByRole("dialog", { name: "Settings" });
   const pick = async (theme: "Light" | "Dark") => {
     await page.keyboard.press("Meta+,");
+    await dialog.getByRole("tab", { name: "Appearance", exact: true }).click();
     await dialog.getByRole("radio", { name: theme, exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

@@ -1750,7 +1750,7 @@ button.explorer-listing-action {
 .file-explorer[data-no-mtime] .explorer-listing-modified { display: none; }
 .file-explorer[data-no-mtime] .explorer-listing-grid { --explorer-listing-columns: minmax(0, 1fr) 54px; }
 .file-explorer[data-no-mtime] .explorer-listing-grid[data-selectable="true"] { --explorer-listing-columns: 20px minmax(0, 1fr) 54px; }
-.file-explorer[data-no-mtime] .explorer-listing-row .explorer-listing-actions { display: flex; }
+.file-explorer[data-no-mtime] .explorer-listing-row .explorer-listing-actions { display: flex; position: static; }
 /* Narrow panels (the default is 320px) keep a compact Modified column in every
    row; row actions replace the date while the row is hovered or focused. */
 @container file-explorer (max-width: 360px) {
@@ -1774,10 +1774,21 @@ button.explorer-listing-action {
     border-color: var(--c-accent-border);
     color: var(--c-accent-text);
   }
-  .explorer-listing-row .explorer-listing-modified { font-size: 10.5px; }
-  .explorer-listing-row .explorer-listing-actions { display: none; }
-  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-modified { display: none; }
-  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-actions { display: flex; }
+  .explorer-listing-row { position: relative; }
+  .explorer-listing-row .explorer-listing-modified {
+    font-size: 10.5px;
+    transition: opacity var(--dur-workspace) var(--ease-out);
+  }
+  /* The actions float over the date instead of taking a column, so they keep
+     their place for keyboard and assistive tech and never shift the row. The
+     buttons stay transparent and click-through until the row is hovered. */
+  .explorer-listing-row .explorer-listing-actions {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--sp-1);
+    align-items: center;
+  }
+  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-modified { opacity: 0; }
 }
 .explorer-tree-node {
   overflow: visible;
