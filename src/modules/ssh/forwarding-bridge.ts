@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { SessionBindingV1 } from "@/modules/terminal/lib/pty-bridge";
 
@@ -62,12 +63,42 @@ function forwardingErrorCode(error: unknown): ForwardingErrorCode {
   return "internal";
 }
 
+/** Window event fired after a forward starts or stops, so counts elsewhere refresh. */
+const FORWARDS_CHANGED_EVENT = "tunara:ssh-forwards-changed";
+
 async function invokeForwarding<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  let result: T;
   try {
-    return await invoke<T>(command, args);
+    result = await invoke<T>(command, args);
   } catch (error) {
     throw new ForwardingCommandError(forwardingErrorCode(error));
   }
+  if (!command.endsWith("_list")) window.dispatchEvent(new Event(FORWARDS_CHANGED_EVENT));
+  return result;
+}
+
+/**
+ * Active forwards (local, SOCKS5 and remote) on one ready SSH binding, or null
+ * while there is no binding or the count is unknown.
+ */
+export function useActiveForwardCount(binding: SessionBindingV1 | null): number | null {
+  const key = binding ? `${binding.logicalSessionId}\0${binding.physicalPtyId}\0${binding.transportGeneration}` : null;
+  const [count, setCount] = useState<{ key: string; value: number } | null>(null);
+  useEffect(() => {
+    if (!binding || !key) return;
+    let cancelled = false;
+    const refresh = () => {
+      Promise.all([listLocalForwards(binding), listDynamicForwards(binding), listRemoteForwards(binding)])
+        .then((lists) => { if (!cancelled) setCount({ key, value: lists.reduce((sum, list) => sum + list.length, 0) }); })
+        .catch(() => { if (!cancelled) setCount(null); });
+    };
+    refresh();
+    window.addEventListener(FORWARDS_CHANGED_EVENT, refresh);
+    return () => { cancelled = true; window.removeEventListener(FORWARDS_CHANGED_EVENT, refresh); };
+    // The key captures every binding field the lists depend on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return count && count.key === key ? count.value : null;
 }
 
 export function listLocalForwards(binding: SessionBindingV1): Promise<LocalForwardView[]> {

@@ -9,6 +9,7 @@ import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
 import { Gear, Icon, MagnifyingGlass, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
 import { AttentionRow } from "./AttentionRow";
+import { formatShortcut } from "./formatShortcut";
 import { autoTitleCollides, sessionDisplayTitle } from "@/modules/session/default-title";
 import {
   CONNECTION_TONE_COLORS,
@@ -274,6 +275,7 @@ function TitlebarImpl({
             />
             {terminalTitle && <span className="titlebar-terminal">{terminalTitle}</span>}
             <Icon icon={MagnifyingGlass} size={12} className="titlebar-command-search" aria-hidden="true" />
+            {commandShortcut && <kbd className="titlebar-command-shortcut" aria-hidden="true">{formatShortcut(commandShortcut)}</kbd>}
           </button>
         </Tooltip>
       )}

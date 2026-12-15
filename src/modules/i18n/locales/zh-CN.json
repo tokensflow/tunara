@@ -985,6 +985,7 @@
   "common.open_settings": "打开设置",
   "workspace.ssh": "SSH",
   "statusbar.local": "本地",
+  "statusbar.forwards": "{{count}} 转发",
   "statusbar.open_in_files": "在检查面板打开目录",
   "workspace.agent_count_short": "{{count}}A",
   "dir_group.expand_named": "展开 {{name}}",

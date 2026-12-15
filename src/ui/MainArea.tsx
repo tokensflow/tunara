@@ -22,6 +22,8 @@ import { recordTerminalFocusIntent } from "@/modules/terminal/lib/binding-aware-
 import { ReaderPane } from "./ReaderPane";
 import { useTerminalGridSize } from "@/modules/terminal/lib/terminal-grid-size";
 import { foregroundSshTarget } from "@/modules/session/sidebar-groups";
+import { useActiveForwardCount } from "@/modules/ssh/forwarding-bridge";
+import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import { ArrowsDownUp, CornersIn, CornersOut, GitBranch, Icon, SquareSplitHorizontal, SquareSplitVertical, X } from "@/ui/icons";
 
 function clearPendingInput(id: string) {
@@ -191,6 +193,7 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
 
   const gridSize = useTerminalGridSize(active?.id);
   const sshTarget = active ? foregroundSshTarget(active) : null;
+  const forwardCount = useActiveForwardCount(readyBindingForSession(active));
   const phase = active?.connection?.phase;
   const connectionTone = !active?.remote || phase === "ready" ? "ok" : phase === "failed" || phase === "disconnected" || phase === "exited" ? "err" : "warn";
   return (
@@ -271,7 +274,10 @@ export function MainArea({ sessions, activeSessionId }: MainAreaProps) {
         {active && (
           <span className="statusbar-meta" data-tone={connectionTone}>
             <span aria-hidden="true" className="statusbar-meta-dot" />
-            {active.remote || sshTarget ? t("workspace.ssh") : t("statusbar.local")}
+            {/* The titlebar already says SSH; a ready session shows its live forwards instead. */}
+            {forwardCount !== null
+              ? <span title={t("forwarding.title")}>{t("statusbar.forwards", { count: forwardCount })}</span>
+              : active.remote || sshTarget ? t("workspace.ssh") : t("statusbar.local")}
             {gridSize && <span className="statusbar-meta-size">{gridSize.cols}×{gridSize.rows}</span>}
           </span>
         )}

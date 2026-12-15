@@ -5,7 +5,6 @@ import { consumePendingSettingsSection } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { CloseIcon } from "../shared";
 import { AppSettings } from "./settings/AppSettings";
-import { AccessibilitySettings } from "./settings/AccessibilitySettings";
 import { AppearanceSettings } from "./settings/AppearanceSettings";
 import { CliSettings } from "./settings/CliSettings";
 import { EverydayAppearance } from "./settings/EverydayAppearance";
@@ -107,7 +106,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       page = <section id="settings-section-appearance" tabIndex={-1}><EverydayAppearance /><AppearanceSettings /></section>;
       break;
     case "terminal":
-      page = <SettingsPage id="terminal" title={t("settings.section.terminal")}><TerminalSettings /><AccessibilitySettings /></SettingsPage>;
+      page = <SettingsPage id="terminal" title={t("settings.section.terminal")}><TerminalSettings /></SettingsPage>;
       break;
     case "ssh":
       page = <SettingsPage id="ssh" title={t("settings.section.ssh")}><SshSettings /></SettingsPage>;
@@ -125,7 +124,18 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="settings-body">
       <nav className="settings-nav" aria-labelledby="settings-title">
         <h1 id="settings-title">{t("settings.title")}</h1>
-        <div role="tablist" aria-orientation="vertical" aria-labelledby="settings-title" className="settings-nav-list" onKeyDown={onTabKeyDown}>
+        <div
+          role="tablist" aria-orientation="vertical"
+          aria-labelledby="settings-title"
+          className="settings-nav-list"
+          onKeyDown={onTabKeyDown}
+          // The focus ring follows the input: a click shows only the selected fill.
+          onPointerDown={(event) => { event.currentTarget.dataset.pointer = ""; }}
+          onKeyDownCapture={(event) => { delete event.currentTarget.dataset.pointer; }}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) delete event.currentTarget.dataset.pointer;
+          }}
+        >
           {SETTINGS_TABS.map(({ id, label }) => (
             <button
               key={id}

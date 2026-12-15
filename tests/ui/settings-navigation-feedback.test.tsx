@@ -44,6 +44,7 @@ test("each settings tab shows only its own page", () => {
 
   fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
   expect(screen.getByRole("radiogroup", { name: "Renderer" })).toBeTruthy();
+  expect(screen.getAllByRole("switch", { name: "Screen reader mode" })).toHaveLength(1);
   expect(screen.queryByRole("radiogroup", { name: "External editor" })).toBeNull();
 
   // Arrow keys move between tabs like any tab list.

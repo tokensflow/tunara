@@ -109,7 +109,8 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
                 <span className="sidebar-host-copy">
                   <strong>{name}</strong>
                   <small>
-                    <span className="sidebar-host-endpoint">{profile.user ? `${profile.user}@` : ""}{profile.host}</span>
+                    {/* With an alias as the name, `user@` only pushes the IP into the ellipsis; the tooltip keeps it. */}
+                    <span className="sidebar-host-endpoint">{profile.user && name === profile.host ? `${profile.user}@` : ""}{profile.host}</span>
                     <span className="sidebar-host-port">:{profile.port}</span>
                   </small>
                 </span>

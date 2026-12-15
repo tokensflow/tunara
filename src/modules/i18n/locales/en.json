@@ -985,6 +985,7 @@
   "common.open_settings": "Open settings",
   "workspace.ssh": "SSH",
   "statusbar.local": "Local",
+  "statusbar.forwards": "Forwards · {{count}}",
   "statusbar.open_in_files": "Open in Files",
   "workspace.agent_count_short": "{{count}}A",
   "dir_group.expand_named": "Expand {{name}}",

@@ -216,16 +216,18 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                     <span className="ssh-host-card-icon"><ServerIcon /></span>
                     <span className="ssh-host-card-identity">
                       <strong>{hostEntryTitle(entry)}</strong>
-                      <span>{hostEndpointLabel(entry.profile)}</span>
+                      <span className="ssh-host-card-endpoint">
+                        <span>{hostEndpointLabel(entry.profile)}</span>
+                        <em className="ssh-host-source-badge" title={`${t("ssh.dashboard.source")}: ${sourceLabel(entry)}`}>{sourceLabel(entry)}</em>
+                      </span>
                     </span>
                     <span className="ssh-host-status" data-pending={connection.pending}><i />{connection.label}</span>
                   </span>
-                  <span className="ssh-host-card-meta">
-                    <span><small>{t("ssh.dashboard.source")}</small><b>{sourceLabel(entry)}</b></span>
-                    {entry.profile.proxyJumpProfileId && (
+                  {entry.profile.proxyJumpProfileId && (
+                    <span className="ssh-host-card-meta">
                       <span><small>{t("ssh.dashboard.via_jump")}</small><b>{panel.configProfiles.concat(panel.savedProfiles).find((p) => p.id === entry.profile.proxyJumpProfileId)?.label ?? "—"}</b></span>
-                    )}
-                  </span>
+                    </span>
+                  )}
                   <span className="ssh-host-card-actions">
                     <button type="button" className="ui-button ui-button--primary" onClick={() => openConnection(entry)}>
                       <Icon icon={Terminal} size={14} />
