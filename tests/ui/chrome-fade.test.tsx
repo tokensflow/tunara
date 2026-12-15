@@ -85,7 +85,6 @@ test("titlebar offers persistent settings without Pure Mode", () => {
   render(
     <Titlebar
       sessions={[]}
-      activeSessionId=""
       panelVisible={false}
       sidebarVisible
       onToggleSidebar={() => {}}

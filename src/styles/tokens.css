@@ -271,6 +271,8 @@
 
   /* ── 尺寸 ── */
   --h-titlebar: 44px;
+  /* Measured from the window on macOS; this fallback matches macOS 27. */
+  --traffic-light-center: 21.5px;
   --h-titlebar-control: 28px;
   --w-titlebar-control: 30px;
   --h-titlebar-tab: 36px;

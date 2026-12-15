@@ -384,7 +384,6 @@ export default function App() {
       <WindowResizeHandles />
       <Titlebar
         sessions={sessions}
-        activeSessionId={activeSessionId ?? ""}
         panelVisible={panelVisible}
         sidebarVisible={presentedSidebarVisible}
         onToggleSidebar={toggleSidebarWithoutStacking}

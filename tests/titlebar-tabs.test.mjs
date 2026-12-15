@@ -5,9 +5,9 @@ import test from "node:test";
 const source = readFileSync(new URL("../src/ui/Titlebar.tsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 
-test("titlebar keeps device caption, new-session menu, and persistent Inspector controls without working-set tabs", () => {
-  assert.match(source, /data-titlebar-device/);
-  assert.match(source, /titlebarDeviceCaption/);
+test("titlebar keeps a search pill, new-session menu, and persistent Inspector controls without working-set tabs", () => {
+  assert.match(source, /className="titlebar-search hover-bg"/);
+  assert.doesNotMatch(source, /data-titlebar-device/);
   assert.match(source, /titlebar\.new_menu/);
   assert.match(source, /titlebar-panel-toggle/);
   assert.match(source, /onClick=\{onOpenSettings\}/);

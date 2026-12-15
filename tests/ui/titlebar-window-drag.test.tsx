@@ -27,7 +27,6 @@ function renderTitlebar() {
   const view = render(
     <Titlebar
       sessions={[session]}
-      activeSessionId={session.id}
       panelVisible
       sidebarVisible
       onToggleSidebar={() => {}}

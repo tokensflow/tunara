@@ -36,14 +36,12 @@ const session: Session = {
 
 function renderTitlebar(options?: {
   sessions?: Session[];
-  activeSessionId?: string;
   sidebarVisible?: boolean;
 }) {
   const sessions = options?.sessions ?? [session];
   return render(
     <Titlebar
       sessions={sessions}
-      activeSessionId={options?.activeSessionId ?? sessions[0]?.id ?? session.id}
       panelVisible
       sidebarVisible={options?.sidebarVisible ?? true}
       onToggleSidebar={() => {}}
@@ -66,7 +64,6 @@ describe("workspace reader pane and titlebar chrome", () => {
     const view = renderTitlebar({ sidebarVisible: false });
     const titlebar = view.container.querySelector(".tunara-titlebar")!;
     expect(titlebar.getAttribute("data-tauri-drag-region")).toBe("deep");
-    expect(titlebar.querySelector("[data-titlebar-device] span")).not.toBeNull();
     for (const button of titlebar.querySelectorAll("button")) {
       expect(button.hasAttribute("data-tauri-drag-region")).toBe(false);
     }
@@ -75,7 +72,7 @@ describe("workspace reader pane and titlebar chrome", () => {
   });
 
   test("removes the sidebar affordance when an empty workspace has no sidebar content", () => {
-    renderTitlebar({ sessions: [], activeSessionId: "", sidebarVisible: false });
+    renderTitlebar({ sessions: [], sidebarVisible: false });
 
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.getByRole("button", { name: "New…" })).toBeTruthy();
@@ -185,42 +182,25 @@ describe("workspace reader pane and titlebar chrome", () => {
     expect(useUIStore.getState().split).toEqual(before);
   });
 
-  test("titlebar shows the current device caption without file tabs", () => {
+  test("titlebar leaves host and path to the sidebar and keeps a search pill", () => {
     const remoteSession: Session = {
       ...session,
       id: "ssh-only",
-      title: "Pi",
-      dir: "/srv",
-      remote: { host: "pi", port: 22, user: "tuna" },
-      connection: { transport: "ssh", phase: "ready", source: "backend", updatedAt: 1 },
-    };
-    useSessionsStore.setState({ sessions: [remoteSession], activeSessionId: remoteSession.id });
-    renderTitlebar({ sessions: [remoteSession], activeSessionId: remoteSession.id, sidebarVisible: true });
-
-    const identity = screen.getByRole("button", { name: /^pi · \/srv, SSH/ });
-    expect(identity.getAttribute("data-titlebar-device-kind")).toBe("ssh");
-    expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("button", { name: "New…" })).toBeNull();
-    fireEvent.click(identity);
-    expect(useUIStore.getState().overlay).toBe("command-palette");
-  });
-
-  test("titlebar names an SSH host by its alias and never repeats the user", () => {
-    const base: Session = {
-      ...session,
       dir: "/root",
       remote: { host: "10.178.14.5", port: 16201, user: "root", hostLabel: "auto-a" },
       connection: { transport: "ssh", phase: "ready", source: "backend", updatedAt: 1 },
-      runState: "running",
-      lastCommand: "herdr",
     };
-    const sessions = [{ ...base, id: "a", title: "", defaultTitleIndex: 1 }, { ...base, id: "b", title: "", defaultTitleIndex: 2 }];
-    useSessionsStore.setState({ sessions, activeSessionId: "b" });
-    renderTitlebar({ sessions, activeSessionId: "b" });
+    useSessionsStore.setState({ sessions: [remoteSession], activeSessionId: remoteSession.id });
+    const view = renderTitlebar({ sessions: [remoteSession], sidebarVisible: true });
 
-    const pill = screen.getByRole("button", { name: /^auto-a · \/root, / });
-    expect(pill.querySelector(".titlebar-terminal")?.textContent).toBe("HerdR 2");
-    expect(pill.textContent?.match(/root/g)).toHaveLength(1);
+    const titlebar = view.container.querySelector(".tunara-titlebar")!;
+    expect(titlebar.textContent).not.toMatch(/auto-a|10\.178|root/);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New…" })).toBeNull();
+    const search = screen.getByRole("button", { name: "Search terminals or commands" });
+    expect(search.textContent).toContain("Search");
+    fireEvent.click(search);
+    expect(useUIStore.getState().overlay).toBe("command-palette");
   });
 
   test("closing a session drops its reader", () => {

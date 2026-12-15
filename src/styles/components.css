@@ -1619,15 +1619,6 @@ h2.markdown-heading {
 }
 
 /* src/ui/Titlebar.tsx */
-.device-identity-content-span {
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-  color: var(--c-text-primary);
-  font-family: var(--font-ui);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .window-controls-div {
   display: flex;
   align-items: center;
@@ -1637,8 +1628,8 @@ h2.markdown-heading {
   height: var(--h-titlebar);
   background: var(--c-workspace-rail);
   display: grid;
-  /* The centre column grows with its content; equal 1fr sides keep it centred. */
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  /* The empty centre column is the window drag area. */
+  grid-template-columns: max-content 1fr max-content;
   align-items: center;
   flex-shrink: 0;
   position: relative;
@@ -1659,20 +1650,30 @@ h2.markdown-heading {
 }
 .titlebar-attention:hover { background: var(--c-accent-bg-soft); }
 .titlebar-trailing { grid-column: 3; justify-content: flex-end; gap: 4px; padding-right: 12px; }
-.titlebar-command-pill {
-  height: var(--h-titlebar-control);
-  max-width: min(560px, 48vw);
-  padding: 0 9px 0 10px;
+/* A quiet search trigger; the shortcut stays faint so it reads as a hint. */
+.titlebar-search {
+  height: 24px;
+  /* Icons sit half a point high in their boxes; the pill has no such offset, so it rises back. */
+  margin: 0 4px 1px 0;
+  padding: 0 4px 0 9px;
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 1;
-  min-width: 0;
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-pill);
   background: var(--c-workspace-field);
+  color: var(--c-text-5);
+  font: 500 var(--fs-secondary) var(--font-ui);
   cursor: pointer;
-  color: var(--c-text-2);
+}
+.titlebar-search-shortcut {
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--c-border-1);
+  color: var(--c-text-6);
+  font: 500 var(--fs-meta-sm) var(--font-ui);
+  line-height: 16px;
+  letter-spacing: .02em;
 }
 .titlebar-panel-toggle[aria-pressed="true"] { color: var(--c-accent-text); background: var(--c-accent-bg-light); }
 .titlebar-impl-button {
@@ -2321,36 +2322,4 @@ h2.markdown-heading {
   border-radius: var(--r-pill);
   overflow: hidden;
   background: color-mix(in srgb, var(--c-error) 12%, transparent);
-}
-.titlebar-command-search { flex-shrink: 0; color: var(--c-text-5); }
-/* Faint shortcut beside the magnifier so the palette is discoverable without hovering. */
-.titlebar-command-shortcut {
-  flex-shrink: 0;
-  margin-inline-start: -2px;
-  padding: 0 5px;
-  border: 1px solid var(--c-border-1);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--c-text-6);
-  font: 500 var(--fs-meta-sm) var(--font-ui);
-  line-height: 16px;
-  letter-spacing: .02em;
-}
-.titlebar-device-detail {
-  display: block;
-  max-width: min(340px, 70vw);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--c-text-4);
-}
-.titlebar-terminal {
-  max-width: 110px;
-  flex-shrink: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-left: 6px;
-  border-left: 1px solid var(--c-border-2);
-  color: var(--c-text-4);
-  font-size: var(--fs-secondary);
 }

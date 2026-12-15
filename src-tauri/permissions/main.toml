@@ -38,6 +38,7 @@ commands.allow = [
   "remote_edit_staging_path",
   "load_config",
   "set_window_background_blur",
+  "window_traffic_light_center",
   "open_config_file",
   "open_privacy_settings",
   "set_app_menu_language",

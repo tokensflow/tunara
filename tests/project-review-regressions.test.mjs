@@ -1352,10 +1352,9 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   ].join("\n");
 
   assert.match(titlebar, /width: 16, height: 16/);
-  assert.match(titlebar, /const MAC_TITLEBAR_CONTROL_Y_OFFSET = -1/);
-  assert.match(titlebar, /const titlebarControlTransform = _isMac \? `translateY\(\$\{MAC_TITLEBAR_CONTROL_Y_OFFSET\}px\)` : undefined/);
-  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 3);
-  assert.match(titlebar, /titlebar-command-pill/);
+  assert.match(titlebar, /translateY\(calc\(var\(--traffic-light-center\) - var\(--h-titlebar\) \/ 2\)\)/);
+  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 2);
+  assert.match(titlebar, /titlebar-search/);
   assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);
   assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 44px;[^}]*padding: 6px 12px 6px 16px;/s);

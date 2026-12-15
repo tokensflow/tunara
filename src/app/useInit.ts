@@ -209,6 +209,16 @@ export function useInit() {
         const ui = useUIStore.getState();
         ui.setNativeFullscreen(fullscreen);
         ui.setTrafficLightWidth(isMac && !fullscreen ? 96 : 0);
+        if (!isMac || fullscreen) return;
+        // AppKit places the traffic lights differently on each macOS release;
+        // the titlebar centres its controls on wherever they actually are. Icon
+        // glyphs sit half a point above their box centre, so the boxes go half a
+        // point lower, snapped to device pixels so the icons stay crisp.
+        void invoke<number | null>("window_traffic_light_center").then((center) => {
+          if (!center) return;
+          const dpr = window.devicePixelRatio || 1;
+          document.documentElement.style.setProperty("--traffic-light-center", `${Math.round((center + 0.5) * dpr) / dpr}px`);
+        }).catch(() => {});
       };
 
       let pending = false;

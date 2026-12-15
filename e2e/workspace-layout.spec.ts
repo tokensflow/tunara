@@ -1,4 +1,4 @@
-import { expect, openLocalTerminal, test } from "./fixtures";
+import { expect, focusedTerminalSessionId, openLocalTerminal, terminalSessionIds, test } from "./fixtures";
 
 test("a maximized split follows the reader and returns to its terminal", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
@@ -37,7 +37,11 @@ test("a hidden sidebar keeps disconnected terminals reachable and counts them pe
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("staging").click();
   await button("Toggle sidebar").click();
+  await expect.poll(async () => (await terminalSessionIds(page)).length).toBe(1);
+  const [first] = await terminalSessionIds(page);
   await button("Split left/right").click();
+  await expect.poll(async () => (await terminalSessionIds(page)).length).toBe(2);
+  const second = (await terminalSessionIds(page)).find((id) => id !== first);
   await button("Split top/bottom").click();
   await expect.poll(async () => (await backend.openPtyIds()).length).toBe(3);
   await expect(page.locator(".titlebar-attention")).toHaveCount(0);
@@ -46,16 +50,14 @@ test("a hidden sidebar keeps disconnected terminals reachable and counts them pe
     api.openPtyIds().slice(0, 2).forEach(id => api.disconnectPty(id));
   });
   await button("Needs you · 2").click();
-  // Three terminals in the same remote folder share "e2e", so each shows its
-  // number; the pill already names the folder, so it says "Terminal 1".
-  await expect(page.locator("[data-titlebar-device] .titlebar-terminal")).toHaveText("Terminal 1");
+  await expect.poll(() => focusedTerminalSessionId(page)).toBe(first);
   await button("New…").click();
   await page.getByRole("menuitem", { name: "SSH hosts" }).click();
   await button("Online").click();
   await button("View staging host details").click();
   await expect(page.getByText("1 online · 2 pending", { exact: true })).toHaveCount(2);
   await page.locator(".ssh-host-session-item").filter({ hasText: "e2e 2" }).click();
-  await expect(page.locator("[data-titlebar-device] .titlebar-terminal")).toHaveText("Terminal 2");
+  await expect.poll(() => focusedTerminalSessionId(page)).toBe(second);
   expect(await backend.callCount("ssh_open_v2")).toBe(3);
 });
 
@@ -69,13 +71,13 @@ test("the hidden-sidebar badge and shortcut follow a blocked HerdR terminal", as
     };
   });
   const [pty] = await backend.openPtyIds();
+  const [herdr] = await terminalSessionIds(page);
   await page.getByRole("button", { name: "Toggle sidebar" }).click();
   await page.getByRole("button", { name: "Split left/right" }).click();
   await backend.emitPtyOutput(pty, "\x1b]133;C;herdr\x07");
   await expect(page.getByRole("button", { name: "Needs you · 1" })).toBeVisible();
   await page.keyboard.press("Meta+Enter");
-  // The pill already shows the "~" folder, so the terminal part is just HerdR.
-  await expect(page.locator("[data-titlebar-device] .titlebar-terminal")).toHaveText("HerdR");
+  await expect.poll(() => focusedTerminalSessionId(page)).toBe(herdr);
   await backend.emitPtyOutput(pty, "\x1b]133;D;0\x07");
   await expect(page.locator(".titlebar-attention")).toHaveCount(0);
 });
