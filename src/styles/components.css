@@ -853,7 +853,7 @@ h2.markdown-heading {
   min-width: 0;
   margin-bottom: var(--sp-2);
   border: 1px solid var(--c-border-1);
-  border-radius: var(--r-card);
+  border-radius: var(--r-island);
   box-shadow: var(--shadow-workspace);
 }
 .main-area-div-2 {
@@ -861,8 +861,7 @@ h2.markdown-heading {
   position: relative;
   min-height: 0;
 }
-.terminal-workspace[data-sidebar-visible="false"] { margin-left: var(--sp-2); }
-.terminal-workspace { margin-right: var(--sp-2); }
+.terminal-workspace { margin-right: var(--sp-2); margin-left: var(--sp-2); }
 .main-area-div-3 {
   height: var(--h-statusbar);
   display: flex;
@@ -1286,7 +1285,7 @@ h2.markdown-heading {
 /* src/ui/Sidebar.tsx */
 .sidebar-div {
   width: 100%;
-  background: var(--c-workspace-rail);
+  background: var(--c-workspace-tools);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -1441,8 +1440,8 @@ h2.markdown-heading {
 
 /* src/ui/SidebarHosts.tsx */
 .sidebar-hosts-section {
-  padding: 8px 12px 10px;
-  border-top: 1px solid var(--c-border-1);
+  padding: 6px 12px 8px;
+  border-top: 1px solid color-mix(in srgb, var(--c-border-1) 60%, transparent);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;

@@ -45,15 +45,19 @@ html[data-font-ligatures="off"] .syntax-tokens {
 .tunara-panel[data-overlay="true"] {
   animation: panelDrawerIn var(--dur-base) var(--ease-out);
 }
-/* Docked Inspector is a floating island like the canvas: hairline, soft shadow,
-   11px radius, 8px off the window edge and the canvas. */
+/* Three floating islands: the docked sidebar and Inspector float like the canvas, with the
+   same hairline, soft shadow and 10px radius, 8px off the window edges and the canvas.
+   The canvas stays brightest; the side cards take the quieter tools fill. */
+.tunara-sidebar:not([data-overlay]),
 .tunara-panel:not([data-overlay]) {
-  margin: 0 var(--sp-2) var(--sp-2) 0;
   border: 1px solid var(--c-border-1);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-island);
   box-shadow: var(--shadow-workspace);
+  background: var(--c-workspace-tools);
 }
-.tunara-panel:not([data-overlay])[aria-hidden="true"] { border-width: 0; margin: 0; box-shadow: none; }
+.tunara-sidebar:not([data-overlay]) { margin: 0 0 var(--sp-2) var(--sp-2); }
+.tunara-panel:not([data-overlay]) { margin: 0 var(--sp-2) var(--sp-2) 0; }
+:is(.tunara-sidebar, .tunara-panel):not([data-overlay])[aria-hidden="true"] { border-width: 0; margin: 0; box-shadow: none; }
 /* The terminal's single inset border separates it from the continuous rails. */
 
 /* Custom window chrome (Linux/Windows) */
@@ -162,7 +166,7 @@ html[data-chrome="borderless"] {
   background-repeat: no-repeat;
 }
 .scroll-fade-sidebar {
-  --scroll-fade-bg: var(--c-workspace-rail);
+  --scroll-fade-bg: var(--c-workspace-tools);
 }
 
 /* Tunara animations — response-only. No idle loops. */
@@ -3212,12 +3216,13 @@ html[data-window-translucent] [data-terminal-canvas="workspace"] {
    the floating Inspector paint the rail into its own right and bottom margins. Each strip is
    painted exactly once, so no bare or doubled-alpha seams appear between the islands. */
 html[data-window-translucent] .terminal-workspace {
-  margin-right: 0;
+  margin: 0;
   padding-right: var(--sp-2);
-}
-html[data-window-translucent] .terminal-workspace[data-sidebar-visible="false"] {
-  margin-left: 0;
   padding-left: var(--sp-2);
+}
+html[data-window-translucent] .tunara-sidebar:not([data-overlay]):not([aria-hidden="true"]) {
+  box-shadow: var(--shadow-workspace), 0 0 0 var(--sp-2) var(--c-workspace-rail);
+  clip-path: inset(0 0 calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)));
 }
 html[data-window-translucent] .tunara-panel:not([data-overlay]):not([aria-hidden="true"]) {
   box-shadow: var(--shadow-workspace), 0 0 0 var(--sp-2) var(--c-workspace-rail);
@@ -3393,10 +3398,12 @@ html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [r
   box-shadow: none;
   transition-delay: var(--chrome-sleep-delay);
 }
-html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) {
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not([data-overlay]):not(:hover, :focus-within),
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not([data-overlay]):not(:hover, :focus-within) {
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
-  transition: border-color var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay), box-shadow var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay);
+  transition: background-color var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay), border-color var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay), box-shadow var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay);
 }
 html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) .inspector-root {
   background: transparent !important;
@@ -3410,4 +3417,17 @@ html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [r
 }
 html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .session-row-dot:not([data-tone="attention"]) {
   opacity: 0;
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .sidebar-div {
+  background: transparent;
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .scroll-fade-sidebar {
+  --scroll-fade-bg: var(--c-workspace-rail);
+}
+/* Cards wake smoothly too: the fill, hairline and shadow return in --dur-chrome-wake. */
+:is(html[data-chrome-fade="mist"], html[data-chrome-fade="zen"]) :is(.tunara-sidebar, .tunara-panel):not([data-overlay]),
+:is(html[data-chrome-fade="mist"], html[data-chrome-fade="zen"]) .sidebar-div {
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: var(--dur-chrome-wake);
+  transition-timing-function: var(--ease-out);
 }

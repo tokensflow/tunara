@@ -183,6 +183,7 @@
   --r-input: var(--r-md);
   --r-menu: var(--r-md);
   --r-card: var(--r-lg);
+  --r-island: 10px; /* 三栏浮岛：左栏、终端、检查面板共用 */
   --r-overlay: var(--r-xl);
   --r-badge: var(--r-sm);
   --r-pill: 100px;
@@ -586,7 +587,7 @@ html[data-reduce-motion] {
 .split-handle-line { transition: background var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out); }
 
 .session-card {
-  --session-card-bg: var(--c-workspace-rail);
+  --session-card-bg: var(--c-workspace-tools);
   position: relative;
   border: 1px solid transparent;
   transition: background-color var(--dur-workspace) var(--ease-out);
@@ -594,12 +595,9 @@ html[data-reduce-motion] {
 }
 .session-card:hover { --session-card-bg: var(--c-bg-hover-solid); background: var(--c-bg-hover); }
 .session-card:has(.session-card-select[aria-current="page"]) {
-  --session-card-bg: var(--c-workspace-selection-solid);
-  background: var(--c-workspace-selection);
-  border-color: var(--c-border-1);
-  box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / .9);
+  --session-card-bg: color-mix(in srgb, var(--c-accent) 9%, var(--c-workspace-tools-solid));
+  background: color-mix(in srgb, var(--c-accent) 9%, transparent);
 }
-.dark .session-card:has(.session-card-select[aria-current="page"]) { box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / .06); }
 /* 2.5px rounded accent bar marks the current session. */
 .session-card:has(.session-card-select[aria-current="page"])::before {
   content: "";

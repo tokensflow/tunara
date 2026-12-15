@@ -443,7 +443,7 @@ export default function App() {
         )}
 
         {hasSessions && (
-          <div className="terminal-workspace" data-sidebar-visible={presentedSidebarVisible && !sidebarOverlay} data-panel-visible={presentedPanelVisible && !panelOverlay} style={{ display: terminalSurface ? "flex" : "none" }}>
+          <div className="terminal-workspace" data-panel-visible={presentedPanelVisible && !panelOverlay} style={{ display: terminalSurface ? "flex" : "none" }}>
             <MainArea
               key="terminal-main-area"
               sessions={sessions}
