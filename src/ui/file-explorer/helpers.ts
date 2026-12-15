@@ -1,6 +1,6 @@
 import type { DirEntry } from "@/modules/fs/fs-bridge";
 
-export type SortKey = "name" | "modified";
+export type SortKey = "name" | "size" | "modified";
 export type SortDirection = "asc" | "desc";
 
 export function isUsableDirEntryName(name: string): boolean {
@@ -34,9 +34,10 @@ export function compactRelativePath(path: string): string {
 function compareEntries(a: DirEntry, b: DirEntry, key: SortKey, direction: SortDirection): number {
   const factor = direction === "asc" ? 1 : -1;
   if (key === "modified" && a.mtime !== b.mtime) return (a.mtime - b.mtime) * factor;
+  if (key === "size" && a.size !== b.size) return (a.size - b.size) * factor;
   const insensitive = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
   const nameOrder = insensitive !== 0 ? insensitive : a.name.localeCompare(b.name);
-  return key === "modified" ? nameOrder : nameOrder * factor;
+  return key === "name" ? nameOrder * factor : nameOrder;
 }
 
 export function sortExplorerEntries(
@@ -47,6 +48,21 @@ export function sortExplorerEntries(
 ): DirEntry[] {
   const rank = (entry: DirEntry) => entry.kind === "dir" ? 1 : entry.name === pinnedFileName ? 0 : 2;
   return [...entries].sort((a, b) => rank(a) - rank(b) || compareEntries(a, b, key, direction));
+}
+
+/** Compact size for the Size column: `512 B`, `4.2 KB`, `48 KB`, `1.3 MB`; directories show `--`. */
+export function formatEntrySize(entry: Pick<DirEntry, "kind" | "size">): string {
+  if (entry.kind === "dir") return "--";
+  if (!Number.isFinite(entry.size) || entry.size < 0) return "--";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = entry.size;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = unit === 0 || value >= 10 ? 0 : 1;
+  return `${value.toFixed(digits).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 export function formatModifiedTime(mtime: number, now = new Date()): string {

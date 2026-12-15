@@ -118,7 +118,7 @@ test("the current Files folder stays readable when toolbar actions appear at def
   await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
   await page.getByRole("tab", { name: "Files", exact: true }).click();
   const resize = page.getByRole("separator", { name: /Resize inspector/ });
-  await expect(resize).toHaveAttribute("aria-valuenow", "320");
+  await expect(resize).toHaveAttribute("aria-valuenow", "377");
 
   const nav = page.getByRole("navigation", { name: "Directory" });
   await nav.hover();
@@ -193,7 +193,7 @@ test("Inspector keeps Files, Changes and Preview in view at minimum width", asyn
   }
 });
 
-for (const width of [320, 316, 312, 304, 240]) {
+for (const width of [328, 320, 312, 304, 240]) {
   for (const path of ["/opt/a", "/opt/a/another-very-long-current-directory-name"]) {
     test(`every breadcrumb ancestor is clickable at ${width}px for ${path}`, async ({ page }) => {
       await page.goto("/");
@@ -202,14 +202,9 @@ for (const width of [320, 316, 312, 304, 240]) {
       await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
       await page.getByRole("tab", { name: "Files", exact: true }).click();
       const resize = page.getByRole("separator", { name: /Resize inspector/ });
-      await resize.press(width === 240 ? "End" : "Enter");
-      if (width !== 240 && width !== 320) {
-        const handle = (await resize.boundingBox())!;
-        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(handle.x + handle.width / 2 + 320 - width, handle.y + handle.height / 2);
-        await page.mouse.up();
-      }
+      // From the 240px minimum, each ArrowLeft widens the Inspector by 8px.
+      await resize.press("End");
+      for (let w = 240; w < width; w += 8) await resize.press("ArrowLeft");
       await expect(resize).toHaveAttribute("aria-valuenow", String(width));
       const nav = page.getByRole("navigation", { name: "Directory" });
       const parents = ["/", "/opt", ...(path === "/opt/a" ? [] : ["/opt/a"])];
@@ -272,7 +267,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await dialog.locator("#ssh-connect-host").fill("deploy@example.test");
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.locator(".xterm-rows").first()).toContainText("e2e$");
-  const { file, list } = await browseFiles(page, "ssh", "deploy@example.test");
+  const { file, list } = await browseFiles(page, "ssh");
   const snapshot = page.getByText("SSH disconnected · Read-only snapshot", { exact: true });
   await expect(snapshot).toHaveCount(0);
   await file.press("Control+Space");
@@ -280,7 +275,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await page.evaluate(() => window.__TUNARA_E2E__!.disconnectPty(1));
   await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
   await expect(snapshot.or(page.getByText("Remote files are unavailable", { exact: true }))).toBeVisible();
-  await expectListingBreadcrumb(page, true, "deploy@example.test");
+  await expectListingBreadcrumb(page, true);
   await capturePanel(page, "disconnect");
   await expect(snapshot).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit path" })).toBeDisabled();
@@ -300,7 +295,7 @@ test("Files keeps a read-only snapshot on SSH disconnect and refreshes on reconn
   await expect(dialog).not.toBeVisible();
   expect(await backend.callCount("ssh_open_v2")).toBe(2);
   await expect(page.getByRole("treeitem", { name: "refreshed.ts" })).toBeVisible();
-  await expectListingBreadcrumb(page, true, "deploy@example.test");
+  await expectListingBreadcrumb(page, true);
   await expect(file.getByRole("button", { name: "More actions: file-tree.tsx" })).toBeVisible();
   await file.hover();
   await expect(file.getByRole("button", { name: "Send path to terminal: file-tree.tsx" })).toBeVisible();

@@ -4,61 +4,52 @@ import { autoSessionTitle, autoTitleCollides } from "@/modules/session/default-t
 import { getAgentCircleStyle, getAgentIcon } from "./agents";
 import { sessionDisplayRunState } from "@/modules/terminal/lib/agent-lifecycle";
 import { sessionCue } from "@/modules/session/session-attention";
-import { sidebarActivityLabel, sidebarCwdLabel, CONNECTION_TONE_COLORS, sshCardConnectionPhase, sshConnectionPhaseTone, sshEndpointLabel } from "@/modules/session/sidebar-groups";
+import { sidebarActivityLabel, sidebarRowPath, CONNECTION_TONE_COLORS, sshCardConnectionPhase, sshConnectionPhaseTone, sshEndpointLabel } from "@/modules/session/sidebar-groups";
 import { sessionTerminalMultiplexer, terminalMultiplexerLabel } from "@/modules/session/terminal-multiplexer";
 import { statusMultiplexer } from "@/modules/session/multiplexer-status";
 import { useMultiplexerSummary } from "@/state/multiplexer-status";
-import { SessionCueDot } from "./SessionCueDot";
+import { SessionCueDot, sessionDotTone } from "./SessionCueDot";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { dedupeConsecutiveLabelParts } from "./lib/accessible-label";
 import { formatShortcut } from "./formatShortcut";
 import { CloseIcon } from "./shared";
-import { Icon, PushPin, SquareSplitHorizontal, Terminal } from "@/ui/icons";
+import { Icon, PushPin, SquareSplitHorizontal } from "@/ui/icons";
 import { splitLayoutHasSession } from "@/modules/session/split-layout";
 import { DestructiveConfirmNotice } from "./shared";
 import { Tooltip } from "./Tooltip";
 import { useContextMenuTrigger } from "./overlays/context-menu-trigger";
 import { isFixedTerminalMenuEvent } from "@/modules/config/keybindings";
 
-function SessionIcon({ session }: { session: Session }) {
-  const size = 24;
-  const cue = sessionCue(session);
+/** True once the terminal behind a row exists: a local PTY, or an SSH session that finished connecting. */
+export function sessionStarted(session: Pick<Session, "remote" | "connection" | "ptyId">): boolean {
+  return session.remote ? session.connection?.phase === "ready" : session.ptyId !== undefined;
+}
 
+/**
+ * Row lead: a 6px status dot (solid green while live, a hollow grey ring before
+ * it starts); attention and failure keep their colours. Agents keep their glyph.
+ */
+function SessionLead({ session, started }: { session: Session; started: boolean }) {
+  const cue = sessionCue(session);
+  const runState = sessionDisplayRunState(session);
   if (session.agent) {
     const style = getAgentCircleStyle(session.agent);
-    const Icon = getAgentIcon(session.agent);
+    const AgentIcon = getAgentIcon(session.agent);
     return (
-      <div className="session-icon-div" data-kind="agent" style={{ "--session-icon-color": style.color } as React.CSSProperties}>
-        <div
-          style={{
-            width: size,
-            height: size,
-            color: style.color,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {Icon ? <Icon size={size} /> : (
-            <span className="session-icon-span">
-              {session.agent.charAt(0)}
-            </span>
-          )}
-        </div>
-        <SessionCueDot cue={cue} overlay runState={sessionDisplayRunState(session)} />
-      </div>
+      <span className="session-row-lead" data-kind="agent" style={{ color: style.color }}>
+        {AgentIcon ? <AgentIcon size={14} /> : <span className="session-icon-span">{session.agent.charAt(0)}</span>}
+        <SessionCueDot cue={cue} overlay runState={runState} />
+      </span>
     );
   }
-
+  const tone = sessionDotTone(cue, runState);
+  const dotTone = tone && tone !== "ok" ? tone : started ? "live" : "idle";
   return (
-    <div className="session-icon-div" data-kind={session.remote ? "ssh" : "local"}>
-      <div className="session-terminal-icon">
-        <Icon icon={Terminal} size={16} />
-      </div>
-      <SessionCueDot cue={cue} overlay runState={sessionDisplayRunState(session)} />
-    </div>
+    <span className="session-row-lead" aria-hidden="true">
+      <span className="session-row-dot" data-tone={dotTone} data-session-cue={cue ?? undefined} />
+    </span>
   );
 }
 
@@ -142,7 +133,8 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
   // renamed terminal. Local cwds are also the group heading.
   const autoTitled = !session.customTitle && primary === autoSessionTitle(session, titleContext);
   const activity = multiplexer || autoTitled ? "" : sidebarActivityLabel(session);
-  const cwdLabel = session.remote && !autoTitled ? sidebarCwdLabel(session) : "";
+  const started = sessionStarted(session);
+  const rowPath = sidebarRowPath({ ...session, dir: paneSummary?.focusedCwd ?? session.dir });
   const multiplexerStatus = !multiplexer ? ""
     : paneSummary?.blocked ? t("sidebar.session.multiplexer.herdr_blocked", { count: paneSummary.blocked })
       : paneSummary?.working ? t("sidebar.session.multiplexer.herdr_working", { count: paneSummary.working })
@@ -169,7 +161,9 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
       {multiplexerLabel}
     </span>
   ) : null;
+  // "Pending" is already said by the hollow dot and the muted title.
   const connectionPhase = sshCardConnectionPhase(session);
+  const connectionBadge = connectionPhase && connectionPhase !== "pending" ? connectionPhase : null;
   const connectionTone = connectionPhase ? sshConnectionPhaseTone(connectionPhase) : null;
   const accessibleLabel = dedupeConsecutiveLabelParts([
     primary,
@@ -271,7 +265,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
       data-session-card-id={session.id}
       onContextMenu={handleContextMenu}
       className="session-card session-card-impl-div"
-      
+      data-started={started ? undefined : "false"}
     >
 
       {!editing && (
@@ -300,7 +294,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
       {onClose && (
         <Tooltip
           label={confirmClose ? t("destructive.confirm_again.close") : closeLabel}
-          style={{ position: "absolute", top: 6, right: 6, zIndex: 2 }}
+          style={{ position: "absolute", top: "50%", right: 4, transform: "translateY(-50%)", zIndex: 2 }}
         >
         <button
           type="button"
@@ -324,93 +318,77 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
       )}
 
       <div className="session-card-content" style={{ pointerEvents: editing ? "auto" : "none" }}>
-        <SessionIcon session={session} />
+        <SessionLead session={session} started={started} />
 
-        <div className="session-card-impl-div-2">
-          {/* 行1: 标题；置顶是用户意图不是状态，视觉降到最低 */}
-          <div className="session-card-impl-div-3">
-            {session.pinned && (
-              <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-impl-span"><Icon icon={PushPin} size={11} weight="bold" /></span>
-            )}
-            {inSplit && (
-              <span title={t("sidebar.session.in_split")} aria-label={t("sidebar.session.in_split")} className="session-card-split-badge"><Icon icon={SquareSplitHorizontal} size={11} /></span>
-            )}
-            {editing ? (
-              <input
-                className="ui-native-control session-card-impl-input"
-                ref={inputRef}
-                value={editValue}
-                aria-label={t("sidebar.session.rename")}
-                onChange={(e) => setEditValue(e.target.value)}
-                onBlur={commitRename}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
-                    e.stopPropagation();
-                    return;
-                  }
-                  if (e.key === "Enter") commitRename();
-                  if (e.key === "Escape") {
-                    setEditValue(session.customTitle ?? primary);
-                    setEditing(false);
-                    useSessionsStore.getState().stopRenaming();
-                  }
-                  e.stopPropagation();
-                }}
-                onClick={(e) => e.stopPropagation()}
-                
-              />
-            ) : (
-              <span
-                onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
-                className="session-card-title"
-                style={{
-                  fontWeight: session.unread ? 700 : active ? 600 : 500,
-                  fontFamily: isCommand ? "var(--font-mono)" : "var(--font-ui)",
-                }}
-              >
-                {primary}
-              </span>
-            )}
-            {readerDirty && (
-              <span
-                title={t("sidebar.session.unsaved")}
-                aria-label={t("sidebar.session.unsaved")}
-                className="session-card-impl-span-2"
-              >
-                ●
-              </span>
-            )}
-            {!autoTitled && multiplexerBadge}
-            {connectionPhase && connectionTone && (
-              <span
-                className="session-card-meta-badge session-card-connection"
-                style={{
-                  ...CONNECTION_TONE_COLORS[connectionTone],
-                }}
-              >
-                {t(`connection.phase.${connectionPhase}`)}
-              </span>
-            )}
-          </div>
-
-          {autoTitled && multiplexerBadge && (
-            <div className="session-card-impl-div-4">{multiplexerBadge}</div>
+        <div className="session-card-impl-div-3">
+          {session.pinned && (
+            <span title={t("sidebar.session.pinned")} aria-label={t("sidebar.session.pinned")} className="session-card-impl-span"><Icon icon={PushPin} size={11} weight="bold" /></span>
           )}
-          {(cwdLabel || activity) && (
-            <div className="session-card-impl-div-4">
-              {cwdLabel && (
-                <span className="session-card-impl-span-4">
-                  {cwdLabel}
-                </span>
-              )}
-              {activity && (
-                <span data-session-activity className="session-card-impl-span-5">
-                  {cwdLabel ? `· ${activity}` : activity}
-                </span>
-              )}
-            </div>
+          {inSplit && (
+            <span title={t("sidebar.session.in_split")} aria-label={t("sidebar.session.in_split")} className="session-card-split-badge"><Icon icon={SquareSplitHorizontal} size={11} /></span>
+          )}
+          {editing ? (
+            <input
+              className="ui-native-control session-card-impl-input"
+              ref={inputRef}
+              value={editValue}
+              aria-label={t("sidebar.session.rename")}
+              onChange={(e) => setEditValue(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                  e.stopPropagation();
+                  return;
+                }
+                if (e.key === "Enter") commitRename();
+                if (e.key === "Escape") {
+                  setEditValue(session.customTitle ?? primary);
+                  setEditing(false);
+                  useSessionsStore.getState().stopRenaming();
+                }
+                e.stopPropagation();
+              }}
+              onClick={(e) => e.stopPropagation()}
+              
+            />
+          ) : (
+            <span
+              onDoubleClick={(e) => { e.stopPropagation(); startRename(); }}
+              className="session-card-title"
+              style={{
+                fontWeight: session.unread ? 700 : active ? 600 : 500,
+                fontFamily: isCommand ? "var(--font-mono)" : "var(--font-ui)",
+              }}
+            >
+              {primary}
+            </span>
+          )}
+          {readerDirty && (
+            <span
+              title={t("sidebar.session.unsaved")}
+              aria-label={t("sidebar.session.unsaved")}
+              className="session-card-impl-span-2"
+            >
+              ●
+            </span>
+          )}
+          {multiplexerBadge}
+          {connectionBadge && connectionTone && (
+            <span
+              className="session-card-meta-badge session-card-connection"
+              style={{
+                ...CONNECTION_TONE_COLORS[connectionTone],
+              }}
+            >
+              {t(`connection.phase.${connectionBadge}`)}
+            </span>
           )}
         </div>
+        {(activity || rowPath) && (
+          <span className="session-row-path" data-session-activity={activity ? "" : undefined}>
+            {[activity, rowPath].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </div>
 
       {confirmClose && (

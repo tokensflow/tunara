@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { useUIStore } from "@/state/ui";
+import { DEFAULT_SETTINGS, sanitizeChromeFade, useUIStore } from "@/state/ui";
+import { useChromeFade } from "@/app/useChromeFade";
+import { EverydayAppearance } from "@/ui/overlays/settings/EverydayAppearance";
 import { useNativeContextMenuGuard } from "@/app/useNativeContextMenuGuard";
 import { Titlebar } from "@/ui/Titlebar";
 import { CommandPalette } from "@/ui/overlays/CommandPalette";
@@ -125,4 +127,44 @@ test("command palette keeps mouse-free terminal recovery actions", () => {
   expect(screen.getByText("Safe paste into terminal")).toBeTruthy();
   fireEvent.change(input, { target: { value: "Open terminal shortcut menu" } });
   expect(screen.getByText("Open terminal shortcut menu")).toBeTruthy();
+});
+
+function ChromeFadeHarness() {
+  useChromeFade();
+  return null;
+}
+
+test("Chrome Fade defaults to Soft Mist, projects onto <html> and wakes while an overlay is open", () => {
+  expect(DEFAULT_SETTINGS.chromeFade).toBe("mist");
+  expect(sanitizeChromeFade("bogus")).toBe("mist");
+  useUIStore.setState({ chromeFade: "mist", overlay: null });
+  render(<ChromeFadeHarness />);
+  const root = document.documentElement;
+  expect(root.dataset.chromeFade).toBe("mist");
+  expect(root.dataset.chromeAwake).toBeUndefined();
+
+  act(() => useUIStore.getState().setOverlay("command-palette"));
+  expect(root.dataset.chromeAwake).toBe("");
+  act(() => useUIStore.getState().setOverlay(null));
+  expect(root.dataset.chromeAwake).toBeUndefined();
+
+  act(() => useUIStore.getState().setChromeFade("zen"));
+  expect(root.dataset.chromeFade).toBe("zen");
+  act(() => useUIStore.getState().setChromeFade("nonsense" as never));
+  expect(root.dataset.chromeFade).toBe("mist");
+});
+
+test("Settings → Appearance switches Chrome Fade between its three modes", async () => {
+  useUIStore.setState({ chromeFade: "mist" });
+  render(<EverydayAppearance />);
+  const group = screen.getByRole("radiogroup", { name: "Chrome fade" });
+  const options = within(group).getAllByRole("radio").map((radio) => radio.textContent);
+  expect(options).toEqual(["Soft Mist", "Pure Zen", "Off"]);
+  expect(within(group).getByRole("radio", { name: "Soft Mist" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(within(group).getByRole("radio", { name: "Off" }));
+  expect(useUIStore.getState().chromeFade).toBe("off");
+  fireEvent.click(within(group).getByRole("radio", { name: "Pure Zen" }));
+  expect(useUIStore.getState().chromeFade).toBe("zen");
+  act(() => useUIStore.getState().resetAppearance());
+  expect(useUIStore.getState().chromeFade).toBe("mist");
 });

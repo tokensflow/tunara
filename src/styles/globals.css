@@ -765,11 +765,12 @@ select.ui-control {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 12px 6px 16px;
+  gap: 2px;
+  min-height: 38px;
+  padding: 4px 10px 4px 14px;
 }
 .sidebar-new-terminal h2 {
+  flex: 1;
   margin: 0;
   min-width: 0;
   overflow: hidden;
@@ -815,7 +816,9 @@ select.ui-control {
 .sidebar-new-terminal > div > :has([aria-haspopup]),
 .sidebar-new-terminal > div > [aria-haspopup] { order: 2; }
 .sidebar-new-terminal button[aria-haspopup] { width: 20px; }
+.sidebar-search-toggle[aria-pressed="true"] { color: var(--c-accent-text); }
 .sidebar-search {
+  animation: sidebarFilterIn var(--dur-base) var(--ease-out);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1420,12 +1423,13 @@ select.ui-control {
 .explorer-path-input[aria-invalid="true"] { border-color: var(--c-error); }
 .explorer-breadcrumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
 /* Every ancestor keeps a complete target; long names share the remaining space. */
-.explorer-breadcrumb:not(:last-child) { min-width: 34px; }
+.explorer-breadcrumb:not(:last-child) { min-width: 34px; flex-shrink: 100; }
 .explorer-breadcrumb:last-child { min-width: 24px; }
-/* Remote actions need their own track before they squeeze ancestor hit targets.
-   The path row also carries the hover-only refresh/edit actions; on their own
-   row they left an empty band between the toolbar and the path. */
-@container file-explorer (max-width: 520px) {
+/* One row: path on the left, history and tools on the right. Only a very
+   narrow panel moves the path onto its own line. */
+.explorer-nav-tools { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
+/* SSH adds four tools; below 360px the path takes its own line so every crumb keeps a full target. */
+@container file-explorer (max-width: 360px) {
   .explorer-nav[data-remote] { flex-wrap: wrap; row-gap: 4px; }
   .explorer-nav[data-remote] :is(.explorer-breadcrumbs, .explorer-path-input) {
     order: 1;
@@ -1433,9 +1437,12 @@ select.ui-control {
   }
   .explorer-nav[data-remote] .explorer-breadcrumbs { margin-block: 0; }
   .explorer-nav[data-remote] .explorer-nav-actions { order: 2; }
+  .explorer-nav[data-remote] .explorer-nav-tools { order: 3; }
 }
+.explorer-nav-tools .panel-icon-button { width: 26px; }
 @container file-explorer (max-width: 320px) {
   .explorer-nav { flex-wrap: wrap; row-gap: 4px; }
+  .explorer-nav-tools { order: 2; }
   .explorer-breadcrumbs,
   .explorer-path-input { order: 1; flex: 1 1 calc(100% - var(--h-titlebar-control) * 2 - 6px); }
   .explorer-breadcrumbs { margin-block: 0; }
@@ -1678,7 +1685,7 @@ select.ui-control {
   font-variant-numeric: tabular-nums;
 }
 .explorer-listing-grid {
-  --explorer-listing-columns: minmax(0, 1fr) minmax(42px, 92px) 54px;
+  --explorer-listing-columns: minmax(0, 1fr) 58px 64px;
   display: grid;
   grid-template-columns: var(--explorer-listing-columns);
   column-gap: 4px;
@@ -1686,8 +1693,45 @@ select.ui-control {
   text-align: left;
 }
 .explorer-listing-grid[data-selectable="true"] {
-  --explorer-listing-columns: 20px minmax(0, 1fr) minmax(42px, 92px) 54px;
+  --explorer-listing-columns: 20px minmax(0, 1fr) 58px 64px;
 }
+.explorer-listing-row { position: relative; }
+.explorer-listing-size { min-width: 0; }
+.explorer-listing-row .explorer-listing-size {
+  color: var(--c-text-5);
+  font: var(--fs-meta) var(--font-mono);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity var(--dur-workspace) var(--ease-out);
+}
+.explorer-listing-header .explorer-listing-size .explorer-sort-button {
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+  margin-inline-start: auto;
+}
+/* Row actions float over the size and date columns instead of reserving one. */
+.explorer-listing-row .explorer-listing-actions {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--sp-1);
+  align-items: center;
+}
+.explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row :is(.explorer-listing-size, .explorer-listing-modified) { opacity: 0; }
+.explorer-footer {
+  flex-shrink: 0;
+  padding: 4px var(--sp-3) 6px;
+  border-top: 1px solid var(--c-border-3);
+  color: var(--c-text-6);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--dur-workspace) var(--ease-out), opacity var(--dur-workspace) var(--ease-out);
+}
+.file-explorer:hover .explorer-footer { color: var(--c-text-5); }
+.explorer-footer[data-drop-active] { color: var(--c-accent-text); }
 .explorer-listing-header {
   height: 24px;
   padding: 0 var(--sp-1) 0 var(--sp-2);
@@ -1782,35 +1826,13 @@ button.explorer-listing-action {
 }
 .explorer-state-shell .panel-state { width: min(100%, 280px); }
 .file-explorer[data-no-mtime] .explorer-listing-modified { display: none; }
-.file-explorer[data-no-mtime] .explorer-listing-grid { --explorer-listing-columns: minmax(0, 1fr) 54px; }
-.file-explorer[data-no-mtime] .explorer-listing-grid[data-selectable="true"] { --explorer-listing-columns: 20px minmax(0, 1fr) 54px; }
-.file-explorer[data-no-mtime] .explorer-listing-row .explorer-listing-actions { display: flex; position: static; }
-/* Narrow panels (the default is 320px) keep a compact Modified column in every
-   row; row actions replace the date while the row is hovered or focused. */
-@container file-explorer (max-width: 360px) {
-  .explorer-listing-grid {
-    --explorer-listing-columns: minmax(0, 1fr) auto;
-  }
-  .explorer-listing-grid[data-selectable="true"] {
-    --explorer-listing-columns: 20px minmax(0, 1fr) auto;
-  }
-  .explorer-listing-header > .explorer-listing-actions { display: none; }
-  .explorer-listing-header .explorer-listing-modified .explorer-sort-button { font-size: 10.5px; }
-  .explorer-listing-row { position: relative; }
-  .explorer-listing-row .explorer-listing-modified {
-    font-size: 10.5px;
-    transition: opacity var(--dur-workspace) var(--ease-out);
-  }
-  /* The actions float over the date instead of taking a column, so they keep
-     their place for keyboard and assistive tech and never shift the row. The
-     buttons stay transparent and click-through until the row is hovered. */
-  .explorer-listing-row .explorer-listing-actions {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: var(--sp-1);
-    align-items: center;
-  }
-  .explorer-tree-node:is(:hover, :focus-within) > .explorer-listing-row .explorer-listing-modified { opacity: 0; }
+.file-explorer[data-no-mtime] .explorer-listing-grid { --explorer-listing-columns: minmax(0, 1fr) 58px; }
+.file-explorer[data-no-mtime] .explorer-listing-grid[data-selectable="true"] { --explorer-listing-columns: 20px minmax(0, 1fr) 58px; }
+/* Very narrow panels drop the Size column; name and date still share the row. */
+@container file-explorer (max-width: 300px) {
+  .explorer-listing-grid { --explorer-listing-columns: minmax(0, 1fr) 64px; }
+  .explorer-listing-grid[data-selectable="true"] { --explorer-listing-columns: 20px minmax(0, 1fr) 64px; }
+  .explorer-listing-size { display: none; }
 }
 .explorer-tree-node {
   overflow: visible;
@@ -2851,11 +2873,48 @@ select:focus-visible {
   .ssh-host-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Compact single-line session row: dot, name, then the cwd right-aligned.
+   Hovering swaps the cwd for the close action instead of reserving a gutter. */
 .session-card {
-  min-height: 42px;
-  padding: 10px;
+  min-height: 30px;
+  padding: 5px 8px 5px 10px;
 }
-.session-card:has(.session-card-close) { padding-inline-end: 34px; }
+.session-row-lead {
+  position: relative;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+}
+.session-row-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.session-row-dot[data-tone="live"] { background: var(--c-success); }
+.session-row-dot[data-tone="idle"] { border: 1px solid var(--c-text-6); background: transparent; }
+.session-row-dot[data-tone="warn"] { background: var(--c-state-warn); }
+.session-row-dot[data-tone="err"] { background: var(--c-state-err); }
+.session-row-dot[data-tone="unread"] { background: var(--c-text-4); }
+.session-row-dot[data-tone="attention"] { background: var(--c-accent); animation: attentionIn var(--dur-slow) var(--ease-out); }
+.session-row-lead .session-state-dot--overlay { width: 6px; height: 6px; right: -2px; bottom: -1px; }
+.session-row-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-6);
+  font: var(--fs-meta) / 1.3 var(--font-mono);
+  text-align: end;
+  transition: opacity var(--dur-workspace) var(--ease-out);
+}
+.session-card:has(.session-card-close):is(:hover, :focus-within) .session-row-path,
+.session-card:has(.session-card-close[data-confirm="true"]) .session-row-path { opacity: 0; }
+.session-card[data-started="false"] .session-card-title { color: var(--c-text-5); }
 .session-state-dot {
   width: var(--dot-sm);
   height: var(--dot-sm);
@@ -3263,4 +3322,91 @@ html[data-window-translucent] .scroll-fade-y:not(:is(.overlay-sheet, .overlay-pa
     height: auto !important;
     min-height: var(--h-btn-sm);
   }
+}
+
+@keyframes sidebarFilterIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Chrome Fade (Settings → Appearance). Each region recedes on its own and
+   wakes on hover or keyboard focus inside it; an open overlay or menu wakes
+   every region. Mist dims, Zen hides; Off leaves this block inert. */
+html[data-chrome-fade="zen"] { --chrome-sleep-delay: var(--delay-chrome-sleep); }
+:is(html[data-chrome-fade="mist"], html[data-chrome-fade="zen"]) :is(
+  .titlebar-leading, .titlebar-search, .titlebar-trailing,
+  .tunara-statusbar,
+  .sidebar-new-terminal > *, .sidebar-session-list, .sidebar-hosts-section, .dir-group-header-span-7,
+  .inspector-toolbar .workspace-reveal-action, .inspector-tab, .explorer-nav-tools, .explorer-nav-actions,
+  .explorer-breadcrumbs, .explorer-listing-header, .explorer-listing-size, .explorer-listing-modified,
+  .explorer-footer, .file-explorer [role="tree"]
+) {
+  transition-property: opacity, background-color, border-color, box-shadow;
+  transition-duration: var(--dur-chrome-wake);
+  transition-timing-function: var(--ease-out);
+}
+/* A region sleeps while the pointer and focus are elsewhere and nothing overlays the workspace. */
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-titlebar:not(:hover, :focus-within) :is(.titlebar-leading, .titlebar-search, .titlebar-trailing) {
+  opacity: .22;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-statusbar:not(:hover, :focus-within) {
+  opacity: .2;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .sidebar-new-terminal > :not(h2) {
+  opacity: .2;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) :is(.sidebar-new-terminal > h2, .sidebar-session-list) {
+  opacity: .65;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .dir-group-header-span-7 {
+  opacity: .3;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .sidebar-hosts-section {
+  opacity: .2;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) :is(.inspector-toolbar .workspace-reveal-action, .explorer-nav-tools, .explorer-nav-actions, .explorer-listing-header, .explorer-footer) {
+  opacity: .18;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) .inspector-tab:not([data-active="true"]) {
+  opacity: .5;
+}
+html[data-chrome-fade="mist"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) :is(.explorer-breadcrumbs, .file-explorer [role="tree"]) {
+  opacity: .68;
+}
+/* Zen hides the chrome after a short pause; the sidebar becomes a plain text list. */
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-titlebar:not(:hover, :focus-within) :is(.titlebar-leading, .titlebar-search, .titlebar-trailing),
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-statusbar:not(:hover, :focus-within),
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) :is(.sidebar-new-terminal > *, .sidebar-hosts-section, .dir-group-header-span-7),
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) :is(.inspector-toolbar .workspace-reveal-action, .inspector-tab:not([data-active="true"]), .explorer-nav-tools, .explorer-nav-actions, .explorer-listing-header, .explorer-listing-size, .explorer-listing-modified, .explorer-footer) {
+  opacity: 0;
+  transition-delay: var(--chrome-sleep-delay);
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .sidebar-session-list,
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) :is(.explorer-breadcrumbs, .file-explorer [role="tree"]) {
+  opacity: .45;
+  transition-delay: var(--chrome-sleep-delay);
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .session-card {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transition-delay: var(--chrome-sleep-delay);
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) {
+  border-color: transparent;
+  box-shadow: none;
+  transition: border-color var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay), box-shadow var(--dur-chrome-wake) var(--ease-out) var(--chrome-sleep-delay);
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) .inspector-root {
+  background: transparent !important;
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) .inspector-toolbar {
+  border-bottom-color: transparent;
+}
+/* Without the panel fill the scroll-shadow covers would show as bands, as over glass. */
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-panel:not(:hover, :focus-within) .file-explorer > .scroll-fade-y {
+  background: none;
+}
+html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .session-row-dot:not([data-tone="attention"]) {
+  opacity: 0;
 }

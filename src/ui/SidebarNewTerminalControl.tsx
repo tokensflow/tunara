@@ -3,16 +3,20 @@ import { useUIStore } from "@/state/ui";
 import { useState } from "react";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
-import { CaretDown, Icon, Plus } from "@/ui/icons";
+import { CaretDown, Icon, MagnifyingGlass, Plus } from "@/ui/icons";
 
 interface SidebarNewTerminalControlProps {
   onNewTerminal: () => void;
   onNewTerminalInDirectory?: () => void;
+  searchOpen?: boolean;
+  onToggleSearch?: () => void;
 }
 
 export function SidebarNewTerminalControl({
   onNewTerminal,
   onNewTerminalInDirectory,
+  searchOpen = false,
+  onToggleSearch,
 }: SidebarNewTerminalControlProps) {
   const t = useT();
   const [menu, setMenu] = useState<{ items: MenuEntry[]; position: { x: number; y: number } } | null>(null);
@@ -59,6 +63,20 @@ export function SidebarNewTerminalControl({
           </button>
           </Tooltip>
         </div>
+        {onToggleSearch && (
+          <Tooltip label={t("sidebar.search.toggle")}>
+            <button
+              type="button"
+              className="sidebar-search-toggle"
+              onClick={onToggleSearch}
+              aria-label={t("sidebar.search.toggle")}
+              aria-pressed={searchOpen}
+              aria-controls="sidebar-session-filter"
+            >
+              <Icon icon={MagnifyingGlass} size={13} />
+            </button>
+          </Tooltip>
+        )}
       </div>
       {menu && <ContextMenu items={menu.items} position={menu.position} align="end" onClose={() => setMenu(null)} />}
     </>

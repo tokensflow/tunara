@@ -215,6 +215,9 @@
   --dur-instant: 60ms;   /* hover colour/opacity nudges */
   --dur-fast: 120ms;     /* press, menu/tooltip entrance, colour transitions */
   --dur-workspace: 150ms;
+  /* Chrome Fade: a region wakes in --dur-chrome-wake; Zen waits --delay-chrome-sleep before hiding it again. */
+  --dur-chrome-wake: 180ms;
+  --delay-chrome-sleep: 550ms;
   --dur-base: 160ms;     /* overlay/palette entrance, expand arrows, panel slide */
   --dur-slow: 220ms;     /* only: sidebar/panel drawers, large layout shifts */
   --dur-loading: 1200ms; /* loading pulse period (the only allowed infinite) */
@@ -384,6 +387,7 @@ html[data-reduce-motion] {
   --dur-instant: 0ms;
   --dur-fast: 0ms;
   --dur-workspace: 0ms;
+  --dur-chrome-wake: 0ms;
   --dur-base: 0ms;
   --dur-slow: 0ms;
   --motion-distance-sm: 0px;
@@ -601,8 +605,8 @@ html[data-reduce-motion] {
   content: "";
   position: absolute;
   left: 2px;
-  top: 12px;
-  bottom: 12px;
+  top: 8px;
+  bottom: 8px;
   width: 2.5px;
   border-radius: var(--r-pill);
   background: var(--c-accent);

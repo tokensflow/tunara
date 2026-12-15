@@ -54,6 +54,13 @@ const REMOVED_TERMINAL_THEMES = [
 ] as const;
 
 export type CursorStyle = "bar" | "block" | "underline";
+/** How workspace chrome recedes while the pointer is elsewhere: soft mist, pure zen, or always on. */
+export type ChromeFade = "mist" | "zen" | "off";
+export const CHROME_FADE_MODES: readonly ChromeFade[] = ["mist", "zen", "off"];
+
+export function sanitizeChromeFade(raw: unknown): ChromeFade {
+  return CHROME_FADE_MODES.includes(raw as ChromeFade) ? raw as ChromeFade : "mist";
+}
 export type MainSurface = "terminal" | "ssh-hosts";
 export type { SplitState } from "@/modules/session/split-layout";
 
@@ -83,6 +90,7 @@ export interface AppearanceSettings {
   terminalRenderer: TerminalRendererPreference;
   backgroundOpacity: number;
   backgroundBlur: boolean;
+  chromeFade: ChromeFade;
   keybindings: KeybindingConfig;
   language: Language;
   globalShortcut: string;
@@ -117,8 +125,8 @@ export const DEFAULT_SETTINGS: Readonly<AppearanceSettings> = {
   fontLigatures: false,
   nerdFontFallback: true,
   scrollback: DEFAULT_SCROLLBACK,
-  sidebarWidth: 272,
-  panelWidth: 320,
+  sidebarWidth: 320,
+  panelWidth: 377,
   externalEditor: "vscode",
   bellNotification: true,
   terminalClipboardWrite: false,
@@ -130,6 +138,7 @@ export const DEFAULT_SETTINGS: Readonly<AppearanceSettings> = {
   terminalRenderer: DEFAULT_TERMINAL_RENDERER,
   backgroundOpacity: 1,
   backgroundBlur: false,
+  chromeFade: "mist",
   keybindings: { ...DEFAULT_KEYBINDINGS },
   language: "system",
   globalShortcut: "CmdOrCtrl+Shift+T",
@@ -204,6 +213,7 @@ function sanitizeConfig(config: RawTunaraConfig | undefined): AppearanceSettings
     terminalRenderer: sanitizeTerminalRendererPreference(raw?.terminal_renderer),
     backgroundOpacity: sanitizeBackgroundOpacity(raw?.background_opacity),
     backgroundBlur: typeof raw?.background_blur === "boolean" ? raw.background_blur : DEFAULT_SETTINGS.backgroundBlur,
+    chromeFade: sanitizeChromeFade(raw?.chrome_fade),
     keybindings: sanitizeKeybindings(config?.keybindings),
     language: isLanguage(raw?.language) ? raw.language : DEFAULT_SETTINGS.language,
     globalShortcut: typeof raw?.global_shortcut === "string" ? raw.global_shortcut : DEFAULT_SETTINGS.globalShortcut,
@@ -239,6 +249,7 @@ function settingsToRawConfig(s: AppearanceSettings): RawTunaraConfig {
       terminal_renderer: s.terminalRenderer,
       background_opacity: s.backgroundOpacity,
       background_blur: s.backgroundBlur,
+      chrome_fade: s.chromeFade,
       language: s.language,
       global_shortcut: s.globalShortcut,
     },
@@ -429,6 +440,7 @@ interface UIState extends AppearanceSettings {
   setTerminalRenderer: (renderer: TerminalRendererPreference) => void;
   setBackgroundOpacity: (opacity: number) => void;
   setBackgroundBlur: (enabled: boolean) => void;
+  setChromeFade: (mode: ChromeFade) => void;
   setWindowMaterial: (material: "solid" | "glass") => void;
   resetAppearance: () => void;
   setLanguage: (lang: Language) => void;
@@ -737,6 +749,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
       ? { backgroundOpacity: s.backgroundOpacity < 1 ? s.backgroundOpacity : GLASS_BACKGROUND_OPACITY, backgroundBlur: true }
       : { backgroundOpacity: 1 }),
     setBackgroundBlur: (backgroundBlur) => set({ backgroundBlur: backgroundBlur === true }),
+    setChromeFade: (chromeFade) => set({ chromeFade: sanitizeChromeFade(chromeFade) }),
     resetAppearance: () => set({
       theme: DEFAULT_SETTINGS.theme,
       accent: DEFAULT_SETTINGS.accent,
@@ -751,6 +764,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
       panelWidth: DEFAULT_SETTINGS.panelWidth,
       backgroundOpacity: DEFAULT_SETTINGS.backgroundOpacity,
       backgroundBlur: DEFAULT_SETTINGS.backgroundBlur,
+      chromeFade: DEFAULT_SETTINGS.chromeFade,
     }),
     setLanguage: (language) => {
       const next = isLanguage(language) ? language : DEFAULT_SETTINGS.language;
@@ -800,7 +814,7 @@ useUIStore.subscribe(
   { equalityFn: (a, b) => a.every((value, index) => value === b[index]) },
 );
 
-const PERSIST_KEYS: (keyof AppearanceSettings)[] = ["downloadMaxFiles", "downloadMaxFileBytes", "downloadMaxTotalBytes", "theme", "accent", "terminalTheme", "cursorStyle", "cursorBlink", "fontSize", "fontFamily", "defaultTerminalFolder", "fontLigatures", "nerdFontFallback", "scrollback", "sidebarWidth", "panelWidth", "externalEditor", "bellNotification", "terminalClipboardWrite", "terminalScreenReaderMode", "terminalHostModifier", "terminalOptionAsMeta", "terminalRenderer", "backgroundOpacity", "backgroundBlur", "keybindings", "language", "globalShortcut"];
+const PERSIST_KEYS: (keyof AppearanceSettings)[] = ["downloadMaxFiles", "downloadMaxFileBytes", "downloadMaxTotalBytes", "theme", "accent", "terminalTheme", "cursorStyle", "cursorBlink", "fontSize", "fontFamily", "defaultTerminalFolder", "fontLigatures", "nerdFontFallback", "scrollback", "sidebarWidth", "panelWidth", "externalEditor", "bellNotification", "terminalClipboardWrite", "terminalScreenReaderMode", "terminalHostModifier", "terminalOptionAsMeta", "terminalRenderer", "backgroundOpacity", "backgroundBlur", "chromeFade", "keybindings", "language", "globalShortcut"];
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let configPersistQueue = Promise.resolve();

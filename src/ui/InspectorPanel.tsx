@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useCallback,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -25,7 +26,8 @@ import {
   PanelLoadingState,
 } from "./shared";
 import { DotsThree, GitBranch, Icon } from "@/ui/icons";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu, type MenuEntry } from "./ContextMenu";
+import { InspectorMenuSlot, type InspectorMenuItems } from "./inspector-menu-slot";
 import { WorkspaceSourceChip } from "./WorkspaceSource";
 import { currentWorkspaceWorktree } from "@/modules/git/workspace-context";
 import { focusTabById, resolveRovingTabId, tabIdFromEventTarget } from "./lib/tab-list-navigation";
@@ -141,7 +143,7 @@ function useInspectorPaneCwd(session: Session) {
   )?.focusedCwd ?? null;
 }
 
-function SessionFileExplorer({ session, active, remoteHostTitle }: { session: Session; active: boolean; remoteHostTitle?: string }) {
+function SessionFileExplorer({ session, active }: { session: Session; active: boolean }) {
   const paneCwd = useInspectorPaneCwd(session);
   const live = session.connection?.phase === "ready";
   return (
@@ -154,7 +156,6 @@ function SessionFileExplorer({ session, active, remoteHostTitle }: { session: Se
       transportGeneration={live ? session.transportGeneration : undefined}
       remote={Boolean(session.remote)}
       remoteHost={session.remote ? `${session.remote.user}@${session.remote.host}` : undefined}
-      remoteHostTitle={remoteHostTitle}
     />
   );
 }
@@ -177,6 +178,9 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
   const tabListRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  // The active view's actions (e.g. remote Files) share this one "···" menu.
+  const [viewMenuItems, setViewMenuItems] = useState<InspectorMenuItems | null>(null);
+  const registerViewMenu = useCallback((items: InspectorMenuItems | null) => setViewMenuItems(() => items), []);
   const hasPreviewSource = hasActivePreviewSource(session.previewSources);
   const transferCount = useTransferStore((s) => {
     const aggregate = s.aggregateBySession.get(session.id);
@@ -239,6 +243,12 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
     return () => observer.disconnect();
   }, [filesOnly, primaryKey, tab]);
   const menuTabs = [...navigation.primary.filter((id) => overflowTabs.includes(id)), ...navigation.secondary];
+  const viewMenu = tab === "files" ? viewMenuItems : null;
+  const menuItems = (): MenuEntry[] => {
+    const tabItems: MenuEntry[] = menuTabs.map((id) => ({ id, label: t(INSPECTOR_TAB_DESCRIPTORS[id].titleKey), action: () => selectTab(id) }));
+    const viewItems = viewMenu?.() ?? [];
+    return viewItems.length && tabItems.length ? [...viewItems, null, ...tabItems] : [...viewItems, ...tabItems];
+  };
 
   useTabIndicator(tabListRef, indicatorRef, tab);
 
@@ -280,6 +290,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
 
   return (
     <div
+      className="inspector-root"
       style={{
         width: "100%",
         background: "var(--c-workspace-tools)",
@@ -317,7 +328,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
           <span ref={indicatorRef} className="inspector-tab-indicator" aria-hidden="true" />
         </div>
 
-        {!filesOnly && menuTabs.length > 0 && (
+        {!filesOnly && (menuTabs.length > 0 || viewMenu) && (
           <PanelIconButton
             className="workspace-reveal-action"
             aria-label={t("inspector.more")}
@@ -346,7 +357,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
 
       {menu && <ContextMenu
         position={menu}
-        items={menuTabs.map((id) => ({ id, label: t(INSPECTOR_TAB_DESCRIPTORS[id].titleKey), action: () => selectTab(id) }))}
+        items={menuItems()}
         onClose={() => setMenu(null)}
       />}
       {showContextBar && (
@@ -386,14 +397,16 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
         aria-describedby={showScopeDescription ? "inspector-scope-description" : undefined}
         className="inspector-panel-content"
       >
+        <InspectorMenuSlot.Provider value={filesOnly ? null : registerViewMenu}>
         {fileSessions.map((fileSession) => {
           const active = tab === "files" && fileSession.id === session.id;
           return (
             <Activity key={fileSession.id} mode={active ? "visible" : "hidden"}>
-              <SessionFileExplorer session={fileSession} active={active} remoteHostTitle={active ? scopeTitle : undefined} />
+              <SessionFileExplorer session={fileSession} active={active} />
             </Activity>
           );
         })}
+        </InspectorMenuSlot.Provider>
         {tab !== "files" && <div
           key={`${tab}:${inspectorScope.key}`}
           data-scope-key={inspectorScope.key}

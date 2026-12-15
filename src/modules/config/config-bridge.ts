@@ -27,6 +27,7 @@ export interface RawAppearanceConfig {
   terminal_renderer: string;
   background_opacity: number;
   background_blur: boolean;
+  chrome_fade?: string;
   language: string;
   global_shortcut: string;
 }

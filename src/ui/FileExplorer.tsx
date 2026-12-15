@@ -60,6 +60,7 @@ import { ExplorerEntryName } from "./file-explorer/entry-name";
 import { fileKindTint } from "./file-explorer/file-kind";
 import {
   compactRelativePath,
+  formatEntrySize,
   formatModifiedTime,
   joinPath,
   nextOperationId,
@@ -107,7 +108,6 @@ interface FileExplorerProps {
   /** Stable transport identity while the physical SSH PTY is unavailable. */
   remote?: boolean;
   remoteHost?: string;
-  remoteHostTitle?: string;
 }
 
 export function FileExplorer({
@@ -118,7 +118,6 @@ export function FileExplorer({
   transportGeneration,
   remote = remotePtyId !== undefined,
   remoteHost,
-  remoteHostTitle,
 }: FileExplorerProps) {
   recordFrontendPerf("renders");
   const t = useT();
@@ -1249,6 +1248,7 @@ export function FileExplorer({
           </span>
           <ExplorerEntryName name={node.entry.name} />
         </span>
+        <span className="explorer-listing-size">{formatEntrySize(node.entry)}</span>
         <span className="explorer-listing-modified">{formatModifiedTime(node.entry.mtime)}</span>
         {!remoteDisconnected && (
           <div className="explorer-listing-actions">
@@ -1309,7 +1309,7 @@ export function FileExplorer({
   function changeSort(key: SortKey) {
     setSort((current) => current.key === key
       ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
-      : { key, direction: key === "modified" ? "desc" : "asc" });
+      : { key, direction: key === "name" ? "asc" : "desc" });
   }
 
   function renderSearchRow(row: SearchRow) {
@@ -1438,7 +1438,6 @@ export function FileExplorer({
         breadcrumbRoot={breadcrumbRoot}
         breadcrumbHome={isRemote ? homeDir : localHomeDir}
         sourceLabel={isRemote ? remoteHost : undefined}
-        sourceTitle={remoteHostTitle}
         onNavigate={navigateTo}
         onRefresh={refresh}
         searchToggle={!isRemote && searchToggle}
@@ -1635,12 +1634,12 @@ export function FileExplorer({
                   
                 />
               )}
-              {(["name", "modified"] as const).map((key) => {
+              {(["name", "size", "modified"] as const).map((key) => {
                 const active = sort.key === key;
-                const label = t(key === "name" ? "explorer.column.name" : "explorer.column.modified");
+                const label = t(`explorer.column.${key}`);
                 const directionLabel = t(sort.direction === "asc" ? "explorer.sort.ascending" : "explorer.sort.descending");
                 return (
-                  <div key={key} className={key === "modified" ? "explorer-listing-modified" : undefined}>
+                  <div key={key} className={key === "name" ? undefined : `explorer-listing-${key}`}>
                     <button
                       type="button"
                       onClick={() => changeSort(key)}
@@ -1657,7 +1656,6 @@ export function FileExplorer({
                   </div>
                 );
               })}
-              <span className="explorer-listing-actions" aria-hidden="true" />
             </div>
             <div
               role="tree"
@@ -1673,6 +1671,12 @@ export function FileExplorer({
           </>
         )}
       </div>}
+      {!isSearching && hasCachedListing && listingRowCount > 0 && (
+        <div className="explorer-footer" data-drop-active={dropActive || undefined}>
+          {t("explorer.footer.count", { count: listingRowCount })}
+          {binding && !remoteDisconnected && <span className="explorer-footer-hint"> · {t("explorer.footer.drop")}</span>}
+        </div>
+      )}
 
       {active && properties?.bindingKey === treeRequestContext && binding && (
         <Modal

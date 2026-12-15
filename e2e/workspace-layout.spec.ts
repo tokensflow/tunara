@@ -1,7 +1,8 @@
 import { expect, focusedTerminalSessionId, openLocalTerminal, terminalSessionIds, test } from "./fixtures";
 
 test("a maximized split follows the reader and returns to its terminal", async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 800 });
+  // Wide enough for two terminals, the reader and the 377px Inspector to stay docked.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() => {
     const original = window.__TAURI_INTERNALS__.invoke as (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Activity } from "react";
 import { describe, expect, test, vi } from "vitest";
 import { downloadFailureKey, FileExplorer, parseUploadFailure, sortExplorerEntries, uploadFailureKey } from "@/ui/FileExplorer";
+import { formatEntrySize } from "@/ui/file-explorer/helpers";
 import { useUIStore } from "@/state/ui";
 import { useSessionsStore } from "@/state/sessions";
 import { useTransferStore } from "@/modules/ssh/transfer-store";
@@ -24,8 +25,10 @@ describe("FileExplorer directory navigation", () => {
       onGoBack={vi.fn()} onGoForward={vi.fn()} onRefresh={vi.fn()} onNavigate={navigate}
       currentPath="/srv/apps/releases/current/web" breadcrumbRoot="/" breadcrumbHome={null}
       sourceLabel="deploy@example.test" />);
-    const host = screen.getByRole("button", { name: "deploy@example.test" });
-    expect(host.getAttribute("title")).toBe("/");
+    // The trail starts at the real root; the host lives only in its tooltip.
+    expect(screen.queryByRole("button", { name: "deploy@example.test" })).toBeNull();
+    const host = screen.getAllByRole("button", { name: "/" })[0];
+    expect(host.getAttribute("title")).toBe("deploy@example.test · /");
     fireEvent.click(host);
     expect(navigate).toHaveBeenLastCalledWith("/", "out");
     const collapsed = screen.getByRole("button", { name: "…" });
@@ -586,7 +589,7 @@ describe("FileExplorer directory navigation", () => {
     expect(within(search).queryByRole("button", { name: "Refresh file list" })).toBeNull();
 
     const tools = screen.getByRole("toolbar", { name: "Remote file tools" });
-    expect(within(nav).getByTitle("deploy@example").textContent).toBe("deploy@example");
+    expect(within(nav).getByTitle("deploy@example · /").textContent).toBe("/");
     expect(within(tools).getByRole("button", { name: "Hide file search" })).toBe(toggle);
     expect(nav.contains(tools)).toBe(true);
     expect(nav.nextElementSibling).toBe(search);
@@ -618,16 +621,18 @@ describe("FileExplorer directory navigation", () => {
     expect(row?.classList.contains("explorer-listing-grid")).toBe(true);
     expect(header?.dataset.selectable).toBeUndefined();
     expect(row?.dataset.selectable).toBeUndefined();
+    // Name / Size / Modified in both; the row's actions float over its last two cells.
     expect(header?.children).toHaveLength(3);
-    expect(row?.children).toHaveLength(3);
+    expect(row?.children).toHaveLength(4);
+    expect(row?.querySelector(".explorer-listing-size")?.textContent).toBe("7 B");
     fireEvent.click(openFileActions().getByRole("menuitem", { name: "Select files" }));
     expect(header?.dataset.selectable).toBe("true");
     expect(row?.dataset.selectable).toBe("true");
     expect(header?.children).toHaveLength(4);
-    expect(row?.children).toHaveLength(4);
+    expect(row?.children).toHaveLength(5);
+    expect(header?.querySelector(".explorer-listing-size")).toBeTruthy();
     expect(header?.querySelector(".explorer-listing-modified")).toBeTruthy();
     expect(row?.querySelector(".explorer-listing-modified")).toBeTruthy();
-    expect(header?.querySelector(".explorer-listing-actions")).toBeTruthy();
     expect(row?.querySelector("button.explorer-listing-action")).toBeTruthy();
   });
 
@@ -1784,6 +1789,20 @@ describe("FileExplorer workspace files", () => {
       { name: "zeta.txt", kind: "file", size: 1, mtime: 1_000 },
       { name: "alpha.txt", kind: "file", size: 1, mtime: 1_000 },
     ], "modified", "desc").map((entry) => entry.name)).toEqual(["alpha.txt", "zeta.txt"]);
+    // Size sorts files largest-first by default, ties by name, and keeps folders on top.
+    expect(sortExplorerEntries([
+      { name: "small.log", kind: "file", size: 900, mtime: 1 },
+      { name: "src", kind: "dir", size: 4096, mtime: 1 },
+      { name: "b-big.bin", kind: "file", size: 49_152, mtime: 1 },
+      { name: "a-big.bin", kind: "file", size: 49_152, mtime: 1 },
+    ], "size", "desc").map((entry) => entry.name)).toEqual(["src", "a-big.bin", "b-big.bin", "small.log"]);
+    expect([
+      formatEntrySize({ kind: "dir", size: 4096 }),
+      formatEntrySize({ kind: "file", size: 512 }),
+      formatEntrySize({ kind: "file", size: 4300 }),
+      formatEntrySize({ kind: "file", size: 49_152 }),
+      formatEntrySize({ kind: "file", size: 1_363_149 }),
+    ]).toEqual(["--", "512 B", "4.2 KB", "48 KB", "1.3 MB"]);
   });
 
   test.each([false, true])("navigates a flat listing with history and an editable path (SSH=%s)", async (remote) => {

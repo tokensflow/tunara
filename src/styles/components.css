@@ -1171,25 +1171,6 @@ h2.markdown-heading {
 }
 
 /* src/ui/SessionCard.tsx */
-.session-icon-div {
-  position: relative;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-btn);
-  background: color-mix(in srgb, var(--c-text-3) 7%, transparent);
-}
-.session-icon-div[data-kind="ssh"] { background: var(--c-accent-bg-light); }
-.session-icon-div[data-kind="agent"] { background: color-mix(in srgb, var(--session-icon-color) 10%, transparent); }
-.session-terminal-icon {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  color: var(--c-text-4);
-}
 .session-card-select {
   position: absolute;
   inset: 0;
@@ -1215,7 +1196,7 @@ h2.markdown-heading {
 .session-card-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   position: relative;
   z-index: 1;
 }
@@ -1241,9 +1222,6 @@ h2.markdown-heading {
   color: var(--c-accent-text);
 }
 .session-card-connection { font-weight: 700; }
-.session-card:has([aria-current="page"]) .session-terminal-icon {
-  color: var(--c-accent-text);
-}
 .session-icon-span {
   font-size: var(--fs-secondary);
   font-weight: 700;
@@ -1264,11 +1242,9 @@ h2.markdown-heading {
   border-radius: var(--r-card);
   user-select: none;
 }
-.session-card-impl-div-2 {
+.session-card-impl-div-3 {
   flex: 1;
   min-width: 0;
-}
-.session-card-impl-div-3 {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1300,30 +1276,6 @@ h2.markdown-heading {
   opacity: 0.85;
   font-family: var(--font-mono);
 }
-.session-card-impl-div-4 {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  line-height: 1.3;
-  font-size: var(--fs-meta);
-  font-family: var(--font-mono);
-  color: var(--c-text-5);
-  overflow: hidden;
-}
-.session-card-impl-span-4 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1 1 48%;
-  min-width: 0;
-}
-.session-card-impl-span-5 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--c-text-4);
-}
 
 /* src/ui/SessionRemediationNotice.tsx */
 .session-remediation-notice-div {
@@ -1342,13 +1294,13 @@ h2.markdown-heading {
 }
 /* Same 12px gutter as the session list, so the search field and the cards share both edges. */
 .sidebar-div-2 {
-  padding: 0 12px 12px;
+  padding: 0 10px 8px;
 }
 .sidebar-session-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 12px 12px;
+  padding: 0 10px 10px;
 }
 .sidebar-input {
   flex: 1;
@@ -1530,13 +1482,13 @@ h2.markdown-heading {
 
 /* src/ui/SidebarSessionGroup.tsx */
 .sidebar-session-group-div {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 .sidebar-session-group-div-2 {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 4px 0 0;
+  gap: 1px;
+  margin: 2px 0 0;
   padding-left: 0;
 }
 .sidebar-session-group-div-3 {

@@ -48,6 +48,24 @@ export function sidebarCwdLabel(session: Pick<Session, "dir" | "remote">): strin
   return parts[parts.length - 1] || cwd;
 }
 
+/**
+ * Short right-aligned context for a compact sidebar row: `~` for the user's
+ * home, the full path one level below `/` (`/root`, `/tmp`), otherwise the
+ * folder name. A remote cwd that is not known yet shows nothing.
+ */
+export function sidebarRowPath(session: Pick<Session, "dir" | "remote">): string {
+  const cwd = session.remote ? knownRemoteCwd(session.dir) : session.dir.trim();
+  if (!cwd) return "";
+  const path = cwd.length > 1 ? cwd.replace(/\/+$/, "") : cwd;
+  const home = session.remote
+    ? (session.remote.user === "root" ? "/root" : session.remote.user ? `/home/${session.remote.user}` : null)
+    : path.match(/^\/(?:Users|home)\/[^/]+/)?.[0] ?? null;
+  if (home && path === home) return "~";
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length <= 1) return path;
+  return parts[parts.length - 1];
+}
+
 /** Program name of the running foreground command, e.g. `vim` for `sudo vim /etc/hosts`. */
 export function sidebarActivityLabel(session: Pick<Session, "agent" | "runState" | "lastCommand">): string {
   if (session.agent || session.runState !== "running") return "";

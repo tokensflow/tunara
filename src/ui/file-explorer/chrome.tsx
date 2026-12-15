@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { CloseIcon, PanelIconButton, RefreshIcon, SearchIcon, UploadIcon } from "../shared";
 import { ContextMenu, type MenuEntry } from "../ContextMenu";
 import { breadcrumbSegments } from "../lib/breadcrumbs";
+import { InspectorMenuSlot } from "../inspector-menu-slot";
 import { FileContentIcon, FileNameIcon } from "./icons";
 import { ArrowLeft, ArrowRight, ArrowsDownUp, BookmarkSimple, DotsThree, Icon, PencilSimple, TerminalWindow } from "@/ui/icons";
 
@@ -47,7 +48,6 @@ export function ExplorerNav({
   breadcrumbRoot,
   breadcrumbHome,
   sourceLabel,
-  sourceTitle,
   onNavigate,
   onRefresh,
   searchToggle,
@@ -63,7 +63,6 @@ export function ExplorerNav({
   breadcrumbRoot: string;
   breadcrumbHome: string | null;
   sourceLabel?: string;
-  sourceTitle?: string;
   onNavigate: (path: string, direction?: "in" | "out") => void;
   onRefresh: () => void;
   searchToggle?: ReactNode;
@@ -90,27 +89,16 @@ export function ExplorerNav({
   }
 
   const segments = breadcrumbSegments(currentPath, breadcrumbRoot, breadcrumbHome);
-  if (sourceLabel && segments[0]?.targetPath !== breadcrumbRoot) {
-    segments.unshift({ label: sourceLabel, targetPath: breadcrumbRoot });
+  // The path starts at "/" or "~"; the host only appears in the root's tooltip.
+  const hostTitle = sourceLabel;
+  // A collapsed remote trail outside home still keeps the filesystem root one click away.
+  if (sourceLabel && segments[0]?.isCollapsed && segments[0].targetPath !== breadcrumbRoot && !segments.some((seg) => seg.label === "~")) {
+    segments.unshift({ label: breadcrumbRoot, targetPath: breadcrumbRoot });
   }
 
   return (
     <>
       <nav className="explorer-nav" data-remote={tools ? "" : undefined} aria-label={t("explorer.chrome.nav")}>
-        <PanelIconButton
-          onClick={onGoBack}
-          disabled={disabled || !canGoBack}
-          title={t("explorer.go_back")}
-        >
-          <Icon icon={ArrowLeft} size={14} />
-        </PanelIconButton>
-        <PanelIconButton
-          onClick={onGoForward}
-          disabled={disabled || !canGoForward}
-          title={t("explorer.go_forward")}
-        >
-          <Icon icon={ArrowRight} size={14} />
-        </PanelIconButton>
         {editing ? (
           <input
             ref={inputRef}
@@ -155,17 +143,33 @@ export function ExplorerNav({
                   disabled={disabled || isCurrent}
                   aria-current={isCurrent ? "page" : undefined}
                   className={isCurrent ? "explorer-breadcrumb-current" : "hover-bg explorer-breadcrumb-link"}
-                  title={seg.targetPath}
+                  title={idx === 0 && hostTitle ? `${hostTitle} · ${seg.targetPath}` : seg.targetPath}
                 >
-                  {seg.targetPath === breadcrumbRoot && sourceLabel ? <span title={sourceTitle ?? sourceLabel}>{sourceLabel}</span> : seg.label}
+                  {seg.label}
                 </button>
                 {showSeparator && <span className="explorer-breadcrumb-sep" aria-hidden="true">›</span>}
               </span>
             );
           })}
         </div>}
-        {tools}
-        {searchToggle}
+        <div className="explorer-nav-tools">
+          <PanelIconButton
+            onClick={onGoBack}
+            disabled={disabled || !canGoBack}
+            title={t("explorer.go_back")}
+          >
+            <Icon icon={ArrowLeft} size={14} />
+          </PanelIconButton>
+          <PanelIconButton
+            onClick={onGoForward}
+            disabled={disabled || !canGoForward}
+            title={t("explorer.go_forward")}
+          >
+            <Icon icon={ArrowRight} size={14} />
+          </PanelIconButton>
+          {tools}
+          {searchToggle}
+        </div>
         <div className="explorer-nav-actions">
           <PanelIconButton
             className="workspace-reveal-action"
@@ -345,6 +349,14 @@ export function ExplorerRemoteTools({
     position: { x: number; y: number };
   } | null>(null);
   useEffect(() => () => setMenu(null), []);
+  const registerInspectorMenu = useContext(InspectorMenuSlot);
+  const moreItemsRef = useRef<() => MenuEntry[]>(() => []);
+  moreItemsRef.current = moreItems;
+  useEffect(() => {
+    if (!registerInspectorMenu || !active) return;
+    registerInspectorMenu(() => moreItemsRef.current());
+    return () => registerInspectorMenu(null);
+  }, [registerInspectorMenu, active]);
   const hasHome = Boolean(homeDir && homeDir !== listingRoot);
 
   function moreItems(): MenuEntry[] {
@@ -453,7 +465,7 @@ export function ExplorerRemoteTools({
         )}
       </div>
       {searchToggle}
-      <PanelIconButton
+      {!registerInspectorMenu && <PanelIconButton
         title={t("explorer.more_actions")}
         aria-haspopup="menu"
         aria-expanded={menu?.kind === "more"}
@@ -461,7 +473,7 @@ export function ExplorerRemoteTools({
         onClick={(event) => openMenu("more", event.currentTarget)}
       >
         <Icon icon={DotsThree} size={16} weight="bold" />
-      </PanelIconButton>
+      </PanelIconButton>}
       {active && menu && (
         <ContextMenu
           key={menu.kind}

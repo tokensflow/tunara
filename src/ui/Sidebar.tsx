@@ -46,6 +46,13 @@ export function Sidebar({
 }: SidebarProps) {
   const t = useT();
   const [search, setSearch] = useState("");
+  // The filter field stays folded until ⌕ or "/" asks for it, and folds again once it is empty and loses focus.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const openSearch = useCallback(() => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  }, []);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [reorderAnnouncement, setReorderAnnouncement] = useState("");
   const [contextMenu, setContextMenu] = useState<{
@@ -65,6 +72,20 @@ export function Sidebar({
   const collapsedDirs = useUIStore((s) => s.collapsedDirs);
   const toggleDirCollapsed = useUIStore((s) => s.toggleDirCollapsed);
   const hasSessions = sessions.length > 0;
+  const showSearch = searchOpen || search.length > 0;
+  useEffect(() => {
+    if (!hasSessions || !sidebarVisible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      // The terminal's input is a textarea, so typing "/" in a shell never lands here.
+      if (target?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='dialog'], [role='menu']")) return;
+      event.preventDefault();
+      openSearch();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasSessions, sidebarVisible, openSearch]);
   const multiplexerTargets = useMemo(
     () => sessions.flatMap((s): MultiplexerPollTarget[] => {
       const kind = s.remote ? null : statusMultiplexer(sessionTerminalMultiplexer(s));
@@ -223,15 +244,28 @@ export function Sidebar({
         <SidebarNewTerminalControl
           onNewTerminal={onNewTerminal}
           onNewTerminalInDirectory={onNewTerminalInDirectory}
+          searchOpen={showSearch}
+          onToggleSearch={() => {
+            if (!showSearch) openSearch();
+            else { setSearch(""); setSearchOpen(false); }
+          }}
         />
       )}
-      {hasSessions && <div className="sidebar-div-2">
+      {hasSessions && showSearch && <div className="sidebar-div-2" id="sidebar-session-filter">
         <div className="sidebar-search">
           <SidebarSearchIcon />
           <input className="ui-native-control sidebar-input"
+            ref={searchInputRef}
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onBlur={(e) => { if (!e.currentTarget.value) setSearchOpen(false); }}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              setSearch("");
+              setSearchOpen(false);
+            }}
             placeholder={t("sidebar.search.placeholder")}
             aria-label={t("sidebar.search.aria_label")}
             spellCheck={false}
@@ -242,6 +276,7 @@ export function Sidebar({
           {search && (
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => setSearch("")}
               className="hover-bg sidebar-button"
               title={t("common.clear_search")}

@@ -1357,7 +1357,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(titlebar, /titlebar-search/);
   assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);
-  assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 44px;[^}]*padding: 6px 12px 6px 16px;/s);
+  assert.match(globals, /\.sidebar-new-terminal \{[^}]*min-height: 38px;[^}]*padding: 4px 10px 4px 14px;/s);
   assert.match(sidebar, /className="sidebar-session-list no-scrollbar scroll-fade-y scroll-fade-sidebar"/);
   assert.match(sidebar, /const visibleSessionIds = groupEntries\.flatMap/);
   assert.match(sidebar, /const tabbableSessionId = visibleSessionIds\.includes\(activeSessionId\)/);
@@ -1379,7 +1379,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(terminalSearch, /<SearchIcon size=\{13\} color=\{hasResults \? "var\(--c-accent\)" : noMatch \? "var\(--c-error\)" : "var\(--c-text-5\)"\} \/>/);
   assert.match(palette, /<SearchIcon size=\{14\} \/>/);
   assert.doesNotMatch(sessionCard, /session-card-rail/);
-  assert.match(globals, /\.session-card \{\s*min-height: 42px;\s*padding: 10px/);
+  assert.match(globals, /\.session-card \{\s*min-height: 30px;\s*padding: 5px 8px 5px 10px/);
   assert.match(sessionCard, /data-session-card-id=\{session\.id\}/);
   assert.match(sessionCard, /tabIndex=\{tabIndex \?\? 0\}/);
   assert.match(sessionCard, /aria-current=\{active \? "page" : undefined\}/);
@@ -1443,7 +1443,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
   assert.match(zhDict, /"sidebar\.dir\.copy_path": "复制路径"/);
   assert.doesNotMatch(explorer, /function SearchIcon/);
   assert.equal((explorer.match(/explorer-listing-grid/g) ?? []).length, 2);
-  assert.match(globals, /\.explorer-listing-grid\[data-selectable="true"\] \{[\s\S]*?20px minmax\(0, 1fr\) minmax\(42px, 92px\) 54px/);
+  assert.match(globals, /\.explorer-listing-grid\[data-selectable="true"\] \{[\s\S]*?20px minmax\(0, 1fr\) 58px 64px/);
   assert.match(explorer, /formatModifiedTime\(node\.entry\.mtime\)/);
   assert.doesNotMatch(palette, /width: 3,[\s\S]*height: "60%"/);
   assert.match(palette, /className="no-scrollbar scroll-fade-y"/);

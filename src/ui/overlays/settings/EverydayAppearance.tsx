@@ -37,6 +37,8 @@ export function EverydayAppearance() {
   const nerdFontFallback = useUIStore((s) => s.nerdFontFallback);
   const glass = useUIStore((s) => s.backgroundOpacity < 1);
   const setWindowMaterial = useUIStore((s) => s.setWindowMaterial);
+  const chromeFade = useUIStore((s) => s.chromeFade);
+  const setChromeFade = useUIStore((s) => s.setChromeFade);
   const [fontDraft, setFontDraft] = useState(fontFamily);
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const fontPickerRef = useRef<HTMLDivElement>(null);
@@ -193,6 +195,22 @@ export function EverydayAppearance() {
               />
             </div>
           )}
+          <div className="settings-material-row settings-chrome-fade-row">
+            <div>
+              <h3 className="settings-layout-label" id="settings-chrome-fade-title">{t("settings.chrome_fade.title")}</h3>
+              <p className="settings-layout-hint">{t("settings.chrome_fade.hint")}</p>
+            </div>
+            <Segmented
+              ariaLabel={t("settings.chrome_fade.title")}
+              options={[
+                { id: "mist", label: t("settings.chrome_fade.mist") },
+                { id: "zen", label: t("settings.chrome_fade.zen") },
+                { id: "off", label: t("settings.chrome_fade.off") },
+              ]}
+              value={chromeFade}
+              onChange={setChromeFade}
+            />
+          </div>
         </div>
         <figure className="settings-preview" aria-labelledby="settings-preview-title">
           <figcaption>

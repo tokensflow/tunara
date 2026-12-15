@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTransferStore } from "@/modules/ssh/transfer-store";
+import { useChromeFade } from "./useChromeFade";
 import { useDockBadge } from "./useDockBadge";
 import { useGlobalShortcut } from "./useGlobalShortcut";
 import { useInit } from "./useInit";
@@ -18,6 +19,7 @@ const useBenchmarks = import.meta.env.VITE_TUNARA_BENCHMARK
 export function useAppServices(ready: boolean): void {
   useInit();
   useTheme();
+  useChromeFade();
   useKeybindings();
   useDockBadge();
   useGlobalShortcut();

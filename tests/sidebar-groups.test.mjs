@@ -10,6 +10,7 @@ import {
   sessionMatchesSidebarSearch,
   sidebarActivityLabel,
   sidebarCwdLabel,
+  sidebarRowPath,
   sidebarGroupKey,
   sidebarGroupKeyFromEndpoint,
   sshCardConnectionPhase,
@@ -85,6 +86,18 @@ test("sessionMatchesSidebarSearch finds SSH hosts after cwd becomes a path", () 
   assert.equal(sessionMatchesSidebarSearch(session, "alice@prod.internal:2222"), true);
   assert.equal(sessionMatchesSidebarSearch(session, "www"), true);
   assert.equal(sessionMatchesSidebarSearch(session, "nope"), false);
+});
+
+test("sidebarRowPath gives the compact row a short home-relative context", () => {
+  assert.equal(sidebarRowPath(local("a", "/Users/me")), "~");
+  assert.equal(sidebarRowPath(local("b", "/Users/me/code/tunara/")), "tunara");
+  assert.equal(sidebarRowPath(local("c", "/tmp")), "/tmp");
+  assert.equal(sidebarRowPath(local("d", "/")), "/");
+  assert.equal(sidebarRowPath(remote("e", "/root", { user: "root", host: "box" })), "~");
+  assert.equal(sidebarRowPath(remote("f", "/root", { user: "deploy", host: "box" })), "/root");
+  assert.equal(sidebarRowPath(remote("g", "/home/deploy/app/web", { user: "deploy", host: "box" })), "web");
+  // Before OSC 7 the remote cwd is unknown: no guess beats an empty slot.
+  assert.equal(sidebarRowPath(remote("h", "deploy@box", { user: "deploy", host: "box" })), "");
 });
 
 test("sidebarCwdLabel uses basename for remote POSIX cwd and keeps user@host before OSC 7", () => {

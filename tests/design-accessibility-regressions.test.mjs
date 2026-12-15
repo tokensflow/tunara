@@ -172,14 +172,13 @@ test("Files keeps aligned action-aware columns and a non-wrapping compact SSH to
 
   assert.match(styles, /\.file-explorer \{ container: file-explorer \/ inline-size; \}/);
   assert.match(styles, /\.explorer-listing-grid \{[\s\S]*?grid-template-columns: var\(--explorer-listing-columns\)/);
-  assert.match(styles, /\.explorer-listing-grid\[data-selectable="true"\] \{[\s\S]*?20px minmax\(0, 1fr\) minmax\(42px, 92px\) 54px/);
-  // Narrow panels keep the Modified cell in every row (a header over blank cells
-  // read as missing data); actions cover it only while a row is hovered.
-  const narrow = styles.match(/@container file-explorer \(max-width: 360px\) \{[\s\S]*?\n\}/)?.[0] ?? "";
-  assert.doesNotMatch(narrow, /^\s*\.explorer-listing-row \.explorer-listing-modified \{ display: none; \}/m);
-  assert.match(narrow, /:is\(:hover, :focus-within\) > \.explorer-listing-row \.explorer-listing-modified \{ opacity: 0; \}/);
-  // Row actions stay in the accessibility tree; they overlay the date instead of replacing it.
-  assert.doesNotMatch(narrow, /\.explorer-listing-row \.explorer-listing-actions \{ display: none; \}/);
+  assert.match(styles, /\.explorer-listing-grid\[data-selectable="true"\] \{[\s\S]*?20px minmax\(0, 1fr\) 58px 64px/);
+  // Name / Size / Modified keep a cell in every row (a header over blank cells
+  // read as missing data); actions cover size and date only while a row is hovered.
+  assert.match(styles, /:is\(:hover, :focus-within\) > \.explorer-listing-row :is\(\.explorer-listing-size, \.explorer-listing-modified\) \{ opacity: 0; \}/);
+  // Row actions stay in the accessibility tree; they overlay the columns instead of replacing them.
+  assert.doesNotMatch(styles, /\.explorer-listing-row \.explorer-listing-actions \{ display: none; \}/);
+  assert.match(explorer, /className="explorer-listing-size">\{formatEntrySize\(node\.entry\)\}/);
   assert.match(styles, /\.file-explorer\[data-no-mtime\] \.explorer-listing-modified \{ display: none; \}/);
   assert.equal((explorer.match(/explorer-listing-grid/g) ?? []).length, 2);
   assert.match(explorer, /className="explorer-listing-grid explorer-listing-row"/);

@@ -30,9 +30,41 @@ test("sidebar keeps local /tmp and SSH /tmp in separate groups", () => {
 
   expect(screen.getByRole("group", { name: /\/tmp/ })).toBeTruthy();
   expect(screen.getByRole("group", { name: /deploy@box\.example, SSH/ })).toBeTruthy();
-  expect(screen.getByLabelText("Filter session list")).toBeTruthy();
   expect(screen.getByRole("button", { name: /New terminal in this directory/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: /New window on this host/ })).toBeTruthy();
+});
+
+test("the session filter stays folded until ⌕ or / opens it, and folds again when left empty", async () => {
+  render(
+    <Sidebar
+      sessions={[localSession("one", "/tmp"), localSession("two", "/srv")]}
+      activeSessionId="one"
+      onSelectSession={vi.fn()}
+      onNewTerminal={vi.fn()}
+    />,
+  );
+  expect(screen.queryByLabelText("Filter session list")).toBeNull();
+
+  // "/" typed into a text field (the terminal's input is a textarea) is left alone.
+  const textarea = document.body.appendChild(document.createElement("textarea"));
+  fireEvent.keyDown(textarea, { key: "/" });
+  expect(screen.queryByLabelText("Filter session list")).toBeNull();
+  textarea.remove();
+
+  fireEvent.keyDown(window, { key: "/" });
+  const input = await screen.findByLabelText("Filter session list");
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  fireEvent.change(input, { target: { value: "srv" } });
+  fireEvent.blur(input);
+  expect(screen.getByLabelText("Filter session list")).toBeTruthy();
+  fireEvent.change(input, { target: { value: "" } });
+  fireEvent.blur(input);
+  expect(screen.queryByLabelText("Filter session list")).toBeNull();
+
+  const toggle = screen.getByRole("button", { name: "Filter sessions (/)" });
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(await screen.findByLabelText("Filter session list")).toBeTruthy();
 });
 
 test("zero-session sidebar removes search and duplicate terminal actions", () => {

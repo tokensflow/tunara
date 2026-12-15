@@ -46,6 +46,7 @@ pub struct AppearanceConfig {
     pub terminal_renderer: String,
     pub background_opacity: f64,
     pub background_blur: bool,
+    pub chrome_fade: String,
     pub language: String,
     pub global_shortcut: String,
 }
@@ -69,8 +70,8 @@ impl Default for AppearanceConfig {
             font_ligatures: false,
             nerd_font_fallback: true,
             scrollback: 10_000,
-            sidebar_width: 272,
-            panel_width: 320,
+            sidebar_width: 320,
+            panel_width: 377,
             terminal_theme: "default".into(),
             external_editor: "vscode".into(),
             bell_notification: true,
@@ -87,6 +88,7 @@ impl Default for AppearanceConfig {
             terminal_renderer: "auto".into(),
             background_opacity: 1.0,
             background_blur: false,
+            chrome_fade: "mist".into(),
             language: "system".into(),
             global_shortcut: "CmdOrCtrl+Shift+T".into(),
         }
@@ -112,6 +114,9 @@ impl AppearanceConfig {
                 "shift"
             }
             .into();
+        }
+        if !matches!(self.chrome_fade.as_str(), "mist" | "zen" | "off") {
+            self.chrome_fade = "mist".into();
         }
         if !matches!(self.terminal_renderer.as_str(), "auto" | "gpu" | "compat") {
             self.terminal_renderer = "auto".into();
@@ -341,7 +346,7 @@ fn ensure_parent(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn known_appearance_items(config: &AppearanceConfig) -> [(&'static str, Item); 28] {
+fn known_appearance_items(config: &AppearanceConfig) -> [(&'static str, Item); 29] {
     [
         (
             "download_max_files",
@@ -396,6 +401,7 @@ fn known_appearance_items(config: &AppearanceConfig) -> [(&'static str, Item); 2
         ("terminal_renderer", value(config.terminal_renderer.clone())),
         ("background_opacity", value(config.background_opacity)),
         ("background_blur", value(config.background_blur)),
+        ("chrome_fade", value(config.chrome_fade.clone())),
         ("language", value(config.language.clone())),
         ("global_shortcut", value(config.global_shortcut.clone())),
     ]
@@ -944,6 +950,7 @@ font_size = 15
         assert!(saved.contains("terminal_renderer = \"auto\""));
         assert!(saved.contains("background_opacity = 1.0"));
         assert!(saved.contains("background_blur = false"));
+        assert!(saved.contains("chrome_fade = \"mist\""));
         assert!(saved.contains("[terminal_interactions]"));
         assert!(saved.contains("secondary_click = \"smart\""));
 

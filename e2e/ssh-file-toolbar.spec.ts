@@ -37,7 +37,8 @@ test("a 330px SSH trail keeps the host root and every visible ancestor clickable
         })).toBe(true);
       }
     }
-    await nav.getByRole("button", { name: "deploy@example.test", exact: true }).click();
+    // The trail starts at "/"; the host lives in the root crumb's tooltip.
+    await nav.locator(".explorer-breadcrumb button").first().click();
     await expect(breadcrumbs).toHaveAttribute("title", "/");
   }
 });
@@ -67,7 +68,8 @@ test("SSH Files keeps favorites and file upload one click away and reveals selec
   await page.getByRole("tab", { name: "Files", exact: true }).click();
 
   const toolbar = page.getByRole("toolbar", { name: "Remote file tools" });
-  const more = toolbar.getByRole("button", { name: "More file actions" });
+  // File actions share the Inspector's single "···" menu.
+  const more = page.getByRole("button", { name: "More inspector tools", exact: true });
   const favorites = toolbar.getByRole("button", { name: "Favorite and recent directories" });
   const item = page.getByRole("treeitem", { name: "compose.yaml" });
   const checkbox = item.getByRole("checkbox", { name: "Select compose.yaml for download" });
@@ -78,9 +80,9 @@ test("SSH Files keeps favorites and file upload one click away and reveals selec
   await expect(checkbox).toHaveCount(0);
   await expect(selectAll).toHaveCount(0);
   await expect(toolbar.getByRole("button", { name: "Upload file…" })).toBeEnabled();
-  await expect(toolbar.getByRole("button")).toHaveCount(5);
+  await expect(toolbar.getByRole("button")).toHaveCount(4);
   await expect(toolbar.getByRole("button", { name: "Follow terminal directory" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("navigation", { name: "Directory" }).getByRole("button", { name: "deploy@example.test", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Directory" }).locator('.explorer-breadcrumb button[title^="deploy@example.test · "]')).toBeVisible();
 
   const searchToggle = toolbar.getByRole("button", { name: "Show file search" });
   const search = page.getByRole("search", { name: "Search files" });

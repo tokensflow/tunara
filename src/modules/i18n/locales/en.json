@@ -1062,5 +1062,14 @@
   "settings.shortcuts.other_action": "another action",
   "settings.shortcuts.needs_modifier": "Include ⌘, ⌃ or ⌥",
   "settings.shortcuts.terminal_risk": "This would take keys the terminal needs. Use a ⌘ shortcut.",
-  "settings.shortcuts.command_palette": "Command palette"
+  "settings.shortcuts.command_palette": "Command palette",
+  "settings.chrome_fade.title": "Chrome fade",
+  "settings.chrome_fade.hint": "While you work in the terminal, the titlebar, sidebars and status bar recede; point at a region to bring it back",
+  "settings.chrome_fade.mist": "Soft Mist",
+  "settings.chrome_fade.zen": "Pure Zen",
+  "settings.chrome_fade.off": "Off",
+  "sidebar.search.toggle": "Filter sessions (/)",
+  "explorer.column.size": "Size",
+  "explorer.footer.count": "{{count}} items",
+  "explorer.footer.drop": "Drop files to upload"
 }
