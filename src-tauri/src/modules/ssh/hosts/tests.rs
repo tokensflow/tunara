@@ -122,15 +122,11 @@ Host real
   User real
 ";
     let result = parse_ssh_config(raw);
-    assert!(result.imported.is_empty());
-    // Include may change first-value resolution for every alias and must
-    // not be flattened into an apparently direct profile.
-    assert_eq!(result.skipped, 1);
-    assert!(result.diagnostics[0].source.ends_with("/config"));
-    assert_eq!(result.diagnostics[0].line, 2);
-    assert_eq!(result.diagnostics[0].alias, "real");
-    assert_eq!(result.diagnostics[0].code, "include_no_matches");
-    assert_eq!(result.diagnostics[0].directive, "Include");
+    // OpenSSH treats an Include without matches as empty, so the host stays usable.
+    assert_eq!(result.skipped, 0);
+    assert_eq!(result.imported.len(), 1);
+    assert_eq!(result.imported[0].host, "real.example.com");
+    assert_eq!(result.imported[0].user, "real");
 }
 
 #[test]
@@ -150,9 +146,12 @@ Host aliased-key
   HostKeyAlias canonical.example.com
 ";
     let result = parse_ssh_config(raw);
-    assert_eq!(result.imported.len(), 1);
-    assert_eq!(result.imported[0].label, "direct");
-    assert_eq!(result.skipped, 2);
+    let labels: Vec<_> = result.imported.iter().map(|p| p.label.as_str()).collect();
+    // A bare `ProxyJump host` now becomes a synthetic jump profile on port 22.
+    assert!(labels.contains(&"direct") && labels.contains(&"bastion-only"));
+    assert!(labels.contains(&"jump.example.com"));
+    assert_eq!(result.skipped, 1);
+    assert_eq!(result.diagnostics[0].alias, "aliased-key");
 }
 
 #[test]
@@ -475,7 +474,7 @@ fn inactive_include_and_unsafe_blocks_do_not_poison_other_aliases() {
     assert!(result
         .diagnostics
         .iter()
-        .any(|d| d.alias == "missing" && d.code == "include_read_failed"));
+        .any(|d| d.alias == "missing" && d.directive == "ProxyCommand"));
 
     let dynamic = parse_ssh_config("Host target\n  Include conf/%h\n");
     assert_eq!(
@@ -1044,4 +1043,45 @@ fn saved_jump_ids_must_have_one_owner_across_namespaces() {
         "proxy_jump_invalid_saved_profile"
     );
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn include_outside_ssh_dir_with_aliases_jump_and_session_options_imports() {
+    let home = temp_path("include-home").parent().unwrap().to_path_buf();
+    fs::create_dir_all(home.join(".ssh/conf.d")).unwrap();
+    fs::create_dir_all(home.join(".orbstack/ssh")).unwrap();
+    fs::write(
+        home.join(".ssh/config"),
+        "Include ~/.orbstack/ssh/config\nInclude conf.d/*\nInclude ~/.colima/ssh_config\n\nHost *\n  ServerAliveInterval 30\n  UseKeychain yes\n  AddKeysToAgent yes\n",
+    )
+    .unwrap();
+    fs::write(
+        home.join(".orbstack/ssh/config"),
+        "Host orb\n  HostName 127.0.0.1\n  Port 32222\n",
+    )
+    .unwrap();
+    fs::write(
+        home.join(".ssh/conf.d/work"),
+        "Host auto-a autoa\n  HostName 10.178.14.5\n  User root\n  Port 16201\n  ProxyJump bastion\n\nHost bastion\n  HostName bastion.example\n  User ops\n",
+    )
+    .unwrap();
+    let result = resolve_config(
+        &home.join(".ssh/config"),
+        &home,
+        "local-user",
+        &[],
+        ResolverLimits::default(),
+    );
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let find = |label: &str| result.imported.iter().find(|p| p.label == label).unwrap();
+    assert_eq!(find("orb").port, 32222);
+    for alias in ["auto-a", "autoa"] {
+        let profile = find(alias);
+        assert_eq!(
+            (profile.host.as_str(), profile.port),
+            ("10.178.14.5", 16201)
+        );
+        assert_eq!(profile.proxy_jump_profile_id, "ssh-config-bastion");
+    }
+    fs::remove_dir_all(home).unwrap();
 }

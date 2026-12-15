@@ -61,6 +61,57 @@ pub(crate) fn diagnostic(
     }
 }
 
+/// Lower-cased OpenSSH options that only tune an established session
+/// (keepalives, agent/keychain hints, multiplexing, algorithms, logging).
+const IGNORED_SESSION_DIRECTIVES: &[&str] = &[
+    "addkeystoagent",
+    "addressfamily",
+    "batchmode",
+    "checkhostip",
+    "ciphers",
+    "compression",
+    "connectionattempts",
+    "connecttimeout",
+    "controlmaster",
+    "controlpath",
+    "controlpersist",
+    "escapechar",
+    "exitonforwardfailure",
+    "forwardagent",
+    "forwardx11",
+    "forwardx11trusted",
+    "gssapiauthentication",
+    "gssapidelegatecredentials",
+    "hashknownhosts",
+    "hostbasedauthentication",
+    "hostkeyalgorithms",
+    "identitiesonly",
+    "identityagent",
+    "ignoreunknown",
+    "kbdinteractiveauthentication",
+    "kexalgorithms",
+    "loglevel",
+    "macs",
+    "numberofpasswordprompts",
+    "passwordauthentication",
+    "preferredauthentications",
+    "pubkeyacceptedalgorithms",
+    "pubkeyacceptedkeytypes",
+    "pubkeyauthentication",
+    "requesttty",
+    "sendenv",
+    "serveralivecountmax",
+    "serveraliveinterval",
+    "setenv",
+    "stricthostkeychecking",
+    "tcpkeepalive",
+    "updatehostkeys",
+    "usekeychain",
+    "userknownhostsfile",
+    "globalknownhostsfile",
+    "visualhostkey",
+];
+
 fn profile_id(alias: &str) -> String {
     format!("ssh-config-{alias}")
 }
@@ -81,22 +132,31 @@ pub(crate) fn literal_jump_profile(value: &str) -> Option<SshHostProfile> {
     if value.contains(['%', '$', '~', ',', '*', '?']) {
         return None;
     }
-    let (user, endpoint) = value.rsplit_once('@')?;
+    // `[user@]host[:port]`, as accepted by `ssh -J`. User and port are
+    // optional; OpenSSH then uses the local account and port 22.
+    let (user, endpoint) = value.rsplit_once('@').unwrap_or(("", value));
+    if value.contains('@') && user.is_empty() {
+        return None;
+    }
     let (host, port_raw) = if let Some(bracketed) = endpoint.strip_prefix('[') {
         let (host, port_raw) = bracketed.split_once("]:")?;
         if host.is_empty() || host.contains(']') {
             return None;
         }
-        (host, port_raw)
-    } else {
-        let (host, port_raw) = endpoint.split_once(':')?;
+        (host, Some(port_raw))
+    } else if let Some((host, port_raw)) = endpoint.split_once(':') {
         if host.contains(':') || port_raw.contains(':') {
             return None;
         }
-        (host, port_raw)
+        (host, Some(port_raw))
+    } else {
+        (endpoint, None)
     };
-    let port = port_raw.parse::<u16>().ok().filter(|port| *port > 0)?;
-    if !valid_resolved_user(user) || user.is_empty() || !valid_resolved_host(host) {
+    let port = match port_raw {
+        Some(raw) => raw.parse::<u16>().ok().filter(|port| *port > 0)?,
+        None => 22,
+    };
+    if !valid_resolved_user(user) || host.is_empty() || !valid_resolved_host(host) {
         return None;
     }
     Some(SshHostProfile {
@@ -433,6 +493,10 @@ pub(crate) fn resolve_config_with_lookup(
                         | "canonicalizehostname"
                         | "canonicalizemaxdots"
                         | "canonicalizefallbacklocal" => (),
+                        // Session tuning that never changes which endpoint,
+                        // account or key Tunara connects with. Rejecting
+                        // these skipped nearly every real-world config.
+                        key if IGNORED_SESSION_DIRECTIVES.contains(&key) => (),
                         "proxycommand" => {
                             config
                                 .rejection

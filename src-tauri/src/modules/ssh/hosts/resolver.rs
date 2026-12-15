@@ -283,15 +283,16 @@ impl<'a> ConfigResolver<'a> {
         }
         let canonical = match path.canonicalize() {
             Ok(path) => path,
+            // OpenSSH expands every Include through glob(3), so a file that
+            // does not exist is simply "no match" and is skipped silently.
+            Err(error) if caller.is_some() && error.kind() == std::io::ErrorKind::NotFound => {
+                return;
+            }
             Err(_) => {
                 self.record_parse_hazard(caller, &source, "include_read_failed");
                 return;
             }
         };
-        if !canonical.starts_with(&self.boundary) {
-            self.record_parse_hazard(caller, &source, "include_outside_boundary");
-            return;
-        }
         if self.stack.contains(&canonical) {
             self.record_parse_hazard(caller, &source, "include_cycle");
             return;
@@ -458,12 +459,10 @@ impl<'a> ConfigResolver<'a> {
                                     }
                                 }
                             }
-                            Ok(_) => self
-                                .blocks
-                                .last_mut()
-                                .unwrap()
-                                .hazards
-                                .push((include_directive, "include_no_matches".into())),
+                            // Like OpenSSH: an Include without matches
+                            // (e.g. an empty conf.d/ or an uninstalled
+                            // OrbStack/Colima fragment) changes nothing.
+                            Ok(_) => (),
                             Err(code) => {
                                 if is_resource_limit(&code) {
                                     self.exhausted = true;
