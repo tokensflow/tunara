@@ -812,8 +812,6 @@ select.ui-control {
   background: var(--c-search-recess);
 }
 .sidebar-search:focus-within { background: var(--c-bg-white); border-color: var(--c-accent-border); box-shadow: var(--focus-ring-soft); }
-.sidebar-search-shortcut { flex-shrink: 0; min-height: 24px; border: 0; padding: 0; background: transparent; color: var(--c-text-5); cursor: pointer; }
-.sidebar-search-shortcut kbd { font: var(--fs-meta) var(--font-ui); border: 0; background: transparent; padding: 0; }
 
 /* SSH connection management separates the profile library from the editable
    connection form. The form owns vertical scrolling; source rows stay compact

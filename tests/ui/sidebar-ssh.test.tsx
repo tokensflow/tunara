@@ -30,7 +30,7 @@ test("sidebar keeps local /tmp and SSH /tmp in separate groups", () => {
 
   expect(screen.getByRole("group", { name: /\/tmp/ })).toBeTruthy();
   expect(screen.getByRole("group", { name: /deploy@box\.example, SSH/ })).toBeTruthy();
-  expect(screen.getByLabelText("Search sessions")).toBeTruthy();
+  expect(screen.getByLabelText("Filter session list")).toBeTruthy();
   expect(screen.getByRole("button", { name: /New terminal in this directory/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: /New window on this host/ })).toBeTruthy();
 });
@@ -46,7 +46,7 @@ test("zero-session sidebar removes search and duplicate terminal actions", () =>
     />,
   );
 
-  expect(screen.queryByLabelText("Search sessions")).toBeNull();
+  expect(screen.queryByLabelText("Filter session list")).toBeNull();
   expect(screen.queryByRole("button", { name: "New terminal" })).toBeNull();
   expect(screen.queryByText("No sessions yet")).toBeNull();
   expect(screen.queryByRole("region", { name: "SSH hosts" })).toBeNull();

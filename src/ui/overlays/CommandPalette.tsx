@@ -38,6 +38,7 @@ import {
   X,
 } from "@/ui/icons";
 import { formatShortcut } from "../formatShortcut";
+import { isMac } from "../lib/platform";
 import { filterCommandPaletteItems, parseCommandPaletteQuery, rankCommandPaletteItems, type CommandPaletteScope } from "./command-palette-filter";
 import { collectRecentTerminalCommands, collectRecentTerminalDirs } from "./command-palette-recents";
 import { useT } from "@/modules/i18n";
@@ -302,7 +303,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       cmds.push({
         id: "open-terminal-menu",
         ...labelled("palette.cmd.open_terminal_menu"),
-        shortcut: formatShortcut(keybindings.terminalMenu || "Shift+F10"),
+        // Shift+F10 is the Windows/Linux context-menu key; macOS has no such
+        // chord, so show one there only when the user configured it.
+        ...(keybindings.terminalMenu || !isMac ? { shortcut: formatShortcut(keybindings.terminalMenu || "Shift+F10") } : {}),
         icon: <PaletteIcon icon={List} />,
         section: section.terminal,
         scopes: ["action", "terminal"],
