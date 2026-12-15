@@ -46,14 +46,15 @@ test("a hidden sidebar keeps disconnected terminals reachable and counts them pe
     api.openPtyIds().slice(0, 2).forEach(id => api.disconnectPty(id));
   });
   await button("Needs you · 2").click();
-  await expect(page.locator("[data-titlebar-device]")).toContainText("Terminal 1");
+  // Three terminals in the same remote folder share "e2e", so each shows its number.
+  await expect(page.locator("[data-titlebar-device]")).toContainText("e2e 1");
   await button("New…").click();
   await page.getByRole("menuitem", { name: "SSH hosts" }).click();
   await button("Online").click();
   await button("View staging host details").click();
   await expect(page.getByText("1 online · 2 pending", { exact: true })).toHaveCount(2);
-  await page.locator(".ssh-host-session-item").filter({ hasText: "Terminal 2" }).click();
-  await expect(page.locator("[data-titlebar-device]")).toContainText("Terminal 2");
+  await page.locator(".ssh-host-session-item").filter({ hasText: "e2e 2" }).click();
+  await expect(page.locator("[data-titlebar-device]")).toContainText("e2e 2");
   expect(await backend.callCount("ssh_open_v2")).toBe(3);
 });
 
@@ -72,7 +73,7 @@ test("the hidden-sidebar badge and shortcut follow a blocked HerdR terminal", as
   await backend.emitPtyOutput(pty, "\x1b]133;C;herdr\x07");
   await expect(page.getByRole("button", { name: "Needs you · 1" })).toBeVisible();
   await page.keyboard.press("Meta+Enter");
-  await expect(page.locator("[data-titlebar-device]")).toContainText("Terminal 1");
+  await expect(page.locator("[data-titlebar-device]")).toContainText("~ · HerdR");
   await backend.emitPtyOutput(pty, "\x1b]133;D;0\x07");
   await expect(page.locator(".titlebar-attention")).toHaveCount(0);
 });

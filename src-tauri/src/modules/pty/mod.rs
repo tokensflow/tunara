@@ -443,6 +443,13 @@ pub fn pty_open(
     Ok(id)
 }
 
+/// Basename of the login shell new local terminals start (`zsh`), for terminal titles.
+#[tauri::command]
+pub fn pty_login_shell_name() -> String {
+    let (_, path) = shell_init::Shell::detect();
+    path.rsplit('/').next().unwrap_or_default().to_string()
+}
+
 #[tauri::command]
 pub fn pty_write(state: tauri::State<PtyState>, id: u32, data: String) -> Result<(), String> {
     let session = state.sessions.read().get(&id).cloned().ok_or_else(|| {

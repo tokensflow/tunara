@@ -1,6 +1,7 @@
 import type React from "react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { deriveTitle, type Session } from "../types";
+import { autoTitleCollides } from "@/modules/session/default-title";
 import { useSessionsStore } from "@/state/sessions";
 import { DEFAULT_SETTINGS, useUIStore, type InspectorTab } from "@/state/ui";
 import { SearchIcon } from "../shared";
@@ -136,7 +137,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       .filter((s: Session) => s.id !== activeSessionId)
       .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
       .forEach((s: Session) => {
-        const { primary, subtitle } = deriveTitle(s);
+        const loginShell = useUIStore.getState().loginShell;
+        const { primary, subtitle } = deriveTitle(s, { loginShell, numbered: autoTitleCollides(s, sessions, { loginShell }) });
         const phase = sshCardConnectionPhase(s);
         cmds.push({
           id: `switch-${s.id}`,

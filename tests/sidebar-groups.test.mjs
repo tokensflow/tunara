@@ -16,6 +16,7 @@ import {
   sshConnectionPhaseTone,
   sshEndpointLabel,
 } from "../src/modules/session/sidebar-groups.ts";
+import { autoSessionTitle, autoTitleCollides, sessionDisplayTitle } from "../src/modules/session/default-title.ts";
 
 function local(id, dir, patch = {}) {
   return { id, title: id, dir, branch: "", runState: "idle", updatedAt: 1, ...patch };
@@ -145,6 +146,37 @@ test("sidebarActivityLabel names the running program only", () => {
   assert.equal(sidebarActivityLabel(local("b", "/p", { runState: "idle", lastCommand: "vim" })), "");
   assert.equal(sidebarActivityLabel(local("c", "/p", { runState: "running", agent: "CC", lastCommand: "claude" })), "");
   assert.equal(sidebarActivityLabel(local("d", "/p", { runState: "running", lastCommand: "cd ~/repo && lazygit" })), "lazygit");
+});
+
+test("automatic terminal titles name the place and what runs there", () => {
+  const shell = { loginShell: "zsh" };
+  const unnamed = { title: "", defaultTitleIndex: 1 };
+  assert.equal(autoSessionTitle(local("a", "/Users/me/code", unnamed), shell), "code · zsh");
+  assert.equal(autoSessionTitle(local("b", "/Users/me/code", { ...unnamed, runState: "running", lastCommand: "cd api && FOO=1 vim main.go" }), shell), "code · vim");
+  // A finished command no longer runs; the shell is back in the foreground.
+  assert.equal(autoSessionTitle(local("c", "/Users/me/code", { ...unnamed, runState: "done", lastCommand: "vim" }), shell), "code · zsh");
+  assert.equal(autoSessionTitle(local("d", "/Users/me/code", { ...unnamed, runState: "running", lastCommand: "herdr" }), { ...shell, focusedCwd: "/opt/task/commander" }), "commander · HerdR");
+  assert.equal(autoSessionTitle(local("e", "/Users/me/code", { ...unnamed, runState: "running", lastCommand: "herdr --session ops" }), shell), "ops · HerdR");
+  // The local shell is unknown on a remote host, and its cwd is unknown before OSC 7.
+  assert.equal(autoSessionTitle(remote("f", "/root", { user: "root", host: "box" }, unnamed), shell), "root");
+  assert.equal(autoSessionTitle(remote("g", "root@box", { user: "root", host: "box" }, unnamed), shell), "");
+  assert.equal(sessionDisplayTitle(remote("g", "root@box", { user: "root", host: "box" }, { ...unnamed, defaultTitleIndex: 2 }), shell), "Terminal 2");
+  assert.equal(sessionDisplayTitle(local("h", "/Users/me/code", { ...unnamed, customTitle: "Release" }), shell), "Release");
+  // A real stored title from an older build is not replaced; a stored default name is.
+  assert.equal(sessionDisplayTitle(local("i", "/Users/me/code", { title: "Deploy" }), shell), "Deploy");
+  assert.equal(sessionDisplayTitle(local("j", "/Users/me/code", { title: "Terminal 3" }), shell), "code · zsh");
+});
+
+test("terminals that share an automatic title show their numbers", () => {
+  const shell = { loginShell: "zsh" };
+  const first = local("a", "/Users/me/code", { title: "", defaultTitleIndex: 1 });
+  const second = local("b", "/Users/me/code", { title: "", defaultTitleIndex: 2 });
+  const editor = local("c", "/Users/me/code", { title: "", defaultTitleIndex: 3, runState: "running", lastCommand: "vim" });
+  const peers = [first, second, editor];
+  assert.equal(autoTitleCollides(first, peers, shell), true);
+  assert.equal(autoTitleCollides(editor, peers, shell), false);
+  assert.equal(sessionDisplayTitle(second, { ...shell, numbered: autoTitleCollides(second, peers, shell) }), "code · zsh 2");
+  assert.equal(sessionDisplayTitle(editor, { ...shell, numbered: autoTitleCollides(editor, peers, shell) }), "code · vim");
 });
 
 test("sshConnectionPhaseTone keeps not-started sessions neutral and ready sessions green", () => {

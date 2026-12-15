@@ -2,6 +2,8 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./global-terminal-search.css";
 import { deriveTitle, type Session } from "../types";
+import { autoTitleCollides } from "@/modules/session/default-title";
+import { useUIStore } from "@/state/ui";
 import { useSessionsStore } from "@/state/sessions";
 import { Icon, SearchIcon, Terminal, TerminalWindow } from "@/ui/icons";
 import { useT } from "@/modules/i18n";
@@ -166,7 +168,8 @@ export function GlobalTerminalSearch({ onClose }: { onClose: () => void }) {
   const sessionLabel = (sessionId: string) => {
     const session = sessionsById.get(sessionId);
     if (!session) return { title: sessionId, detail: "" };
-    const { primary } = deriveTitle(session);
+    const loginShell = useUIStore.getState().loginShell;
+    const { primary } = deriveTitle(session, { loginShell, numbered: autoTitleCollides(session, sessions, { loginShell }) });
     const detail = session.remote ? `${session.remote.user}@${session.remote.host}` : session.dir;
     return { title: primary, detail };
   };

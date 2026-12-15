@@ -209,6 +209,7 @@ export function installMockBackend(): TunaraE2EHandle {
     git_ahead_behind: () => null,
     multiplexer_status: () => null,
     resolve_all_bins: () => [],
+    pty_login_shell_name: () => "zsh",
     fs_scan_recent_repos: () => [],
     set_window_background_blur: () => null,
     agent_preflight: () => null,

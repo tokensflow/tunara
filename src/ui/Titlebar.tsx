@@ -9,7 +9,7 @@ import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { Tooltip } from "./Tooltip";
 import { Gear, Icon, MagnifyingGlass, Minus, Plus, SidebarSimple, Square, X } from "@/ui/icons";
 import { AttentionRow } from "./AttentionRow";
-import { sessionDisplayTitle } from "@/modules/session/default-title";
+import { autoTitleCollides, sessionDisplayTitle } from "@/modules/session/default-title";
 import {
   CONNECTION_TONE_COLORS,
   groupSessionsForSidebar,
@@ -176,7 +176,10 @@ function TitlebarImpl({
   }, [sessions, activeSessionId]);
   const trafficLightWidth = useUIStore((s) => s.trafficLightWidth);
   const commandShortcut = useUIStore((s) => s.keybindings.commandPalette);
-  const terminalTitle = deviceCaption?.terminal ? sessionDisplayTitle(deviceCaption.terminal) : "";
+  const loginShell = useUIStore((s) => s.loginShell);
+  const terminalTitle = deviceCaption?.terminal
+    ? sessionDisplayTitle(deviceCaption.terminal, { loginShell, numbered: autoTitleCollides(deviceCaption.terminal, sessions, { loginShell }) })
+    : "";
   const newTerminalShortcut = useUIStore((s) => s.keybindings.newTerminal);
   const togglePanelShortcut = useUIStore((s) => s.keybindings.togglePanel);
   const [newTerminalMenu, setNewTerminalMenu] = useState<{

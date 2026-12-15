@@ -1,5 +1,6 @@
 import { memo, useEffect, useState, useRef, useCallback } from "react";
 import { type Session, type TerminalProgress, deriveTitle } from "./types";
+import { autoSessionTitle, autoTitleCollides } from "@/modules/session/default-title";
 import { getAgentCircleStyle, getAgentIcon } from "./agents";
 import { sessionDisplayRunState } from "@/modules/terminal/lib/agent-lifecycle";
 import { sessionCue } from "@/modules/session/session-attention";
@@ -126,26 +127,48 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
   const readerDirty = useUIStore((s) => s.readers[session.id]?.dirty === true);
   const inSplit = useUIStore((s) => Boolean(s.split.root) && splitLayoutHasSession(s.split, session.id));
   const closeLabel = `${t("session.close.title")} ${formatShortcut(closeSessionShortcut)}`;
-  const { primary, isCommand, subtitle } = deriveTitle(session);
   const displayRunState = sessionDisplayRunState(session);
   const lifecycleLabel = session.agentActivity === "waiting_confirmation"
     ? t("agent.status.waiting_confirmation")
     : t(`sidebar.session.status.${displayRunState}`);
   const multiplexer = sessionTerminalMultiplexer(session);
-  const activity = multiplexer ? "" : sidebarActivityLabel(session);
-  // Local sessions are already grouped by cwd. Only SSH sessions need a
-  // per-session path because a host group can contain different directories.
-  const cwdLabel = session.remote ? sidebarCwdLabel(session) : "";
   const paneSummary = useMultiplexerSummary(!session.remote && statusMultiplexer(multiplexer) ? session.id : null);
+  const loginShell = useUIStore((s) => s.loginShell);
+  const numbered = useSessionsStore((s) => autoTitleCollides(session, s.sessions, { loginShell }));
+  const titleContext = { loginShell, focusedCwd: paneSummary?.focusedCwd, numbered };
+  const { primary, isCommand, subtitle } = deriveTitle(session, titleContext);
+  // An automatic title already names the directory, the program and the
+  // multiplexer, so the second line and the badge only repeat them for a
+  // renamed terminal. Local cwds are also the group heading.
+  const autoTitled = !session.customTitle && primary === autoSessionTitle(session, titleContext);
+  const activity = multiplexer || autoTitled ? "" : sidebarActivityLabel(session);
+  const cwdLabel = session.remote && !autoTitled ? sidebarCwdLabel(session) : "";
+  const multiplexerStatus = !multiplexer ? ""
+    : paneSummary?.blocked ? t("sidebar.session.multiplexer.herdr_blocked", { count: paneSummary.blocked })
+      : paneSummary?.working ? t("sidebar.session.multiplexer.herdr_working", { count: paneSummary.working })
+        : paneSummary?.running ? t("sidebar.session.multiplexer.agents_running", { count: paneSummary.running })
+          : "";
   const multiplexerLabel = !multiplexer ? ""
-    : paneSummary?.blocked ? `${terminalMultiplexerLabel(multiplexer)} · ${t("sidebar.session.multiplexer.herdr_blocked", { count: paneSummary.blocked })}`
-      : paneSummary?.working ? `${terminalMultiplexerLabel(multiplexer)} · ${t("sidebar.session.multiplexer.herdr_working", { count: paneSummary.working })}`
-        : paneSummary?.running ? `${terminalMultiplexerLabel(multiplexer)} · ${t("sidebar.session.multiplexer.agents_running", { count: paneSummary.running })}`
-          : terminalMultiplexerLabel(multiplexer);
+    : autoTitled ? multiplexerStatus
+      : [terminalMultiplexerLabel(multiplexer), multiplexerStatus].filter(Boolean).join(" · ");
   const multiplexerHint = !multiplexer ? ""
     : paneSummary && multiplexer === "herdr" ? t("sidebar.session.multiplexer.herdr_summary", { blocked: paneSummary.blocked, working: paneSummary.working, done: paneSummary.done, cwd: paneSummary.focusedCwd ?? "—" })
       : paneSummary ? t("sidebar.session.multiplexer.pane_summary", { name: terminalMultiplexerLabel(multiplexer), count: paneSummary.running, cwd: paneSummary.focusedCwd ?? "—" })
         : t("sidebar.session.multiplexer.hint", { name: terminalMultiplexerLabel(multiplexer) });
+  // Pane status for a multiplexer tab. A renamed card keeps it beside the
+  // title; an automatic title already names the multiplexer and is longer,
+  // so the status moves to the free second line instead of truncating it.
+  const multiplexerBadge = multiplexerLabel ? (
+    <span
+      data-multiplexer={multiplexer}
+      data-herdr-blocked={paneSummary?.blocked ? "true" : undefined}
+      title={multiplexerHint}
+      className="session-card-meta-badge"
+      style={paneSummary?.blocked ? { color: "var(--c-warning-text)", background: "var(--c-warning-bg)", borderColor: "transparent" } : undefined}
+    >
+      {multiplexerLabel}
+    </span>
+  ) : null;
   const connectionPhase = sshCardConnectionPhase(session);
   const connectionTone = connectionPhase ? sshConnectionPhaseTone(connectionPhase) : null;
   const accessibleLabel = dedupeConsecutiveLabelParts([
@@ -357,17 +380,7 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
                 ●
               </span>
             )}
-            {multiplexer && (
-              <span
-                data-multiplexer={multiplexer}
-                data-herdr-blocked={paneSummary?.blocked ? "true" : undefined}
-                title={multiplexerHint}
-                className="session-card-meta-badge"
-                style={paneSummary?.blocked ? { color: "var(--c-warning-text)", background: "var(--c-warning-bg)", borderColor: "transparent" } : undefined}
-              >
-                {multiplexerLabel}
-              </span>
-            )}
+            {!autoTitled && multiplexerBadge}
             {connectionPhase && connectionTone && (
               <span
                 className="session-card-meta-badge session-card-connection"
@@ -380,6 +393,9 @@ function SessionCardImpl({ session, active, confirmCloseAt = 0, tabIndex, onSele
             )}
           </div>
 
+          {autoTitled && multiplexerBadge && (
+            <div className="session-card-impl-div-4">{multiplexerBadge}</div>
+          )}
           {(cwdLabel || activity) && (
             <div className="session-card-impl-div-4">
               {cwdLabel && (

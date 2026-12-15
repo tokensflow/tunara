@@ -1,7 +1,7 @@
 // Tunara UI 共用类型定义
 import { AGENT_NAMES } from "../modules/agent/registry.ts";
 import { t } from "../modules/i18n/core.ts";
-import { defaultSessionTitle, isDefaultTitleIndex } from "../modules/session/default-title.ts";
+import { autoSessionTitle, defaultSessionTitle, isDefaultTitleIndex, type AutoTitleContext } from "../modules/session/default-title.ts";
 import type { ConnectionEvidence } from "../modules/terminal/lib/connection-state.ts";
 import type { WorkspaceContext } from "../modules/git/git-bridge.ts";
 import type { RemoteGitErrorV1, RemoteState } from "../modules/git/git-bridge.ts";
@@ -224,11 +224,12 @@ export function isPromptLikeShellTitle(title: string): boolean {
   return /(?:^|\s)[^@\s]+@[^%#$\n]+.*\s[%#$](?:\s|$)/.test(title.trim());
 }
 
-export function deriveTitle(s: Session): { primary: string; subtitle: string; isCommand: boolean; totalAdded: number; totalRemoved: number } {
-  // A card title is session identity, not live terminal activity. The store
-  // assigns a durable numbered title when a session is added; commands, OSC
-  // titles, and agent lifecycle updates must not replace that identity.
+export function deriveTitle(s: Session, context?: AutoTitleContext): { primary: string; subtitle: string; isCommand: boolean; totalAdded: number; totalRemoved: number } {
+  // A rename always wins. Otherwise the title names where the terminal is and
+  // what runs in it (`code · zsh`, `commander · HerdR`); OSC shell titles never
+  // replace it. The numbered default only covers a still-unknown cwd.
   const primary = s.customTitle
+    || autoSessionTitle(isPromptLikeShellTitle(s.title) ? { ...s, title: "" } : s, context)
     || (isDefaultTitleIndex(s.defaultTitleIndex) ? defaultSessionTitle(s.defaultTitleIndex) : "")
     || (s.title && !isPromptLikeShellTitle(s.title) ? s.title : t("session.default_title"));
 

@@ -9,7 +9,7 @@ import type { Session } from "@/ui/types";
 
 const session: Session = {
   id: "one",
-  title: "Terminal 1",
+  title: "Build",
   dir: "/work/project",
   branch: "main",
   runState: "idle",
@@ -52,7 +52,7 @@ function renderGroup() {
 
 test("only the primary button arms session reordering so right-click reaches the context menu", () => {
   const { onDragStart, onContextMenu } = renderGroup();
-  const card = screen.getByText("Terminal 1");
+  const card = screen.getByText("Build");
 
   fireEvent.pointerDown(card, { button: 2, pointerType: "mouse", pointerId: 1 });
   expect(onDragStart).not.toHaveBeenCalled();

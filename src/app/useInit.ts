@@ -78,6 +78,13 @@ export function useInit() {
     return subscribeI18n(syncMenu);
   }, []);
 
+  // Automatic local terminal titles end in the login shell (`code · zsh`).
+  useEffect(() => {
+    invoke<string>("pty_login_shell_name")
+      .then((loginShell) => { if (loginShell) useUIStore.setState({ loginShell }); })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;

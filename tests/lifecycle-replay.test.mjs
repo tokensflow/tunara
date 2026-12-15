@@ -1409,7 +1409,7 @@ test("Claude lifecycle replay keeps stable sidebar identity while clearing busy 
   assert.equal(h.applyAgentOsc("tunara-agent;start;s-1;CC;", 10), true);
   assert.equal(h.session.agent, "CC");
   assert.equal(h.session.agentActivity, "starting");
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo · Claude Code");
   assert.equal(isSessionBusy(h.session), true);
 
   assert.equal(h.applyAgentOsc("tunara-agent;idle;s-1;CC;", 20), true);
@@ -1425,7 +1425,7 @@ test("Claude lifecycle replay keeps stable sidebar identity while clearing busy 
   assert.equal(h.session.agent, undefined);
   assert.equal(h.session.agentActivity, undefined);
   assert.equal(h.session.title, "终端");
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo");
   assert.equal(isSessionBusy(h.session), false);
   assert.equal(h.session.lastExitCode, 0);
   assert.equal(h.gitRefreshes, 1, "startup idle must not trigger an unnecessary git refresh");
@@ -1463,7 +1463,7 @@ test("terminal process exit clears stale agent state and marks background unread
   assert.equal(h.session.lastExitCode, 9);
   assert.equal(h.session.runState, "failed");
   assert.equal(h.session.unread, true);
-  assert.equal(deriveTitle(h.session).primary, "Terminal 2");
+  assert.equal(deriveTitle(h.session).primary, "repo");
   assert.equal(h.gitRefreshes, 1);
 });
 
@@ -1473,24 +1473,24 @@ test("agent lifecycle and shell titles do not replace stable session identity", 
   assert.equal(h.applyAgentOsc("tunara-agent;start;s-1;CC;", 10), true);
   assert.equal(h.session.agent, "CC");
   assert.equal(h.session.agentActivity, "starting");
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo · Claude Code");
 
   assert.equal(h.applyAgentOsc("tunara-agent;busy;s-1;CC;", 20), true);
   assert.equal(h.session.agentActivity, "running");
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo · Claude Code");
 
   assert.equal(h.applyAgentOsc("tunara-agent;idle;s-1;CC;", 30), true);
   assert.equal(h.session.agentActivity, "idle");
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo · Claude Code");
 
   // Agent sessions never adopt an OSC shellTitle — those are just the agent name.
   assert.equal(shellTitleUpdate(h.session, "✳ Claude Code"), null);
   assert.equal(shellTitleUpdate(h.session, "anything else"), null);
 
-  // On exit the title drops back to the default.
+  // On exit the title drops back to the directory alone.
   assert.equal(h.applyAgentOsc("tunara-agent;exit;s-1;CC;0", 40), true);
   assert.equal(h.session.agent, undefined);
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo");
 });
 
 test("agent ready distinguishes startup idle from completed turns for sidebar state", () => {
@@ -1562,7 +1562,7 @@ test("lifecycle events for another session are ignored", () => {
 
   assert.equal(h.applyAgentOsc("tunara-agent;start;s-2;CC;", 10), false);
   assert.equal(h.session.agent, undefined);
-  assert.equal(deriveTitle(h.session).primary, "终端");
+  assert.equal(deriveTitle(h.session).primary, "repo");
   assert.equal(isSessionBusy(h.session), false);
 });
 
@@ -1827,7 +1827,7 @@ test("untracked agents keep identity without activity status", () => {
   assert.equal(opencode.session.agent, "OC");
   assert.equal(opencode.session.agentActivity, undefined);
   assert.equal(isSessionBusy(opencode.session), false);
-  assert.equal(deriveTitle(opencode.session).primary, "终端");
+  assert.equal(deriveTitle(opencode.session).primary, "repo · OpenCode");
   assert.equal(detectPromptAgentScreenState("OC", [
     "OK",
     "╭──────────────────────────────────────────────────────── medium ─╮",
@@ -1840,7 +1840,7 @@ test("untracked agents keep identity without activity status", () => {
   assert.equal(cursor.session.agent, "CR");
   assert.equal(cursor.session.agentActivity, undefined);
   assert.equal(isSessionBusy(cursor.session), false);
-  assert.equal(deriveTitle(cursor.session).primary, "终端");
+  assert.equal(deriveTitle(cursor.session).primary, "repo · Cursor");
 });
 
 test("terminal tail includes bounded TUI status rows below the input cursor", () => {

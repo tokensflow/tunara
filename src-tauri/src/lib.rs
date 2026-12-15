@@ -87,6 +87,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pty::pty_open,
             pty::pty_write,
+            pty::pty_login_shell_name,
             pty::pty_output_ack,
             pty::pty_resize,
             pty::pty_close,

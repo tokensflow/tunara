@@ -25,14 +25,14 @@ beforeEach(() => {
 });
 
 describe("independent sidebar workflow", () => {
-  test("title identity ignores command, shell title, and agent activity", () => {
+  test("automatic titles name the folder and agent but never the shell title or typed command", () => {
     const changing = session({
       agent: "CC",
       agentActivity: "running",
       lastCommand: "pnpm test",
       shellTitle: "tests",
     });
-    expect(deriveTitle(changing).primary).toBe("Terminal 1");
+    expect(deriveTitle(changing).primary).toBe("project · Claude Code");
     expect(deriveTitle({ ...changing, customTitle: "Release" }).primary).toBe("Release");
   });
 
@@ -59,10 +59,13 @@ describe("independent sidebar workflow", () => {
     useSessionsStore.getState().addSession(second);
     const stored = useSessionsStore.getState().sessions;
     expect(stored.map((entry) => entry.defaultTitleIndex)).toEqual([1, 2]);
-    expect(stored.map((entry) => deriveTitle(entry).primary)).toEqual(["终端 1", "终端 2"]);
+    // The numbered name only shows while the cwd is unknown (SSH before OSC 7).
+    const unknownCwd = stored.map((entry) => ({ ...entry, dir: "deploy@box", remote: { user: "deploy", host: "box", port: 22 } }));
+    expect(unknownCwd.map((entry) => deriveTitle(entry).primary)).toEqual(["终端 1", "终端 2"]);
+    expect(stored.map((entry) => deriveTitle(entry, { loginShell: "zsh" }).primary)).toEqual(["project · zsh", "project · zsh"]);
 
     setLanguage("en");
-    expect(stored.map((entry) => deriveTitle(entry).primary)).toEqual(["Terminal 1", "Terminal 2"]);
+    expect(unknownCwd.map((entry) => deriveTitle(entry).primary)).toEqual(["Terminal 1", "Terminal 2"]);
     expect(deriveTitle({ ...stored[0], customTitle: "发布" }).primary).toBe("发布");
 
     // A legacy "终端 1" stored by an older build still occupies number 1.
@@ -74,7 +77,7 @@ describe("independent sidebar workflow", () => {
   test("Enter selects a card while F2 still renames it", () => {
     const onSelect = vi.fn();
     render(<SessionCard session={session()} active onSelect={onSelect} onRename={vi.fn()} />);
-    const card = screen.getByRole("button", { name: /Terminal 1/ });
+    const card = screen.getByRole("button", { name: /project/ });
     fireEvent.keyDown(card, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith("one");
     expect(screen.queryByRole("textbox")).toBeNull();

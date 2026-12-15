@@ -330,6 +330,8 @@ interface UIState extends AppearanceSettings {
   // 打开 SSH 对话框时的预填值（来自手敲 ssh 检测）。仅瞬态，关闭即清。
   sshPrefill: SshConnectPrefill | null;
   trafficLightWidth: number;
+  /** Basename of `$SHELL` on this Mac (`zsh`), shown in automatic local terminal titles. */
+  loginShell: string;
   viewportWidth: number;
   split: SplitState;
   /** Terminal session id or `reader:<sessionId>` for the focused split leaf. */
@@ -453,6 +455,7 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
     overlay: null,
     sshPrefill: null,
     trafficLightWidth: 0,
+    loginShell: "",
     viewportWidth: typeof window === "undefined" ? 1200 : window.innerWidth,
     split: emptySplitState(),
     focusedPaneId: null,

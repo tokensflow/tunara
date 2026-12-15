@@ -5,7 +5,7 @@ import { hostEndpointLabel, hostEntryTitle, hostProfileButtonLabel, liveSessions
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { representativeSession } from "@/modules/session/sidebar-groups";
 import { connectionNeedsYou } from "@/modules/session/session-attention";
-import { sessionDisplayTitle } from "@/modules/session/default-title";
+import { autoTitleCollides, sessionDisplayTitle } from "@/modules/session/default-title";
 import { readyBindingForSession } from "@/modules/terminal/lib/connection-state";
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
@@ -299,7 +299,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
                       }}
                     >
                       <Icon icon={Terminal} size={13} />
-                      <span>{sessionDisplayTitle(liveSession) || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
+                      <span>{sessionDisplayTitle(liveSession, { numbered: autoTitleCollides(liveSession, sessions) }) || liveSession.dir || hostProfileButtonLabel(selected.profile)}</span>
                       {liveSession.connection && <small>{t(`connection.phase.${liveSession.connection.phase}`)}</small>}
                     </button>
                   ))}

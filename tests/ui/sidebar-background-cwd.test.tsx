@@ -69,15 +69,15 @@ beforeEach(() => {
   useSessionsStore.setState({
     activeSessionId: "active",
     sessions: [
-      session("active", "Terminal 1", { workspace: workspace("alpha"), workspaceState: "ready" }),
-      session("background", "Terminal 2", { workspace: workspace("alpha"), workspaceState: "ready" }),
+      session("active", "Editor", { workspace: workspace("alpha"), workspaceState: "ready" }),
+      session("background", "Server", { workspace: workspace("alpha"), workspaceState: "ready" }),
     ],
   });
 });
 
 test("a background terminal that cds into another repository shows that repository in the sidebar", async () => {
   render(<Sidebar />);
-  expect(screen.getByText("Terminal 2")).toBeTruthy();
+  expect(screen.getByText("Server")).toBeTruthy();
 
   act(() => useSessionsStore.getState().handleCwdChange("background", "/work/beta"));
 
