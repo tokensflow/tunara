@@ -32,7 +32,9 @@ pub fn set_window_background_blur(
 /// window. tao only sets their titlebar container's height, so where AppKit
 /// puts the buttons inside it differs between macOS releases.
 #[tauri::command]
-pub async fn window_traffic_light_center(window: tauri::WebviewWindow) -> Result<Option<f64>, String> {
+pub async fn window_traffic_light_center(
+    window: tauri::WebviewWindow,
+) -> Result<Option<f64>, String> {
     #[cfg(target_os = "macos")]
     {
         let (tx, rx) = std::sync::mpsc::channel();
