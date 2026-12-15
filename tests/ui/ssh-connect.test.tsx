@@ -1428,6 +1428,28 @@ describe("SSH connection sheet", () => {
     expect(session.pendingSavedHost?.label).toBe("qa-local");
   });
 
+  test("a typed user@IP:port keeps the alias of the config host on that endpoint", async () => {
+    mockIPC((command, payload) => {
+      if (command === "ssh_hosts_load") return [];
+      if (command === "ssh_hosts_import_config") {
+        return { imported: [{ id: "ssh-config-a", label: "auto-a", host: "10.178.14.5", port: 16201, user: "root", identity_file: "" }], skipped: 0 };
+      }
+      if (command === "ssh_hosts_save") return [(payload as { profile: Record<string, unknown> }).profile];
+      throw new Error(`unexpected command: ${command}`);
+    });
+    render(<SshConnect onClose={vi.fn()} />);
+    const browse = browseConfig();
+    await screen.findByRole("button", { name: /auto-a/ });
+    fireEvent.click(browse);
+    fireEvent.change(hostInput(), { target: { value: "root@10.178.14.5:16201" } });
+    const connect = screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement;
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
+
+    const [session] = useSessionsStore.getState().sessions;
+    expect(session.remote).toMatchObject({ host: "10.178.14.5", port: 16201, user: "root", hostLabel: "auto-a" });
+  });
+
   test("a typed user@alias keeps the typed user but resolves the alias endpoint", async () => {
     mockIPC((command) => {
       if (command === "ssh_hosts_load") return [];

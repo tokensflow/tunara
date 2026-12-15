@@ -20,9 +20,6 @@ import {
   titlebarDeviceCaption,
   titlebarTerminalActivity,
 } from "@/modules/session/sidebar-groups";
-import { sshProfileEntries } from "@/modules/ssh/hosts-model";
-import { hostEntryTitle } from "@/modules/ssh/hosts-prefill";
-import { useSshProfilesPanel } from "./useSshProfilesPanel";
 import type { ConnectionPhase } from "@/modules/terminal/lib/connection-state";
 
 let _isMac = true;
@@ -160,7 +157,6 @@ function TitlebarImpl({
   onOpenSettings,
 }: TitlebarProps) {
   const t = useT();
-  const { panel: sshPanel } = useSshProfilesPanel();
   const deviceCaption = useMemo(() => {
     const groups = groupSessionsForSidebar(sessions);
     const active = sessions.find((session) => session.id === activeSessionId) ?? sessions[0];
@@ -169,18 +165,8 @@ function TitlebarImpl({
       : null;
     if (!group) return null;
     const currentSession = representativeSession(group.sessions, activeSessionId);
-    // A session opened from a typed `user@host:port` has no alias of its own;
-    // borrow the name of a saved or ~/.ssh/config host on the same endpoint.
-    const remote = currentSession?.remote;
-    const alias = remote && !remote.hostLabel?.trim()
-      ? sshProfileEntries(sshPanel)
-        .filter(({ profile }) => profile.host.trim().toLowerCase() === remote.host.trim().toLowerCase()
-          && profile.port === remote.port && (!profile.user || profile.user === remote.user))
-        .map((entry) => hostEntryTitle(entry).split(" · ")[0])
-        .find((title) => title.trim().toLowerCase() !== remote.host.trim().toLowerCase())
-      : undefined;
     const { label, detail } = titlebarDeviceCaption(group.kind === "ssh" && currentSession
-      ? { ...group, sessions: [currentSession] } : group, alias);
+      ? { ...group, sessions: [currentSession] } : group);
     return {
       key: group.key,
       kind: group.kind,
@@ -189,7 +175,7 @@ function TitlebarImpl({
       terminal: group.sessions.length > 1 ? currentSession : null,
       connectionPhase: group.kind === "ssh" ? currentSession?.connection?.phase ?? null : null,
     };
-  }, [sessions, activeSessionId, sshPanel]);
+  }, [sessions, activeSessionId]);
   const trafficLightWidth = useUIStore((s) => s.trafficLightWidth);
   const commandShortcut = useUIStore((s) => s.keybindings.commandPalette);
   const loginShell = useUIStore((s) => s.loginShell);

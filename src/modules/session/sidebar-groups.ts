@@ -1,5 +1,6 @@
 import type { ConnectionPhase } from "../terminal/lib/connection-state.ts";
 import { deriveTitle, type RemoteInfo, type Session } from "../../ui/types.ts";
+import { defaultSessionTitle } from "./default-title.ts";
 
 export type SidebarGroupKind = "local" | "ssh";
 
@@ -193,27 +194,30 @@ export function localDirFromGroup(group: Pick<SidebarGroup, "kind" | "sessions">
 
 /**
  * The terminal title for the titlebar pill without the place the pill already
- * shows: `root · HerdR 2` beside `/root` becomes `HerdR 2`, and a bare `root`
- * (an idle shell in that folder) disappears.
+ * shows: `root · HerdR 2` beside `/root` becomes `HerdR 2`, a bare `root` (an
+ * idle shell in that folder) disappears, and `root 2`, numbered because other
+ * terminals share the folder, keeps its number as `Terminal 2`.
  */
 export function titlebarTerminalActivity(title: string, cwd: string | null): string {
   if (!cwd) return title;
   const place = cwd === "/" ? "/" : cwd.replace(/\/+$/, "").split("/").pop() || cwd;
-  if (title === place || new RegExp(`^${place.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\d+$`).test(title)) return "";
+  if (title === place) return "";
+  if (title.startsWith(`${place} `) && /^[1-9]\d*$/.test(title.slice(place.length + 1))) {
+    return defaultSessionTitle(Number(title.slice(place.length + 1)));
+  }
   return title.startsWith(`${place} · `) ? title.slice(place.length + 3) : title;
 }
 
 /**
- * Titlebar pill text. SSH shows the alias (the session's own, else `alias`
- * from a saved or ~/.ssh/config host on the same endpoint), else `host:port`
- * without `user@`: the user already shows up in the path (`/root`) and the
- * full endpoint stays in `detail` for the tooltip.
+ * Titlebar pill text. SSH shows the host alias, else `host:port` without
+ * `user@`: the user already shows up in the path (`/root`) and the full
+ * endpoint stays in `detail` for the tooltip.
  */
-export function titlebarDeviceCaption(group: SidebarGroup, alias?: string): { label: string; detail: string } {
+export function titlebarDeviceCaption(group: SidebarGroup): { label: string; detail: string } {
   if (group.kind === "ssh") {
     const remote = sshRemoteFromGroup(group);
     const endpoint = remote ? sshEndpointLabel(remote) : group.key;
-    const displayName = remote?.hostLabel?.trim() || alias?.trim()
+    const displayName = remote?.hostLabel?.trim()
       || (remote ? (remote.port === 22 ? remote.host : `${remote.host}:${remote.port}`) : endpoint);
     const cwd = group.sessions.map((session) => knownRemoteCwd(session.dir)).find(Boolean) ?? null;
     return {
