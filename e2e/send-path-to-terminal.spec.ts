@@ -66,10 +66,14 @@ test("workspace secondary actions reveal without moving row controls", async ({ 
   await expect(send).toHaveCSS("opacity", "0");
   await expect(more).toHaveCSS("opacity", "0");
   await expect(closeSession).toHaveCSS("opacity", "0");
-  await expect(closeInspector).toHaveCSS("opacity", "0.55");
+  // Soft Mist (the default Chrome Fade) dims the resting Inspector controls while the terminal has focus.
+  await expect(closeInspector).toHaveCSS("opacity", "0.18");
   const actionBounds = await more.boundingBox();
 
   await row.hover();
+  // Pointing into the Inspector wakes only that region: its toolbar returns to the normal 0.55 rest.
+  await expect(closeInspector).toHaveCSS("opacity", "0.55");
+  await expect(page.locator(".tunara-statusbar")).toHaveCSS("opacity", "0.2");
   await expect(send).toHaveCSS("opacity", "1");
   await expect(more).toHaveCSS("opacity", "1");
   expect(await more.boundingBox()).toEqual(actionBounds);
