@@ -108,6 +108,7 @@ pub fn run() {
             modules::window_effects::set_window_background_blur,
             modules::system_open::open_config_file,
             modules::system_open::open_privacy_settings,
+            modules::app_menu::set_app_menu_language,
             modules::resolver::resolve_all_bins,
             modules::resolver::set_bin_override,
             modules::resolver::clear_bin_overrides,

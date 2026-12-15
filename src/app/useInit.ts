@@ -7,7 +7,8 @@ import {
   type WorkspaceProjectionV1,
   type WorkspaceSnapshotV1,
 } from "@/state/persist";
-import { t } from "@/modules/i18n/core.ts";
+import { getResolvedLanguage, subscribeI18n, t } from "@/modules/i18n/core.ts";
+import { invoke } from "@tauri-apps/api/core";
 import {
   consumeTerminalSnapshotDirty,
   getAllTerminalSnapshots,
@@ -68,6 +69,15 @@ function buildSnapshot(): WorkspaceSnapshotV1 {
 
 export function useInit() {
   const initRef = useRef(false);
+  // The macOS menu bar follows the UI language (文件 / 编辑 / 显示 / 窗口 / 帮助).
+  useEffect(() => {
+    const syncMenu = () => {
+      invoke("set_app_menu_language", { language: getResolvedLanguage() }).catch(() => {});
+    };
+    syncMenu();
+    return subscribeI18n(syncMenu);
+  }, []);
+
   useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;

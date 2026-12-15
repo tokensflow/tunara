@@ -1,3 +1,4 @@
+pub mod app_menu;
 pub mod config;
 pub mod fs;
 pub mod preview;

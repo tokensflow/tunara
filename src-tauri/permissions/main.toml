@@ -39,6 +39,7 @@ commands.allow = [
   "set_window_background_blur",
   "open_config_file",
   "open_privacy_settings",
+  "set_app_menu_language",
   "save_config",
   "workspace_store_file_state",
   "preview_open",
