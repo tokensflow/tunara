@@ -3424,10 +3424,16 @@ html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [r
 html[data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) .tunara-sidebar:not(:hover, :focus-within) .scroll-fade-sidebar {
   --scroll-fade-bg: var(--c-workspace-rail);
 }
-/* Cards wake smoothly too: the fill, hairline and shadow return in --dur-chrome-wake. */
-:is(html[data-chrome-fade="mist"], html[data-chrome-fade="zen"]) :is(.tunara-sidebar, .tunara-panel):not([data-overlay]),
-:is(html[data-chrome-fade="mist"], html[data-chrome-fade="zen"]) .sidebar-div {
+/* Zen cards wake smoothly too: the fill, hairline and shadow return in --dur-chrome-wake. */
+html[data-chrome-fade="zen"] :is(.tunara-sidebar, .tunara-panel):not([data-overlay]),
+html[data-chrome-fade="zen"] .sidebar-div {
   transition-property: background-color, border-color, box-shadow, transform;
   transition-duration: var(--dur-chrome-wake);
   transition-timing-function: var(--ease-out);
+}
+/* Over window glass a resting Zen card keeps the rail fill and the rail ring in its margins,
+   so the desktop never shows through bare where the card was. */
+html[data-window-translucent][data-chrome-fade="zen"]:not([data-chrome-awake]):not(:has([role="menu"], [role="dialog"])) :is(.tunara-sidebar, .tunara-panel):not([data-overlay]):not([aria-hidden="true"]):not(:hover, :focus-within) {
+  background: var(--c-workspace-rail);
+  box-shadow: 0 0 0 var(--sp-2) var(--c-workspace-rail);
 }
