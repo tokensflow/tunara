@@ -70,8 +70,8 @@ export function EverydayAppearance() {
   }
 
   return (
-    <section aria-labelledby="settings-section-appearance">
-      <h2 id="settings-section-appearance" className="settings-layout-heading">{t("settings.section.appearance")}</h2>
+    <section aria-labelledby="settings-appearance-title">
+      <h2 id="settings-appearance-title" className="settings-layout-heading">{t("settings.section.appearance")}</h2>
       <p className="settings-layout-hint">{t("settings.presets.hint")}</p>
       <div className="settings-presets" role="group" aria-label={t("settings.presets.title")}>
         {presets.map(({ id, theme: presetTheme, terminalTheme: presetPalette }) => (

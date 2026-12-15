@@ -20,7 +20,7 @@ vi.mock("@/ui/overlays/useAppUpdate", () => ({
   }),
 }));
 
-test("host modifier control remains on the single settings page", () => {
+test("host modifier control lives on the Terminal tab", () => {
   useUIStore.setState({
     configLoaded: false,
     theme: "dark",
@@ -29,10 +29,10 @@ test("host modifier control remains on the single settings page", () => {
   });
   mockIPC((command) => command === "resolve_all_bins" ? [] : undefined);
   render(<Settings onClose={() => {}} />);
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+  expect(screen.getByText("Click a shortcut, then press the new keys. Esc cancels. Edit the config file for more.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
 
   expect(screen.getByLabelText("Terminal host modifier").classList).toContain("settings-control");
   expect(screen.getByText("ESC").tagName).toBe("KBD");
   expect(screen.getByText("ESC").classList).toContain("settings-key-hint");
-  expect(screen.getByText("Keyboard shortcuts can be changed in the config file.")).toBeTruthy();
 });

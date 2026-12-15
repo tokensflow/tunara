@@ -1,4 +1,4 @@
-import { useUIStore, type ExternalEditor, EXTERNAL_EDITORS, EDITOR_LABELS } from "@/state/ui";
+import { useUIStore } from "@/state/ui";
 import { useT } from "@/modules/i18n";
 import { TERMINAL_RENDERER_PREFERENCES } from "@/modules/terminal/lib/terminal-renderer-policy";
 import { useTerminalGpuHealth, type TerminalGpuHealth } from "@/ui/useTerminalWebgl";
@@ -26,14 +26,12 @@ function rendererStatusKey(health: TerminalGpuHealth): string {
   }
 }
 
-/** Terminal: renderer, host modifier, clipboard, bell, editor, accessibility. */
+/** Terminal: renderer, host modifier, Option as Meta, clipboard, scrollback, screen reader. */
 export function TerminalSettings() {
   const t = useT();
   const terminalRenderer = useUIStore((s) => s.terminalRenderer);
   const setTerminalRenderer = useUIStore((s) => s.setTerminalRenderer);
   const gpuHealth = useTerminalGpuHealth();
-  const bellNotification = useUIStore((s) => s.bellNotification);
-  const setBellNotification = useUIStore((s) => s.setBellNotification);
   const terminalClipboardWrite = useUIStore((s) => s.terminalClipboardWrite);
   const setTerminalClipboardWrite = useUIStore((s) => s.setTerminalClipboardWrite);
   const terminalHostModifier = useUIStore((s) => s.terminalHostModifier);
@@ -42,8 +40,6 @@ export function TerminalSettings() {
   const setTerminalOptionAsMeta = useUIStore((s) => s.setTerminalOptionAsMeta);
   const scrollback = useUIStore((s) => s.scrollback);
   const setScrollback = useUIStore((s) => s.setScrollback);
-  const externalEditor = useUIStore((s) => s.externalEditor);
-  const setExternalEditor = useUIStore((s) => s.setExternalEditor);
 
   const scrollbackChoice = scrollback <= 5_000 ? "5000" : scrollback <= 10_000 ? "10000" : scrollback <= 50_000 ? "50000" : "100000";
 
@@ -82,7 +78,6 @@ export function TerminalSettings() {
         <div style={SECTION_HINT}>{t("settings.appearance.host_modifier.hint")}</div>
       </div>
       <ToggleRow label={t("settings.terminal.option_as_meta")} hint={t(terminalOptionAsMeta && terminalHostModifier === "alt" ? "settings.terminal.option_as_meta.conflict" : "settings.terminal.option_as_meta.hint")} checked={terminalOptionAsMeta} onChange={() => setTerminalOptionAsMeta(!terminalOptionAsMeta)} />
-      <ToggleRow label={t("settings.appearance.bell_notification")} hint={t("settings.appearance.bell_notification.hint")} checked={bellNotification} onChange={setBellNotification} />
       <ToggleRow label={t("settings.appearance.clipboard_write")} hint={t("settings.appearance.clipboard_write.hint")} checked={terminalClipboardWrite} onChange={() => setTerminalClipboardWrite(!terminalClipboardWrite)} />
       <div className="terminal-settings-div">
         <div style={SECTION_LABEL}>{t("settings.terminal.scrollback")}</div>
@@ -98,15 +93,6 @@ export function TerminalSettings() {
           onChange={(value) => setScrollback(Number(value))}
         />
         <div style={SECTION_HINT}>{t("settings.terminal.scrollback.hint")}</div>
-      </div>
-      <div className="terminal-settings-div-2">
-        <div style={SECTION_LABEL}>{t("settings.appearance.external_editor")}</div>
-        <Segmented
-          ariaLabel={t("settings.appearance.external_editor")}
-          options={EXTERNAL_EDITORS.map((ed: ExternalEditor) => ({ id: ed, label: EDITOR_LABELS[ed] }))}
-          value={externalEditor}
-          onChange={setExternalEditor}
-        />
       </div>
       <AccessibilitySettings />
     </div>

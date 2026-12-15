@@ -1,5 +1,5 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { lazy, Suspense } from "react";
 import { AGENT_REGISTRY } from "@/modules/agent/registry";
@@ -119,26 +119,16 @@ test("⌘, opens the lazy Settings overlay", async () => {
 });
 
 test("update toast opens About and preserves its target through lazy loading", async () => {
-  const scrollIntoView = vi.fn();
-  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = scrollIntoView;
-
-  try {
-    useUIStore.getState().addToast({
-      title: "Update available", subtitle: "", variant: "warning",
-      action: { kind: "open-settings", tab: "about", label: "Review update" },
-    });
-    render(<><ToastContainer /><LazySettingsShell /></>);
-    fireEvent.click(screen.getByText("Review update", { selector: "button" }));
-    expect(useUIStore.getState().overlay).toBe("settings");
-    expect(useUIStore.getState().toasts).toHaveLength(0);
-    expect(await screen.findByRole("heading", { name: "About" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Advanced" }).getAttribute("aria-expanded")).toBe("false");
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-    const scrolled = scrollIntoView.mock.instances[0] as HTMLElement | undefined;
-    expect(scrolled?.id).toBe("settings-section-about");
-    expect(consumePendingSettingsSection()).toBeNull();
-  } finally {
-    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
-  }
+  useUIStore.getState().addToast({
+    title: "Update available", subtitle: "", variant: "warning",
+    action: { kind: "open-settings", tab: "about", label: "Review update" },
+  });
+  render(<><ToastContainer /><LazySettingsShell /></>);
+  fireEvent.click(screen.getByText("Review update", { selector: "button" }));
+  expect(useUIStore.getState().overlay).toBe("settings");
+  expect(useUIStore.getState().toasts).toHaveLength(0);
+  expect(await screen.findByRole("heading", { name: "About Tunara" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "About Tunara" }).getAttribute("aria-selected")).toBe("true");
+  expect(document.getElementById("settings-section-about")).toBeTruthy();
+  expect(consumePendingSettingsSection()).toBeNull();
 });

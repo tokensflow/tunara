@@ -193,11 +193,32 @@ fn detect_shell_path(shell: &str) -> Vec<PathBuf> {
             s.trim()
                 .split(':')
                 .filter(|p| !p.is_empty())
-                .map(PathBuf::from)
+                .filter_map(|p| stable_path_dir(PathBuf::from(p)))
                 .collect()
         }
         _ => Vec::new(),
     }
+}
+
+/// Per-shell PATH entries that only live as long as the probing shell, such as
+/// fnm's `~/.local/state/fnm_multishells/<pid>_<ts>/bin` symlink. Showing or
+/// reusing them later points at a directory that no longer exists.
+const EPHEMERAL_PATH_MARKERS: &[&str] = &["fnm_multishells"];
+
+/// Resolve an ephemeral PATH directory to the stable one it links to (for fnm,
+/// the installed Node version's `bin`); keep every other entry as is.
+fn stable_path_dir(dir: PathBuf) -> Option<PathBuf> {
+    let ephemeral = dir.components().any(|component| {
+        EPHEMERAL_PATH_MARKERS
+            .iter()
+            .any(|marker| component.as_os_str() == *marker)
+    });
+    if !ephemeral {
+        return Some(dir);
+    }
+    std::fs::canonicalize(&dir)
+        .ok()
+        .filter(|resolved| resolved != &dir)
 }
 
 fn common_bin_dirs() -> Vec<PathBuf> {
@@ -235,7 +256,32 @@ pub fn clear_bin_overrides(state: tauri::State<'_, ResolverState>) {
 
 #[cfg(test)]
 mod tests {
-    use super::agent_registry_entries;
+    use super::{agent_registry_entries, stable_path_dir};
+    use std::path::PathBuf;
+
+    #[cfg(unix)]
+    #[test]
+    fn fnm_multishell_path_resolves_to_its_stable_node_bin() {
+        let root = std::env::temp_dir().join(format!("tunara-fnm-{}", std::process::id()));
+        let stable = root.join("node-versions/v22/installation/bin");
+        let shells = root.join("fnm_multishells");
+        std::fs::create_dir_all(&stable).unwrap();
+        std::fs::create_dir_all(&shells).unwrap();
+        let shell_dir = shells.join("4242_1700000000");
+        std::os::unix::fs::symlink(stable.parent().unwrap(), &shell_dir).unwrap();
+
+        let resolved = stable_path_dir(shell_dir.join("bin")).unwrap();
+        assert_eq!(resolved, stable.canonicalize().unwrap());
+        assert!(!resolved.to_string_lossy().contains("fnm_multishells"));
+        // A shell that already exited leaves a dangling entry; drop it.
+        assert_eq!(stable_path_dir(shells.join("1_gone/bin")), None);
+        // Ordinary PATH entries are untouched, even if they do not exist.
+        assert_eq!(
+            stable_path_dir(PathBuf::from("/opt/homebrew/bin")),
+            Some(PathBuf::from("/opt/homebrew/bin"))
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn resolver_uses_shared_agent_registry_data() {

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { type OverlayType, type ThemeType, type SshConnectPrefill } from "@/ui/types";
 import { loadTunaraConfig, saveTunaraConfig, type RawTunaraConfig } from "@/modules/config/config-bridge";
-import { DEFAULT_KEYBINDINGS, keybindingsToConfigKeys, sanitizeKeybindings, type KeybindingConfig } from "@/modules/config/keybindings";
+import { DEFAULT_KEYBINDINGS, KEYBINDING_CONFIG_KEYS, keybindingsToConfigKeys, sanitizeKeybindings, type KeybindingAction, type KeybindingConfig } from "@/modules/config/keybindings";
 import { isLanguage, setLanguage as applyLanguage, t, type Language } from "@/modules/i18n";
 import { toggleTrueRecordKey } from "@/state/record-keys";
 import { persistBootAppearance } from "@/styles/shell-tint-boot";
@@ -418,6 +418,8 @@ interface UIState extends AppearanceSettings {
   toggleDiffSectionCollapsed: (section: string) => void;
   recordCommandUse: (id: string) => void;
   setExternalEditor: (e: ExternalEditor) => void;
+  /** Rebind one action; the value is validated like a hand-edited config.toml entry. */
+  setKeybinding: (action: KeybindingAction, binding: string) => void;
   setBellNotification: (b: boolean) => void;
   setTerminalClipboardWrite: (enabled: boolean) => void;
   setTerminalHostModifier: (modifier: TerminalHostModifier) => void;
@@ -712,6 +714,9 @@ export const useUIStore = create<UIState>()(subscribeWithSelector((set) => {
         const entries = Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 50);
         return { commandUsage: Object.fromEntries(entries) };
       }),
+    setKeybinding: (action, binding) => set((state) => ({
+      keybindings: sanitizeKeybindings({ ...keybindingsToConfigKeys(state.keybindings), [KEYBINDING_CONFIG_KEYS[action]]: binding }),
+    })),
     setExternalEditor: (externalEditor) => set({ externalEditor: isExternalEditor(externalEditor) ? externalEditor : DEFAULT_SETTINGS.externalEditor }),
     setBellNotification: (bellNotification) => set({ bellNotification: typeof bellNotification === "boolean" ? bellNotification : true }),
     setTerminalClipboardWrite: (terminalClipboardWrite) => set({ terminalClipboardWrite: typeof terminalClipboardWrite === "boolean" ? terminalClipboardWrite : DEFAULT_SETTINGS.terminalClipboardWrite }),

@@ -14,12 +14,12 @@ test("error feedback remains readable and is not an interactive-role container",
   assert.match(toast, /aria-label=\{t\("common\.close"\)\}/);
 });
 
-test("settings is a single scrollable page without tabs", () => {
+test("settings shows one tab page at a time without an Advanced fold", () => {
   const settings = read("src/ui/overlays/Settings.tsx");
-  assert.doesNotMatch(settings, /role="tablist"/);
-  assert.match(settings, /id="settings-tabpanel"/);
+  assert.match(settings, /role="tablist" aria-orientation="vertical"/);
+  assert.match(settings, /id="settings-tabpanel"[^>]*role="tabpanel"/);
   assert.match(settings, /settings-section-/);
-  assert.match(settings, /scrollIntoView/);
+  assert.doesNotMatch(settings, /advancedOpen|settings-advanced/);
 });
 
 test("mouse and keyboard drawer entry points share compact exclusivity", () => {

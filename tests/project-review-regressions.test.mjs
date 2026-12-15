@@ -13,6 +13,8 @@ const readModule = (base) =>
 // about "the settings UI" scan the concatenated sources of all of them.
 const readSettingsSources = () => [
   "src/ui/overlays/Settings.tsx",
+  "src/ui/overlays/settings/GeneralSettings.tsx",
+  "src/ui/overlays/settings/ShortcutRecorder.tsx",
   "src/ui/overlays/settings/AppearanceSettings.tsx",
   "src/ui/overlays/settings/EverydayAppearance.tsx",
   "src/ui/overlays/settings/TerminalSettings.tsx",
@@ -1217,7 +1219,8 @@ test("review fixes remove stale artifacts and guard high-risk regressions", () =
   assert.match(settings, /t\("settings\.cli\.path_label"\)/);
   assert.match(zhDict, /"settings\.cli\.path_label": "CLI 路径"/);
   assert.match(settings, /t\("settings\.cli\.not_on_path"\)/);
-  assert.match(zhDict, /"settings\.cli\.not_on_path": "未找到"/);
+  // The path line explains how to fix a missing CLI; the badge alone says 未找到.
+  assert.match(zhDict, /"settings\.cli\.not_on_path": "未在 PATH 中检测到，可点右侧 ✎ 指定路径"/);
   assert.match(settings, /confirm\(t\("settings\.appearance\.reset_confirm"\)/);
   assert.match(settings, /useUIStore\.getState\(\)\.resetAppearance\(\)/);
 });

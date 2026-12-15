@@ -1,8 +1,7 @@
 import { useUIStore } from "@/state/ui";
-import { useT, LANGUAGES, type Language } from "@/modules/i18n";
+import { useT } from "@/modules/i18n";
 import {
   SECTION_HINT,
-  SECTION_LABEL,
   SECTION_LABEL_INLINE,
   Segmented,
   IS_MAC,
@@ -29,8 +28,6 @@ function CursorStylePicker({ value, onChange }: { value: "bar" | "block" | "unde
 
 export function AppearanceSettings() {
   const t = useT();
-  const language = useUIStore((s) => s.language);
-  const setLanguage = useUIStore((s) => s.setLanguage);
   const cursorStyle = useUIStore((s) => s.cursorStyle);
   const setCursorStyle = useUIStore((s) => s.setCursorStyle);
   const cursorBlink = useUIStore((s) => s.cursorBlink);
@@ -46,18 +43,6 @@ export function AppearanceSettings() {
 
   return (
     <div>
-      <div className="appearance-settings-div">
-        <div style={SECTION_LABEL}>{t("settings.appearance.language")}</div>
-        <Segmented
-          ariaLabel={t("settings.appearance.language")}
-          options={LANGUAGES.map((lang: Language) => ({
-            id: lang,
-            label: lang === "system" ? t("settings.appearance.language.system") : lang === "zh-CN" ? t("settings.appearance.language.zh_cn") : t("settings.appearance.language.en"),
-          }))}
-          value={language}
-          onChange={setLanguage}
-        />
-      </div>
       <ToggleRow
         label={t("settings.appearance.nerd_font")}
         hint={t("settings.appearance.nerd_font.hint")}

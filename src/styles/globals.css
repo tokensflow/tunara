@@ -541,7 +541,7 @@ select.ui-control {
 .settings-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--c-bg-white); }
 .settings-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px 12px 24px; border-bottom: 1px solid var(--c-border-1); flex-shrink: 0; }
 .settings-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--c-text-4); cursor: pointer; }
-#settings-tabpanel { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 24px 20px; scroll-padding-block: 16px; }
+#settings-tabpanel { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 24px 28px; scroll-padding-block: 16px; }
 /* Inset grouped card: rows share one rounded surface, separated by hairlines. */
 .settings-group { margin: 0 0 16px; padding: 0 14px; border: 1px solid var(--c-border-1); border-radius: var(--r-lg); background: var(--c-bg-1); }
 .settings-group > .settings-everyday-row:first-child { border-block-start: 0; }
@@ -550,13 +550,12 @@ select.ui-control {
 .settings-layout-label { display: block; margin: 0 0 2px; color: var(--c-text-primary); font-size: var(--fs-body); font-weight: 700; }
 .settings-layout-hint { display: block; margin: 0; color: var(--c-text-4); font-size: var(--fs-secondary); line-height: var(--lh-copy); }
 .settings-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0 20px; }
-.settings-preset, .settings-advanced-summary { min-width: 0; border: 1px solid var(--c-border-2); border-radius: var(--r-card); color: var(--c-text-primary); background: var(--c-bg-white); text-align: start; cursor: pointer; }
-.settings-preset:hover, .settings-advanced-summary:hover { background: var(--c-bg-hover); }
+.settings-preset { min-width: 0; border: 1px solid var(--c-border-2); border-radius: var(--r-card); color: var(--c-text-primary); background: var(--c-bg-white); text-align: start; cursor: pointer; }
+.settings-preset:hover { background: var(--c-bg-hover); }
 /* Selected: the card stays white and gains a 2px accent ring, so the thumbnail keeps its own colours. */
 .settings-preset[aria-pressed="true"] { border-color: var(--c-accent); background: var(--c-bg-white); box-shadow: 0 0 0 1px var(--c-accent), 0 4px 12px -4px rgb(15 23 42 / .16); }
-.settings-preset strong, .settings-advanced-summary strong, .settings-preview figcaption { font-size: var(--fs-body); }
+.settings-preset strong, .settings-preview figcaption { font-size: var(--fs-body); }
 .settings-preset { display: block; padding: 6px; }
-.settings-advanced-summary { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .settings-preset-caption { display: flex; align-items: center; gap: 4px; padding: 8px 3px 2px; }
 .settings-preset-caption strong { font-size: var(--fs-meta); font-weight: 550; }
 .settings-preset-window { --preview-rail: #eceff4; --preview-canvas: #ffffff; --preview-ink: #4976b0; display: block; position: relative; height: 64px; overflow: hidden; border-radius: var(--r-btn); background: var(--preview-rail); border: 1px solid rgb(127 127 127 / .15); }
@@ -575,6 +574,9 @@ select.ui-control {
 .settings-preset-check { margin-inline-start: auto; color: var(--c-accent-text); visibility: hidden; }
 .settings-preset[aria-pressed="true"] .settings-preset-check { visibility: visible; }
 .settings-appearance-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+/* The live preview sits right under the presets so it is fully in view when
+   the tab opens; at the bottom it was cut off by the dialog footer. */
+.settings-appearance-grid > .settings-preview { order: -1; }
 .settings-appearance-controls { display: grid; gap: 0; padding: 0 14px; border: 1px solid var(--c-border-1); border-radius: var(--r-lg); background: var(--c-bg-1); }
 .settings-appearance-controls > * { padding: 12px 0; }
 .settings-appearance-controls > * + * { border-top: 1px solid var(--c-border-1); }
@@ -692,10 +694,22 @@ select.ui-control {
 .settings-folder-choice svg { flex-shrink: 0; }
 .settings-folder-choice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-row-error { margin: 5px 0 0; color: var(--c-error); font-size: var(--fs-meta); overflow-wrap: anywhere; }
-.settings-advanced-summary { width: 100%; margin-top: 12px; padding-inline: 14px; background: var(--c-bg-1); }
-.settings-advanced-icon { color: var(--c-text-4); flex-shrink: 0; }
-.settings-advanced-chevron { width: 6px; height: 6px; margin-inline-start: auto; flex-shrink: 0; border: solid var(--c-text-4); border-width: 1px 1px 0 0; transform: rotate(45deg); }
-.settings-advanced-summary[aria-expanded="true"] .settings-advanced-chevron { transform: rotate(135deg); }
+/* Settings pages: one tab at a time, each block separated by air rather than boxes. */
+.settings-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.settings-block { margin-bottom: 20px; }
+.settings-general > .toggle-row-div,
+.settings-general > .settings-everyday-row { margin-bottom: 20px; }
+.settings-shortcuts-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.settings-shortcut-recorder { list-style: none; margin: 0; padding: 0; border: 1px solid var(--c-border-1); border-radius: var(--r-lg); background: var(--c-bg-1); }
+.settings-shortcut-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; padding: 4px 6px 4px 12px; border-block-start: 1px solid var(--c-border-1); }
+.settings-shortcut-row:first-child { border-block-start: 0; }
+.settings-shortcut-label { flex: 1; min-width: 0; color: var(--c-text-2); font-size: var(--fs-secondary); }
+.settings-shortcut-key { min-width: 96px; height: 28px; padding: 0 10px; border: 1px solid var(--c-border-2); border-radius: var(--r-btn); background: var(--c-bg-white); color: var(--c-text-3); font: 500 var(--fs-meta) var(--font-ui); cursor: pointer; }
+.settings-shortcut-key:hover { border-color: var(--c-accent-border); }
+.settings-shortcut-key .ui-kbd { border: 0; background: transparent; padding: 0; }
+.settings-shortcut-row[data-recording] .settings-shortcut-key { border-color: var(--c-accent); color: var(--c-accent-text); background: var(--c-accent-bg-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 14%, transparent); }
+.settings-shortcut-reset { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--c-text-4); font-size: var(--fs-meta); cursor: pointer; }
+.settings-shortcut-error { flex-basis: 100%; margin: 0 0 4px; color: var(--c-error-text, var(--c-error)); font-size: var(--fs-meta); text-align: end; }
 .settings-details-section { padding: 8px 0 16px; }
 .settings-details-section:focus { outline: none; }
 .settings-details-section > h2 { margin-bottom: 10px; font-size: var(--fs-body); }
@@ -713,7 +727,12 @@ select.ui-control {
 .settings-dialog-footer kbd { padding: 2px 6px; }
 .settings-done { padding: 6px 18px; border: 0; border-radius: var(--r-btn); background: var(--c-btn-primary-bg); color: var(--c-btn-primary-text); font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
 @container settings-dialog (max-width: 560px) {
-  .settings-nav { display: none; }
+  /* Narrow dialogs keep every tab reachable as a horizontal strip. */
+  .settings-body { flex-direction: column; }
+  .settings-nav { width: auto; flex-direction: row; align-items: center; padding: 8px 12px; border-inline-end: 0; border-block-end: 1px solid var(--c-border-1); overflow-x: auto; }
+  .settings-nav h1 { display: none; }
+  .settings-nav-list { flex-direction: row; }
+  .settings-nav-item { white-space: nowrap; }
   .settings-dialog-header, #settings-tabpanel, .settings-dialog-footer { padding-inline: 16px; }
   .settings-appearance-grid { grid-template-columns: minmax(0, 1fr); }
   .settings-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }

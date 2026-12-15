@@ -3,6 +3,7 @@ import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadUserConfig, useUIStore } from "@/state/ui";
+import { DEFAULT_KEYBINDINGS } from "@/modules/config/keybindings";
 import { Settings } from "@/ui/overlays/Settings";
 import { useCliStatus } from "@/ui/overlays/settings/useCliStatus";
 
@@ -22,20 +23,33 @@ beforeEach(() => {
   vi.mocked(open).mockReset();
 });
 
-test("everyday controls stay visible while Advanced starts collapsed", () => {
+test("each settings tab shows only its own page", () => {
   render(<Settings onClose={() => {}} />);
 
-  const advanced = screen.getByRole("button", { name: "Advanced" });
-  expect(advanced.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.getByRole("heading", { name: "Appearance" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Open config file" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Connections & transfers" })).toBeNull();
+  const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+  expect(tabs).toEqual(["General", "Appearance", "Terminal", "SSH & transfers", "CLI tools", "About Tunara"]);
+  expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
 
-  fireEvent.click(advanced);
-  expect(advanced.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByRole("heading", { name: "Connections & transfers" })).toBeTruthy();
-  fireEvent.click(advanced);
-  expect(screen.queryByRole("heading", { name: "Connections & transfers" })).toBeNull();
+  // General opens first and holds language, shortcuts and the config file.
+  expect(screen.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("radiogroup", { name: "Language" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open config file" })).toBeTruthy();
+  expect(screen.queryByRole("radiogroup", { name: "Theme" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+  expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeTruthy();
+  expect(screen.getByRole("switch", { name: "Nerd Font" })).toBeTruthy();
+  expect(screen.getByRole("figure", { name: "Terminal preview" })).toBeTruthy();
+  expect(screen.queryByRole("radiogroup", { name: "Language" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
+  expect(screen.getByRole("radiogroup", { name: "Renderer" })).toBeTruthy();
+  expect(screen.queryByRole("radiogroup", { name: "External editor" })).toBeNull();
+
+  // Arrow keys move between tabs like any tab list.
+  const terminal = screen.getByRole("tab", { name: "Terminal" });
+  fireEvent.keyDown(terminal, { key: "ArrowDown" });
+  expect(screen.getByRole("tab", { name: "SSH & transfers" }).getAttribute("aria-selected")).toBe("true");
 });
 
 test("folder selection and Home reset persist through config loads", async () => {
@@ -80,16 +94,12 @@ test("failed override reset and config open show inline generic alerts", async (
   vi.mocked(confirm).mockResolvedValue(true);
   render(<Settings onClose={() => {}} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
-  fireEvent.click(screen.getByRole("button", { name: "Reset all custom paths" }));
   fireEvent.click(screen.getByRole("button", { name: "Open config file" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Could not open the config file.");
 
-  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
-  const feedback = screen.getAllByRole("alert").map((alert) => alert.textContent);
-  expect(feedback).toEqual(expect.arrayContaining([
-    "Could not reset custom CLI paths. Try again.",
-    "Could not open the config file.",
-  ]));
+  fireEvent.click(screen.getByRole("tab", { name: "CLI tools" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset all custom paths" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Could not reset custom CLI paths. Try again.");
   expect(document.body.textContent).not.toContain("sensitive");
 });
 
@@ -108,17 +118,39 @@ test("CLI path write failure is reported and clears on a successful retry", asyn
   await waitFor(() => expect(result.current.overrideError).toBe(false));
 });
 
-test("the settings nav follows the section scrolled to the top of the panel", async () => {
-  const { settingsSectionInView } = await import("@/ui/overlays/Settings");
-  const sections = [
-    { nav: "appearance", top: -900 },
-    { nav: "general", top: -40 },
-    { nav: "about", top: 180 },
-    { nav: "appearance", top: null },
-    { nav: "terminal", top: null },
-  ];
-  expect(settingsSectionInView(sections, false)).toBe("general");
-  expect(settingsSectionInView(sections.map((s, i) => i === 2 ? { ...s, top: 10 } : s), false)).toBe("about");
-  expect(settingsSectionInView([{ nav: "appearance", top: 0 }, { nav: "general", top: 400 }], false)).toBe("appearance");
-  expect(settingsSectionInView(sections, true)).toBe("about");
+test("deep links from before the tabbed layout open the matching tab", async () => {
+  const { settingsTabFor } = await import("@/ui/overlays/Settings");
+  expect(settingsTabFor("about")).toBe("about");
+  expect(settingsTabFor("appearance-options")).toBe("appearance");
+  expect(settingsTabFor("advanced")).toBe("cli");
+  expect(settingsTabFor("unknown")).toBeNull();
+});
+
+test("shortcuts are recorded in place and conflicts are refused", () => {
+  useUIStore.setState({ keybindings: { ...DEFAULT_KEYBINDINGS } });
+  const onClose = vi.fn();
+  render(<Settings onClose={onClose} />);
+
+  const newTerminal = screen.getByRole("button", { name: /^New terminal: .*Click, then press new keys$/ });
+  fireEvent.click(newTerminal);
+  expect(newTerminal.textContent).toBe("Press the new shortcut…");
+
+  // Ctrl+Shift+K is the command palette on Linux, so it is refused and nothing changes.
+  fireEvent.keyDown(newTerminal, { key: "k", ctrlKey: true, shiftKey: true });
+  expect(screen.getByRole("alert").textContent).toBe("Already used by “Command palette”");
+  expect(useUIStore.getState().keybindings.newTerminal).toBe(DEFAULT_KEYBINDINGS.newTerminal);
+
+  // A free chord is stored in the portable Mod form.
+  fireEvent.keyDown(newTerminal, { key: "Shift", ctrlKey: true, shiftKey: true });
+  fireEvent.keyDown(newTerminal, { key: "y", ctrlKey: true, shiftKey: true });
+  expect(useUIStore.getState().keybindings.newTerminal).toBe("Mod+Shift+Y");
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // Escape cancels recording without closing Settings, and Reset restores the default.
+  fireEvent.click(newTerminal);
+  fireEvent.keyDown(newTerminal, { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(useUIStore.getState().keybindings.newTerminal).toBe("Mod+Shift+Y");
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(useUIStore.getState().keybindings.newTerminal).toBe(DEFAULT_KEYBINDINGS.newTerminal);
 });

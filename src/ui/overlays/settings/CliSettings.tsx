@@ -91,7 +91,7 @@ export function CliSettings({ resolvedClis, cliError, overrideError, preflights,
                         </span>
                       )}
                     </div>
-                    <div className="cli-settings-div-14">
+                    <div className="cli-settings-div-14" data-missing={installed ? undefined : "true"}>
                       {installed ? cli?.path : t("settings.cli.not_on_path")}
                     </div>
                   </div>

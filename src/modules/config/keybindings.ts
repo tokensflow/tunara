@@ -329,3 +329,47 @@ export function matchesKeybinding(e: KeyboardEvent, binding: string, isMac: bool
 
   return parsed.key === actualKey || plusFromEquals;
 }
+
+export type RecordedShortcutCheck =
+  | { ok: true }
+  | { ok: false; reason: "needs-modifier" | "terminal-risk" }
+  | { ok: false; reason: "conflict"; conflictWith: KeybindingAction };
+
+/**
+ * Accepts a chord recorded in Settings only when it cannot silently break
+ * typing or another action: it needs Cmd/Ctrl/Alt (or is a function key),
+ * must not already belong to another action, and terminal-scoped actions
+ * must not steal ordinary shell/TUI input.
+ */
+export function checkRecordedShortcut(
+  config: KeybindingConfig,
+  action: KeybindingAction,
+  binding: string,
+  platform: KeybindingPlatform = runtimePlatform(),
+): RecordedShortcutCheck {
+  const parsed = parseKeybinding(binding);
+  if (!parsed) return { ok: false, reason: "needs-modifier" };
+  const functionKey = /^f([1-9]|1[0-9]|2[0-4])$/.test(parsed.key);
+  if (!functionKey && !(parsed.mod || parsed.meta || parsed.ctrl || parsed.alt)) return { ok: false, reason: "needs-modifier" };
+  const conflictWith = findKeybindingConflict(config, action, binding, platform);
+  if (conflictWith) return { ok: false, reason: "conflict", conflictWith };
+  if (isTerminalKeybindingAction(action) && analyzeTerminalScopedKeybindingRisk(binding, platform).risky) {
+    return { ok: false, reason: "terminal-risk" };
+  }
+  return { ok: true };
+}
+
+/** Store a recorded chord the way defaults are written: the platform's primary modifier becomes `Mod`. */
+export function portableKeybinding(binding: string, platform: KeybindingPlatform = runtimePlatform()): string {
+  const parsed = parseKeybinding(binding);
+  if (!parsed) return binding;
+  const primary = platform === "macos" ? parsed.meta : parsed.ctrl;
+  if (!primary || parsed.mod) return normalizeKeybinding(binding, platform) ?? binding;
+  return normalizeKeybinding([
+    "Mod",
+    platform === "macos" ? parsed.ctrl && "Ctrl" : parsed.meta && "Cmd",
+    parsed.alt && "Alt",
+    parsed.shift && "Shift",
+    parsed.key === " " ? "Space" : parsed.key,
+  ].filter(Boolean).join("+"), platform) ?? binding;
+}

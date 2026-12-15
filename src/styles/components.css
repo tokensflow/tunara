@@ -2197,6 +2197,8 @@ h2.markdown-heading {
   white-space: nowrap;
   margin-top: 1px;
 }
+/* Only real paths are monospaced; the missing-CLI hint is ordinary copy. */
+.cli-settings-div-14[data-missing] { font-family: var(--font-ui); }
 .cli-settings-div-15 {
   display: flex;
   gap: 6px;

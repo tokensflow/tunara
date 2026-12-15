@@ -507,14 +507,14 @@ describe("FileExplorer directory navigation", () => {
     // A stale `/` from an earlier visit must not win over the shell's /root.
     useUIStore.getState().setExplorerPath("remote", "/", "");
     const first = render(<FileExplorer sessionId="remote" rootDir="/root" remotePtyId={41} />);
-    await waitFor(() => expect(readPaths.at(-1)).toBe("/root"));
+    await waitFor(() => expect(readPaths[readPaths.length - 1]).toBe("/root"));
     first.unmount();
 
     // Browsing deeper from the shell's folder is kept when Files reopens.
     useUIStore.getState().setExplorerPath("remote", "/root/projects", "");
     readPaths.length = 0;
     render(<FileExplorer sessionId="remote" rootDir="/root" remotePtyId={41} />);
-    await waitFor(() => expect(readPaths.at(-1)).toBe("/root/projects"));
+    await waitFor(() => expect(readPaths[readPaths.length - 1]).toBe("/root/projects"));
     expect(readPaths).not.toContain("/root");
   });
 

@@ -9,6 +9,8 @@ const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "
 // together so source assertions keep covering the whole settings surface.
 const readSettingsSources = () => [
   "src/ui/overlays/Settings.tsx",
+  "src/ui/overlays/settings/GeneralSettings.tsx",
+  "src/ui/overlays/settings/ShortcutRecorder.tsx",
   "src/ui/overlays/settings/AppearanceSettings.tsx",
   "src/ui/overlays/settings/TerminalSettings.tsx",
   "src/ui/overlays/settings/AccessibilitySettings.tsx",

@@ -48,6 +48,8 @@ beforeEach(() => {
     language: "en",
   });
   mockIPC((command) => command === "resolve_all_bins" ? [] : undefined);
+  // These tests cover the Appearance tab; open Settings there like a deep link.
+  useUIStore.getState().openSettings("appearance");
 });
 
 afterEach(() => {
@@ -64,7 +66,6 @@ test("appearance reset confirms and preserves terminal, accessibility and shortc
   useUIStore.setState({ ...preserved, fontFamily: "Custom Mono", fontSize: 20 });
   vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   render(<Settings onClose={() => {}} />);
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
   fireEvent.click(screen.getByRole("button", { name: "Reset appearance to defaults" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
   expect(useUIStore.getState().fontFamily).toBe("Custom Mono");
@@ -90,7 +91,6 @@ test.each(["light", "dark"] as const)("%s font toggles render as switches and pe
   useUIStore.setState({ theme, nerdFontFallback: false, fontLigatures: false });
   render(<Settings onClose={() => {}} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
   for (const name of ["Nerd Font", "Ligatures"]) {
     const toggle = screen.getByRole("switch", { name });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
@@ -105,10 +105,10 @@ test.each(["light", "dark"] as const)("%s font toggles render as switches and pe
 
 test("transfer limits are under connection and transfer rather than About", () => {
   render(<Settings onClose={() => {}} />);
-  const transferSection = document.getElementById("settings-section-ssh");
-  const aboutSection = document.getElementById("settings-section-about");
-  expect(transferSection?.textContent).toContain("Remote transfers");
-  expect(aboutSection?.textContent).not.toContain("Remote transfers");
+  fireEvent.click(screen.getByRole("tab", { name: "SSH & transfers" }));
+  expect(document.getElementById("settings-section-ssh")?.textContent).toContain("Remote transfers");
+  fireEvent.click(screen.getByRole("tab", { name: "About Tunara" }));
+  expect(document.getElementById("settings-section-about")?.textContent).not.toContain("Remote transfers");
 });
 
 test("System, Light, and Dark are one mutually exclusive synchronized choice", async () => {
@@ -163,7 +163,7 @@ test("the radio group supports roving keyboard selection", () => {
 test("segmented settings expose one tab stop and support arrow-key selection", () => {
   render(<Settings onClose={() => {}} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+  fireEvent.click(screen.getByRole("tab", { name: "General" }));
   const group = screen.getByRole("radiogroup", { name: "Language" });
   const english = within(group).getByRole("radio", { name: "English" });
   const chinese = within(group).getByRole("radio", { name: "简体中文" });
