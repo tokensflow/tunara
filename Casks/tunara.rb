@@ -1,6 +1,6 @@
 cask "tunara" do
-  version "3.6.0"
-  sha256 "096e9a53664e641bb9597517d5b081fa4cadc38e54f074eadef4e1bc9956f681"
+  version "3.6.1"
+  sha256 "388f1ddda05eaddf985bd4ae9e4e6e2a60c181d4e53d9c0d9ad65bc25753e838"
 
   url "https://github.com/24kHandsome1201/tunara/releases/download/v#{version}/Tunara_#{version}_aarch64.dmg"
   name "Tunara"
