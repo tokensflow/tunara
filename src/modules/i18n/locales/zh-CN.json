@@ -381,7 +381,6 @@
   "palette.cmd.font_size_up": "增大字号",
   "palette.cmd.font_size_down": "减小字号",
   "palette.cmd.font_size_reset": "重置字号",
-  "titlebar.search": "搜索",
   "titlebar.toggle_sidebar": "显示/隐藏侧边栏",
   "reader.split_full": "分屏已满",
   "reader.empty": "未打开文件",

@@ -168,28 +168,27 @@ function TitlebarImpl({
         {(!sidebarVisible || sessions.length === 0) && (
           <Tooltip label={`${t("titlebar.new_menu")} · ${t("common.new_terminal")}`} shortcut={newTerminalShortcut}>
             <button onClick={openNewTerminalMenu} onContextMenu={openNewTerminalMenu} aria-label={t("titlebar.new_menu")} aria-haspopup="menu" aria-expanded={Boolean(newTerminalMenu)} className="hover-bg titlebar-impl-button-2">
-              <Icon icon={Plus} size={13} weight="bold" />
+              <Icon icon={Plus} size={16} />
             </button>
           </Tooltip>
         )}
       </div>
 
+      <button
+        type="button"
+        className="titlebar-search hover-bg"
+        onClick={() => useUIStore.getState().setOverlay("command-palette")}
+        style={{ transform: titlebarControlTransform }}
+      >
+        <Icon icon={MagnifyingGlass} size={14} />
+        <span className="titlebar-search-placeholder">{t("sidebar.search.commands")}</span>
+        {commandShortcut && <kbd className="titlebar-search-shortcut" aria-hidden="true">{formatShortcut(commandShortcut)}</kbd>}
+      </button>
+
       <div
         className="titlebar-trailing"
         style={{ transform: titlebarControlTransform }}
       >
-        <Tooltip label={t("sidebar.search.commands")} shortcut={commandShortcut}>
-          <button
-            type="button"
-            className="titlebar-search hover-bg"
-            onClick={() => useUIStore.getState().setOverlay("command-palette")}
-            aria-label={t("sidebar.search.commands")}
-          >
-            <Icon icon={MagnifyingGlass} size={13} aria-hidden="true" />
-            <span>{t("titlebar.search")}</span>
-            {commandShortcut && <kbd className="titlebar-search-shortcut" aria-hidden="true">{formatShortcut(commandShortcut)}</kbd>}
-          </button>
-        </Tooltip>
         {sessions.length > 0 && <Tooltip label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} shortcut={togglePanelShortcut}>
           <button type="button" onClick={onTogglePanel} aria-label={panelVisible ? t("titlebar.panel.hide") : t("titlebar.panel.show")} aria-pressed={panelVisible} className="hover-bg titlebar-impl-button titlebar-panel-toggle">
             <Icon icon={SidebarSimple} size={16} style={{ transform: "scaleX(-1)" }} />

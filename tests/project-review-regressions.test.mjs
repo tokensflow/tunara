@@ -1353,7 +1353,7 @@ test("follow-up review fixes polish dense UI surfaces", () => {
 
   assert.match(titlebar, /width: 16, height: 16/);
   assert.match(titlebar, /translateY\(calc\(var\(--traffic-light-center\) - var\(--h-titlebar\) \/ 2\)\)/);
-  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 2);
+  assert.equal(titlebar.match(/transform: titlebarControlTransform/g)?.length, 3);
   assert.match(titlebar, /titlebar-search/);
   assert.match(tokens, /--h-titlebar: 44px/);
   assert.match(sidebarNewTerminal, /className="sidebar-new-terminal"/);

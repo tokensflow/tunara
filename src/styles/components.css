@@ -1628,8 +1628,8 @@ h2.markdown-heading {
   height: var(--h-titlebar);
   background: var(--c-workspace-rail);
   display: grid;
-  /* The empty centre column is the window drag area. */
-  grid-template-columns: max-content 1fr max-content;
+  /* Equal side columns keep the search box centred on the window; the space around it drags. */
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   flex-shrink: 0;
   position: relative;
@@ -1650,26 +1650,37 @@ h2.markdown-heading {
 }
 .titlebar-attention:hover { background: var(--c-accent-bg-soft); }
 .titlebar-trailing { grid-column: 3; justify-content: flex-end; gap: 4px; padding-right: 12px; }
-/* A quiet search trigger; the shortcut stays faint so it reads as a hint. */
+/* Minimal global search, centred like Cursor or Linear; ⌘K opens the same palette. */
 .titlebar-search {
-  height: 24px;
-  /* Icons sit half a point high in their boxes; the pill has no such offset, so it rises back. */
-  margin: 0 4px 1px 0;
+  grid-column: 2;
+  width: clamp(200px, 28vw, 260px);
+  height: 26px;
+  /* Icons sit half a point high in their boxes; the box has no such offset, so it rises back. */
+  margin-bottom: 1px;
   padding: 0 4px 0 9px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   border: 1px solid var(--c-border-1);
   border-radius: var(--r-pill);
-  background: var(--c-workspace-field);
+  background: color-mix(in srgb, var(--c-text-primary) 4%, transparent);
   color: var(--c-text-5);
-  font: 500 var(--fs-secondary) var(--font-ui);
+  font: 400 var(--fs-secondary) var(--font-ui);
   cursor: pointer;
 }
+.titlebar-search-placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .titlebar-search-shortcut {
+  flex-shrink: 0;
   padding: 0 5px;
-  border-radius: var(--r-pill);
-  background: var(--c-border-1);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-text-primary) 6%, transparent);
   color: var(--c-text-6);
   font: 500 var(--fs-meta-sm) var(--font-ui);
   line-height: 16px;

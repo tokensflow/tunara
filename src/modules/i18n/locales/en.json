@@ -381,7 +381,6 @@
   "palette.cmd.font_size_up": "Increase font size",
   "palette.cmd.font_size_down": "Decrease font size",
   "palette.cmd.font_size_reset": "Reset font size",
-  "titlebar.search": "Search",
   "titlebar.toggle_sidebar": "Toggle sidebar",
   "reader.split_full": "Split is full",
   "reader.empty": "No file open",
