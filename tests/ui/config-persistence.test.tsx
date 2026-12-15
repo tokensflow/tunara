@@ -54,6 +54,21 @@ test.each([
   useUIStore.setState({ configLoaded: false });
 });
 
+test.each([
+  // A 3.6.2 config still at its written-out defaults moves to the 3.6.3 defaults.
+  [{ sidebar_width: 272, panel_width: 320 }, 320, 377],
+  // Widths the user dragged to stay theirs, including one that equals a new default elsewhere.
+  [{ sidebar_width: 300, panel_width: 410 }, 300, 410],
+  [{ sidebar_width: 320, panel_width: 300 }, 320, 300],
+  [undefined, 320, 377],
+])("sidebar and Inspector widths load as %j", async (appearance, sidebar, panel) => {
+  mockIPC(() => ({ path: "/tmp/tunara-config.toml", config: { appearance }, error: null }));
+  useUIStore.setState({ configLoaded: false });
+  await loadUserConfig();
+  expect(useUIStore.getState()).toMatchObject({ sidebarWidth: sidebar, panelWidth: panel });
+  useUIStore.setState({ configLoaded: false });
+});
+
 function ScreenReaderRuntimeHarness({ enabled, terminal, theme = "light" }: { enabled: boolean; terminal: Terminal; theme?: ThemeType }) {
   const termRef = useRef<Terminal | null>(terminal);
   const fitRef = useRef<FitAddon | null>(null);

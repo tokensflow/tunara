@@ -186,6 +186,16 @@ function sanitizeDefaultTerminalFolder(value: unknown): string {
   return typeof value === "string" && !value.includes("\0") ? value : "";
 }
 
+/**
+ * Every saved config carries widths, so the 3.6.3 defaults (320/377) would never reach an
+ * upgraded install. A width still at its old default (272/320) was never chosen; move it on.
+ */
+const LEGACY_DEFAULT_WIDTHS = { sidebar: 272, panel: 320 } as const;
+
+function upgradeLegacyWidth(raw: unknown, legacy: number, current: number): unknown {
+  return raw === legacy ? current : raw;
+}
+
 function sanitizeConfig(config: RawTunaraConfig | undefined): AppearanceSettings {
   const raw = config?.appearance;
   return {
@@ -202,8 +212,8 @@ function sanitizeConfig(config: RawTunaraConfig | undefined): AppearanceSettings
     fontFamily: sanitizeFontFamily(raw?.font_family),
     fontLigatures: typeof raw?.font_ligatures === "boolean" ? raw.font_ligatures : DEFAULT_SETTINGS.fontLigatures,
     nerdFontFallback: typeof raw?.nerd_font_fallback === "boolean" ? raw.nerd_font_fallback : DEFAULT_SETTINGS.nerdFontFallback,
-    sidebarWidth: clampNumber(raw?.sidebar_width, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SETTINGS.sidebarWidth),
-    panelWidth: clampNumber(raw?.panel_width, MIN_PANEL_WIDTH, maxPanelWidth(), DEFAULT_SETTINGS.panelWidth),
+    sidebarWidth: clampNumber(upgradeLegacyWidth(raw?.sidebar_width, LEGACY_DEFAULT_WIDTHS.sidebar, DEFAULT_SETTINGS.sidebarWidth), MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SETTINGS.sidebarWidth),
+    panelWidth: clampNumber(upgradeLegacyWidth(raw?.panel_width, LEGACY_DEFAULT_WIDTHS.panel, DEFAULT_SETTINGS.panelWidth), MIN_PANEL_WIDTH, maxPanelWidth(), DEFAULT_SETTINGS.panelWidth),
     externalEditor: isExternalEditor(raw?.external_editor) ? raw.external_editor : DEFAULT_SETTINGS.externalEditor,
     bellNotification: typeof raw?.bell_notification === "boolean" ? raw.bell_notification : DEFAULT_SETTINGS.bellNotification,
     terminalClipboardWrite: typeof raw?.terminal_clipboard_write === "boolean" ? raw.terminal_clipboard_write : DEFAULT_SETTINGS.terminalClipboardWrite,
