@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Lets AppKit translate the items it adds to the menu bar itself
+	     (AutoFill, Start Dictation, Emoji & Symbols) when the UI is Chinese. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Tunara 需要访问"文稿"文件夹，以便在终端和侧栏中浏览、编辑你的项目文件。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
