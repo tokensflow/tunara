@@ -1748,6 +1748,7 @@ select.ui-control {
 /* Only the column the list is sorted by gets the pill; the other stays text
    with a hover fill, so the header never reads as sorted by the wrong column. */
 .explorer-listing-header .explorer-sort-button {
+  white-space: nowrap;
   width: fit-content;
   max-width: 100%;
   height: 20px;
