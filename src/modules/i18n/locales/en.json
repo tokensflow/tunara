@@ -87,8 +87,6 @@
   "ssh.dashboard.status.mixed": "{{online}} online · {{pending}} pending",
   "ssh.dashboard.status.connecting": "Connecting…",
   "ssh.dashboard.status.offline": "Offline",
-  "ssh.dashboard.address": "Address",
-  "ssh.dashboard.port": "Port",
   "ssh.dashboard.source": "Source",
   "ssh.dashboard.open_terminal": "Open terminal",
   "ssh.dashboard.edit": "Connection settings",
@@ -1055,5 +1053,8 @@
   "settings.terminal.scrollback.hint": "Maximum history lines retained for newly opened terminals.",
   "ssh.dashboard.card.terminal": "Open Terminal",
   "ssh.dashboard.card.files": "Files (SFTP)",
-  "ssh.dashboard.via_jump": "Via"
+  "ssh.dashboard.via_jump": "Via",
+  "forwarding.kind.local": "Local (-L)",
+  "forwarding.kind.dynamic": "SOCKS5 (-D)",
+  "forwarding.kind.remote": "Remote (-R)"
 }

@@ -140,7 +140,7 @@ test("starts dynamic SOCKS5 forwarding without exposing Agent forwarding", async
 
   render(<ForwardingPanel binding={binding} session={session} />);
   await screen.findByText("No active forwarding listeners");
-  fireEvent.click(screen.getByLabelText("Dynamic (SOCKS5)"));
+  fireEvent.click(screen.getByLabelText("SOCKS5 (-D)"));
   fireEvent.change(screen.getByLabelText("Local port"), { target: { value: "1080" } });
   fireEvent.click(screen.getByRole("button", { name: "Start forwarding" }));
 
@@ -309,7 +309,7 @@ test("starts and stops loopback-only remote forwarding onto a local target port"
 
   render(<ForwardingPanel binding={binding} session={session} />);
   await screen.findByText("No active forwarding listeners");
-  fireEvent.click(screen.getByLabelText("Remote"));
+  fireEvent.click(screen.getByLabelText("Remote (-R)"));
   fireEvent.change(screen.getByLabelText("Local target port"), { target: { value: "5173" } });
   fireEvent.click(screen.getByLabelText("Turn this forward back on after a successful reconnect"));
   fireEvent.click(screen.getByRole("button", { name: "Start forwarding" }));
@@ -376,13 +376,13 @@ test("forward type choices are one labelled radio per row with the selected card
   const group = screen.getByRole("radiogroup", { name: "Forward type" });
   expect(group.className).toContain("forwarding-choice-list");
   const radios = screen.getAllByRole("radio");
-  expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(["Local", "Dynamic (SOCKS5)", "Remote"]);
+  expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(["Local (-L)", "SOCKS5 (-D)", "Remote (-R)"]);
   expect(radios.every((radio) => radio.parentElement?.parentElement === group)).toBe(true);
-  expect(screen.getByLabelText("Local").closest("label")?.getAttribute("data-selected")).toBe("true");
+  expect(screen.getByLabelText("Local (-L)").closest("label")?.getAttribute("data-selected")).toBe("true");
 
-  fireEvent.click(screen.getByText("Remote"));
-  expect((screen.getByLabelText("Remote") as HTMLInputElement).checked).toBe(true);
-  expect(screen.getByLabelText("Remote").closest("label")?.getAttribute("data-selected")).toBe("true");
-  expect(screen.getByLabelText("Local").closest("label")?.hasAttribute("data-selected")).toBe(false);
+  fireEvent.click(screen.getByText("Remote (-R)"));
+  expect((screen.getByLabelText("Remote (-R)") as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByLabelText("Remote (-R)").closest("label")?.getAttribute("data-selected")).toBe("true");
+  expect(screen.getByLabelText("Local (-L)").closest("label")?.hasAttribute("data-selected")).toBe(false);
   expect(screen.getByLabelText("Remote port")).toBeTruthy();
 });

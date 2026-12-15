@@ -31,7 +31,7 @@ import { currentWorkspaceWorktree } from "@/modules/git/workspace-context";
 import { focusTabById, resolveRovingTabId, tabIdFromEventTarget } from "./lib/tab-list-navigation";
 import type { SessionBindingV1 } from "@/modules/terminal/lib/pty-bridge";
 import { INSPECTOR_TAB_DESCRIPTORS, resolveInspectorScope } from "./inspector-scope";
-import { resolveInspectorNavigation } from "./inspector-navigation";
+import { fitInspectorTabs, resolveInspectorNavigation } from "./inspector-navigation";
 import { hasActivePreviewSource } from "@/modules/preview/preview-source";
 import { useTransferStore } from "@/modules/ssh/transfer-store";
 import { statusMultiplexer } from "@/modules/session/multiplexer-status";
@@ -55,8 +55,10 @@ function SwitcherButton({
   onClick,
   label,
   tabId,
+  overflow = false,
   children,
 }: {
+  overflow?: boolean;
   active: boolean;
   onClick: () => void;
   label: string;
@@ -75,6 +77,8 @@ function SwitcherButton({
       data-tab-id={tabId}
       tabIndex={active ? 0 : -1}
       data-active={active ? "true" : "false"}
+      data-overflow={overflow || undefined}
+      inert={overflow || undefined}
       className="inspector-tab"
     >
       {label}
@@ -215,6 +219,27 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
   const showContextBar = isRemote && tab !== "files" && tab !== "changes";
   const scopeTitle = `${session.dir}\n${t(scopeDescriptionKey)}`;
 
+  // One row only: measure every primary tab (overflowed ones stay laid out
+  // off-flow so they keep a width) and move what does not fit into "…".
+  const [overflowTabs, setOverflowTabs] = useState<readonly InspectorTab[]>([]);
+  const primaryKey = navigation.primary.join(",");
+  useLayoutEffect(() => {
+    const list = tabListRef.current;
+    if (!list || filesOnly) return;
+    const measure = () => {
+      const ids = primaryKey.split(",") as InspectorTab[];
+      const widths = ids.map((id) => list.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)?.offsetWidth ?? 0);
+      const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+      const { overflow } = fitInspectorTabs(ids, widths, list.clientWidth, tab, gap);
+      setOverflowTabs((previous) => previous.join(",") === overflow.join(",") ? previous : overflow);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [filesOnly, primaryKey, tab]);
+  const menuTabs = [...navigation.primary.filter((id) => overflowTabs.includes(id)), ...navigation.secondary];
+
   useTabIndicator(tabListRef, indicatorRef, tab);
 
   const selectTab = (nextTab: InspectorTab) => {
@@ -246,7 +271,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
   const handleTabListKeyDown = (event: KeyboardEvent) => {
     const currentId = tabIdFromEventTarget(event.target);
     if (!currentId) return;
-    const nextId = resolveRovingTabId(navigation.primary, currentId, event.key);
+    const nextId = resolveRovingTabId(navigation.primary.filter((id) => !overflowTabs.includes(id)), currentId, event.key);
     if (!nextId || nextId === currentId) return;
     event.preventDefault();
     selectTab(nextId as InspectorTab);
@@ -281,6 +306,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
               key={id}
               tabId={id}
               active={tab === id}
+              overflow={overflowTabs.includes(id)}
               label={t(INSPECTOR_TAB_DESCRIPTORS[id].titleKey)}
               onClick={() => selectTab(id)}
             >
@@ -291,7 +317,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
           <span ref={indicatorRef} className="inspector-tab-indicator" aria-hidden="true" />
         </div>
 
-        {!filesOnly && navigation.secondary.length > 0 && (
+        {!filesOnly && menuTabs.length > 0 && (
           <PanelIconButton
             className="workspace-reveal-action"
             aria-label={t("inspector.more")}
@@ -320,7 +346,7 @@ export function InspectorPanel({ session: terminalSession, onClose, filesOnly = 
 
       {menu && <ContextMenu
         position={menu}
-        items={navigation.secondary.map((id) => ({ id, label: t(INSPECTOR_TAB_DESCRIPTORS[id].titleKey), action: () => selectTab(id) }))}
+        items={menuTabs.map((id) => ({ id, label: t(INSPECTOR_TAB_DESCRIPTORS[id].titleKey), action: () => selectTab(id) }))}
         onClose={() => setMenu(null)}
       />}
       {showContextBar && (

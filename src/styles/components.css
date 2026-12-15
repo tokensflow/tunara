@@ -9,17 +9,22 @@
 }
 .inspector-tab-list {
   flex: 1;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
-  gap: 6px;
-  padding-block: 4px;
+  gap: 2px;
+  overflow: hidden;
   white-space: nowrap;
+}
+/* Tabs that do not fit live in the "…" menu; they stay measurable but unseen. */
+.inspector-toolbar .inspector-tab-list .inspector-tab[data-overflow] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 .inspector-tab-indicator { bottom: -1px; }
 
-@container inspector-toolbar (max-width: 252px) {
-  .inspector-tab-list { column-gap: 4px; }
-  .inspector-toolbar .inspector-tab-list .inspector-tab { padding-inline: 6px; }
+@container inspector-toolbar (max-width: 320px) {
+  .inspector-toolbar .inspector-tab-list .inspector-tab { padding-inline: 7px; }
 }
 
 /* src/app/App.tsx */
@@ -1632,7 +1637,8 @@ h2.markdown-heading {
   height: var(--h-titlebar);
   background: var(--c-workspace-rail);
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, 280px) minmax(max-content, 1fr);
+  /* The centre column grows with its content; equal 1fr sides keep it centred. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
   align-items: center;
   flex-shrink: 0;
   position: relative;
@@ -1655,7 +1661,7 @@ h2.markdown-heading {
 .titlebar-trailing { grid-column: 3; justify-content: flex-end; gap: 4px; padding-right: 12px; }
 .titlebar-command-pill {
   height: var(--h-titlebar-control);
-  max-width: min(360px, 100%);
+  max-width: min(560px, 48vw);
   padding: 0 9px 0 10px;
   display: flex;
   align-items: center;

@@ -312,7 +312,7 @@ export function ForwardingPanel({ binding, session }: ForwardingPanelProps) {
               {FORWARD_KINDS.map((option) => (
                 <label key={option} className="hover-bg forwarding-segment-choice" data-selected={kind === option ? "true" : undefined}>
                   <input className="ui-choice sr-only" type="radio" name="forward-kind" value={option} checked={kind === option} onChange={() => setKind(option)} />
-                  <span>{t(`forwarding.${option}`)}</span>
+                  <span>{t(`forwarding.kind.${option}`)}</span>
                 </label>
               ))}
             </div>

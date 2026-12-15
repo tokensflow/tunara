@@ -87,8 +87,6 @@
   "ssh.dashboard.status.mixed": "{{online}} 在线 · {{pending}} 待处理",
   "ssh.dashboard.status.connecting": "正在连接…",
   "ssh.dashboard.status.offline": "离线",
-  "ssh.dashboard.address": "地址",
-  "ssh.dashboard.port": "端口",
   "ssh.dashboard.source": "来源",
   "ssh.dashboard.open_terminal": "进入终端",
   "ssh.dashboard.edit": "连接设置",
@@ -1055,5 +1053,8 @@
   "settings.terminal.scrollback.hint": "新建终端可向上回看的历史输出上限。",
   "ssh.dashboard.card.terminal": "打开终端",
   "ssh.dashboard.card.files": "文件 (SFTP)",
-  "ssh.dashboard.via_jump": "跳板"
+  "ssh.dashboard.via_jump": "跳板",
+  "forwarding.kind.local": "本地 (-L)",
+  "forwarding.kind.dynamic": "SOCKS5 (-D)",
+  "forwarding.kind.remote": "远程 (-R)"
 }

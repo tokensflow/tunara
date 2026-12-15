@@ -1057,6 +1057,7 @@ select.ui-control {
   padding: 4px 6px;
   border-radius: var(--r-btn);
   font-size: var(--fs-meta);
+  white-space: nowrap;
   font-weight: 500;
   color: var(--c-text-3);
   cursor: pointer;
@@ -1248,7 +1249,7 @@ select.ui-control {
 .inspector-toolbar .inspector-tab {
   flex-shrink: 0;
   min-height: 32px;
-  padding-inline: 12px;
+  padding-inline: 10px;
   border: none;
   border-radius: var(--r-btn);
   background: transparent;
