@@ -43,6 +43,7 @@ import {
   withSshTargetPort,
 } from "../src/modules/ssh/connect-target.ts";
 import { matchingSshJumpProfiles, parseSshCommand } from "../src/modules/ssh/connect-command.ts";
+import { hostEndpointLabel, hostEntryTitle } from "../src/modules/ssh/hosts-prefill.ts";
 
 // ── failure-reason ───────────────────────────────────────────────────────
 
@@ -275,6 +276,22 @@ test("sshProfileEntries shows a saved host once when ssh config has the same end
   // The model itself keeps both sources for route/jump resolution.
   assert.equal(model.configProfiles.length, 3);
   assert.deepEqual(filterSshProfileEntries(entries, "qa-local").map((entry) => entry.key), ["saved:s1"]);
+});
+
+test("sshProfileEntries merges ssh config aliases for one endpoint into one titled host", () => {
+  const a = { id: "ssh-config-auto-a", label: "auto-a", host: "10.178.14.5", port: 16201, user: "root", identityFile: "" };
+  const b = { ...a, id: "ssh-config-autoa", label: "autoa" };
+  const entries = sshProfileEntries(toProfilesPanelModel([], { imported: [a, b], skipped: 0, diagnostics: [] }));
+  assert.deepEqual(entries.map((entry) => entry.key), ["sshConfig:ssh-config-auto-a"]);
+  assert.deepEqual(entries[0].aliases, ["auto-a", "autoa"]);
+  assert.equal(hostEntryTitle(entries[0]), "auto-a · autoa");
+  assert.equal(hostEndpointLabel(entries[0].profile), "root@10.178.14.5:16201");
+  assert.deepEqual(filterSshProfileEntries(entries, "autoa").map((entry) => entry.key), ["sshConfig:ssh-config-auto-a"]);
+
+  // A saved label that only repeats user@host must not be shown twice on the card.
+  const saved = { id: "s", label: "root@10.178.14.5", host: "10.178.14.5", port: 16201, user: "root", identityFile: "" };
+  const [savedEntry] = sshProfileEntries(toProfilesPanelModel([saved], { imported: [], skipped: 0, diagnostics: [] }));
+  assert.equal(hostEntryTitle(savedEntry), "10.178.14.5");
 });
 
 // ── hosts-model: case boundary ───────────────────────────────────────────

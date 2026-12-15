@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useT } from "@/modules/i18n";
 import { useUIStore } from "@/state/ui";
-import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
+import { hostEndpointLabel, hostEntryTitle, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { sshProfileEntries } from "@/modules/ssh/hosts-model";
 import { representativeSession } from "@/modules/session/sidebar-groups";
@@ -61,8 +61,8 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
             const { profile, source } = entry;
             const live = liveSessionsForHost(sessions, entry, panel);
             const latest = representativeSession(live, activeSessionId);
-            const name = hostProfileButtonLabel(profile);
-            const endpoint = `${profile.user}@${profile.host}${profile.port === 22 ? "" : `:${profile.port}`}`;
+            const name = hostEntryTitle(entry);
+            const endpoint = hostEndpointLabel(profile);
             const sources = [source === "saved" ? t("ssh.source.saved") : t("ssh.source.config")];
             if (entry.configProfile) sources.push(t("ssh.source.config"));
             const detail = [endpoint, ...sources].join(" · ");
@@ -109,7 +109,8 @@ export function SidebarHosts({ sessions, activeSessionId, onSelectSession }: Sid
                 <span className="sidebar-host-copy">
                   <strong>{name}</strong>
                   <small>
-                    <span className="sidebar-host-endpoint">{endpoint}</span>
+                    <span className="sidebar-host-endpoint">{profile.user ? `${profile.user}@` : ""}{profile.host}</span>
+                    <span className="sidebar-host-port">:{profile.port}</span>
                   </small>
                 </span>
               </button>

@@ -321,7 +321,9 @@ test("a saved host that matches an ssh config entry is listed once", async () =>
   fireEvent.click(await screen.findByRole("button", { name: /SSH hosts · 1/ }));
   const rows = await screen.findAllByRole("button", { name: "qa-local" });
   expect(rows).toHaveLength(1);
-  expect(rows[0].querySelector(".sidebar-host-endpoint")?.textContent).toBe("qauser@127.0.0.1:2222");
+  // The port sits in its own span so truncation never hides it.
+  expect(rows[0].querySelector(".sidebar-host-copy small")?.textContent).toBe("qauser@127.0.0.1:2222");
+  expect(rows[0].querySelector(".sidebar-host-port")?.textContent).toBe(":2222");
   expect(rows[0].querySelector(".sidebar-host-source")).toBeNull();
   expect(rows[0].getAttribute("title")).toBe("qa-local\nqauser@127.0.0.1:2222 · Saved · SSH config");
   fireEvent.click(rows[0]);

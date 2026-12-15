@@ -1052,5 +1052,8 @@
   "settings.appearance.nerd_font.hint": "自动补充 Nerd Font 符号字体，确保终端图标与提示符正常显示。",
   "settings.appearance.ligatures.hint": "在终端、代码阅读与差异对比中启用编程连字（如 =>、!=、===）。",
   "settings.terminal.scrollback": "回滚缓冲区行数",
-  "settings.terminal.scrollback.hint": "新建终端可向上回看的历史输出上限。"
+  "settings.terminal.scrollback.hint": "新建终端可向上回看的历史输出上限。",
+  "ssh.dashboard.card.terminal": "打开终端",
+  "ssh.dashboard.card.files": "文件 (SFTP)",
+  "ssh.dashboard.via_jump": "跳板"
 }

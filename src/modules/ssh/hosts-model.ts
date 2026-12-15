@@ -258,6 +258,8 @@ export interface SshProfileEntryV1 {
   profile: SshHostProfile;
   /** The config entry this saved row also stands for; kept so its alias and keys stay usable. */
   configProfile?: SshHostProfile;
+  /** Every ~/.ssh/config alias for this endpoint (`Host auto-a autoa` is one host, not two). */
+  aliases?: string[];
 }
 
 function sshProfileEndpointKey(profile: SshHostProfile): string {
@@ -270,20 +272,30 @@ function sshProfileEndpointKey(profile: SshHostProfile): string {
  * The panel model itself is untouched, so route/jump resolution still sees both.
  */
 export function sshProfileEntries(model: SshProfilesPanelModelV1): SshProfileEntryV1[] {
-  const configByEndpoint = new Map<string, SshHostProfile>();
+  const configByEndpoint = new Map<string, SshHostProfile[]>();
   for (const profile of model.configProfiles) {
     const key = sshProfileEndpointKey(profile);
-    if (!configByEndpoint.has(key)) configByEndpoint.set(key, profile);
+    configByEndpoint.set(key, [...(configByEndpoint.get(key) ?? []), profile]);
   }
-  const shadowed = new Set<SshHostProfile>();
+  const aliasesOf = (group: SshHostProfile[]) => group.length > 1 ? { aliases: group.map((profile) => profile.label) } : {};
+  const claimed = new Set<string>();
   const saved = model.savedProfiles.map((profile): SshProfileEntryV1 => {
-    const config = configByEndpoint.get(sshProfileEndpointKey(profile));
-    const configProfile = config && !shadowed.has(config) ? config : undefined;
-    if (configProfile) shadowed.add(configProfile);
-    return { key: `saved:${profile.id}`, source: "saved", profile, ...(configProfile ? { configProfile } : {}) };
+    const key = sshProfileEndpointKey(profile);
+    const group = claimed.has(key) ? undefined : configByEndpoint.get(key);
+    if (group) claimed.add(key);
+    return {
+      key: `saved:${profile.id}`,
+      source: "saved",
+      profile,
+      ...(group ? { configProfile: group[0], ...aliasesOf(group) } : {}),
+    };
   });
-  const config = model.configProfiles
-    .filter((profile) => !shadowed.has(profile))
-    .map((profile): SshProfileEntryV1 => ({ key: `sshConfig:${profile.id}`, source: "sshConfig", profile }));
+  const config: SshProfileEntryV1[] = [];
+  for (const profile of model.configProfiles) {
+    const key = sshProfileEndpointKey(profile);
+    if (claimed.has(key)) continue;
+    claimed.add(key);
+    config.push({ key: `sshConfig:${profile.id}`, source: "sshConfig", profile, ...aliasesOf(configByEndpoint.get(key)!) });
+  }
   return [...saved, ...config];
 }

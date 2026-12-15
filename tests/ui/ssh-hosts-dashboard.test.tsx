@@ -16,6 +16,15 @@ const savedHost = {
   identity_file: "",
 };
 
+/** The card container: the details hit area is one button inside it, beside the action buttons. */
+function cardFor(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `View ${name} host details` }).closest("article") as HTMLElement;
+}
+
+function detail() {
+  return within(screen.getByRole("complementary", { name: "Host details" }));
+}
+
 function mockHosts(commands: string[] = []) {
   mockIPC((command) => {
     commands.push(command);
@@ -31,8 +40,11 @@ test("saved hosts expose compact connection details without monitoring IPC", asy
   render(<SshHostsDashboard sessions={[]} />);
 
   const card = await screen.findByRole("button", { name: "View Production API host details" });
-  expect(screen.getByText("api.example.com", { selector: ".ssh-host-card-meta b" })).toBeTruthy();
-  expect(screen.getByText("2222", { selector: ".ssh-host-card-meta b" })).toBeTruthy();
+  // Title and endpoint each appear once: the name, then user@host:port.
+  expect(within(cardFor("Production API")).getByText("Production API", { selector: "strong" })).toBeTruthy();
+  expect(within(cardFor("Production API")).getByText("deploy@api.example.com:2222")).toBeTruthy();
+  expect(within(cardFor("Production API")).getByRole("button", { name: "Open terminal" })).toBeTruthy();
+  expect(within(cardFor("Production API")).getByRole("button", { name: "Files (SFTP)" })).toBeTruthy();
   expect(screen.queryByText(/monitor|memory|uptime/i)).toBeNull();
 
   fireEvent.click(card);
@@ -65,7 +77,7 @@ test("online filter and Open terminal use existing connection state only", async
   fireEvent.click(screen.getByRole("button", { name: "Online" }));
   expect(screen.getByRole("button", { name: "View Production API host details" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "View Production API host details" }));
-  fireEvent.click(screen.getByRole("button", { name: "Open terminal" }));
+  fireEvent.click(detail().getByRole("button", { name: "Open terminal" }));
   expect(useUIStore.getState().mainSurface).toBe("terminal");
   expect(useSessionsStore.getState().activeSessionId).toBe(session.id);
 });
@@ -81,9 +93,9 @@ test.each(["connecting", "needsUserAction", "failed", "disconnected", "exited"] 
   useUIStore.setState({ mainSurface: "ssh-hosts" });
   render(<SshHostsDashboard sessions={[session]} />);
   const card = await screen.findByRole("button", { name: "View Production API host details" });
-  if (phase === "needsUserAction") expect(within(card).getByText("Needs your action")).toBeTruthy();
+  if (phase === "needsUserAction") expect(within(cardFor("Production API")).getByText("Needs your action")).toBeTruthy();
   fireEvent.click(card);
-  fireEvent.click(screen.getByRole("button", { name: "Open terminal" }));
+  fireEvent.click(detail().getByRole("button", { name: "Open terminal" }));
   expect(useSessionsStore.getState().activeSessionId).toBe(session.id);
   expect(useSessionsStore.getState().sessions).toHaveLength(1);
   expect(useUIStore.getState().mainSurface).toBe("terminal");
@@ -126,19 +138,26 @@ test("hosts on one endpoint behind different bastions do not share a live termin
   render(<SshHostsDashboard sessions={[euSession]} />);
 
   const usCard = await screen.findByRole("button", { name: "View US database host details" });
-  expect(within(usCard).getByText("Offline")).toBeTruthy();
-  expect(within(screen.getByRole("button", { name: "View EU database host details" })).getByText("Online")).toBeTruthy();
+  expect(within(cardFor("US database")).getByText("Offline")).toBeTruthy();
+  expect(within(cardFor("EU database")).getByText("Online")).toBeTruthy();
 
   fireEvent.click(usCard);
-  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  fireEvent.click(detail().getByRole("button", { name: "Connect" }));
   const usSession = useSessionsStore.getState().sessions.find((s) => s.id !== "live-eu");
   expect(usSession?.remote?.route?.profileId).toBe("jump-us");
   expect(useSessionsStore.getState().activeSessionId).toBe(usSession?.id);
   expect(useUIStore.getState().mainSurface).toBe("terminal");
 
   useUIStore.setState({ mainSurface: "ssh-hosts", overlay: null });
-  fireEvent.click(screen.getByRole("button", { name: "View EU database host details" }));
-  fireEvent.click(screen.getByRole("button", { name: "Open terminal" }));
+  // The card's own button reuses the live terminal without opening details first.
+  fireEvent.click(within(cardFor("EU database")).getByRole("button", { name: "Open terminal" }));
   expect(useUIStore.getState().mainSurface).toBe("terminal");
   expect(useSessionsStore.getState().activeSessionId).toBe("live-eu");
+
+  // Files (SFTP) opens the same terminal and shows its Files panel.
+  useUIStore.setState({ mainSurface: "ssh-hosts", panelVisible: false, inspectorTab: "changes" });
+  fireEvent.click(within(cardFor("EU database")).getByRole("button", { name: "Files (SFTP)" }));
+  expect(useSessionsStore.getState().activeSessionId).toBe("live-eu");
+  expect(useUIStore.getState().panelVisible).toBe(true);
+  expect(useUIStore.getState().inspectorTab).toBe("files");
 });

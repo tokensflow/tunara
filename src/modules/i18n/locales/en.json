@@ -1052,5 +1052,8 @@
   "settings.appearance.nerd_font.hint": "Add Nerd Font symbols as a fallback so prompt glyphs and icons render cleanly.",
   "settings.appearance.ligatures.hint": "Enable programming ligatures (such as =>, !=, ===) in terminals, reader, and diffs.",
   "settings.terminal.scrollback": "Scrollback buffer lines",
-  "settings.terminal.scrollback.hint": "Maximum history lines retained for newly opened terminals."
+  "settings.terminal.scrollback.hint": "Maximum history lines retained for newly opened terminals.",
+  "ssh.dashboard.card.terminal": "Open Terminal",
+  "ssh.dashboard.card.files": "Files (SFTP)",
+  "ssh.dashboard.via_jump": "Via"
 }

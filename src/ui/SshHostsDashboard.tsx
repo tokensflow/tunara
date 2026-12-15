@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/modules/i18n";
 import { loadSshProfilesPanel, sshProfileEntries, type SshProfileEntryV1, type SshProfilesPanelModelV1 } from "@/modules/ssh/hosts-bridge";
-import { hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
+import { hostEndpointLabel, hostEntryTitle, hostProfileButtonLabel, liveSessionsForHost, sshConnectPrefillFromEntry, sshHostStatus } from "@/modules/ssh/hosts-prefill";
 import { connectSshEntryDirect } from "@/modules/ssh/manual-reconnect";
 import { representativeSession } from "@/modules/session/sidebar-groups";
 import { connectionNeedsYou } from "@/modules/session/session-attention";
@@ -10,7 +10,7 @@ import { readyBindingForSession } from "@/modules/terminal/lib/connection-state"
 import { useSessionsStore } from "@/state/sessions";
 import { useUIStore } from "@/state/ui";
 import { SearchIcon } from "./shared";
-import { ArrowLeft, HardDrives, Icon, Plus, Terminal } from "@/ui/icons";
+import { ArrowLeft, FolderSimple, HardDrives, Icon, Plus, Terminal } from "@/ui/icons";
 import type { Session } from "./types";
 import "@/styles/ssh-hosts.css";
 
@@ -88,7 +88,7 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
       }
       if (!normalized) return true;
       const profile = entry.profile;
-      const alias = entry.configProfile?.label ?? "";
+      const alias = [entry.configProfile?.label ?? "", ...(entry.aliases ?? [])].join(" ");
       return `${profile.label} ${alias} ${profile.user} ${profile.host} ${profile.port}`.toLowerCase().includes(normalized);
     });
   }, [filter, hosts, panel, query, sessions]);
@@ -112,6 +112,13 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
       return;
     }
     connectSshEntryDirect(entry, panel);
+  };
+
+  const openFiles = (entry: DashboardHost) => {
+    openConnection(entry);
+    const ui = useUIStore.getState();
+    ui.setInspectorTab("files");
+    ui.setPanelVisible(true);
   };
 
   return (
@@ -191,31 +198,45 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
               const live = liveSessionsForHost(sessions, entry, panel);
               const connection = hostSummary(live);
               return (
-                <button
+                <article
                   key={entry.key}
-                  type="button"
                   className="ssh-host-card"
                   data-selected={selectedKey === entry.key}
                   data-status={connection.status}
-                  aria-description={connection.label}
-                  aria-pressed={selectedKey === entry.key}
-                  aria-label={t("ssh.dashboard.open_details", { name: hostProfileButtonLabel(entry.profile) })}
-                  onClick={() => setSelectedKey(entry.key)}
                 >
+                  <button
+                    type="button"
+                    className="ssh-host-card-hit"
+                    aria-description={connection.label}
+                    aria-pressed={selectedKey === entry.key}
+                    aria-label={t("ssh.dashboard.open_details", { name: hostEntryTitle(entry) })}
+                    onClick={() => setSelectedKey(entry.key)}
+                  />
                   <span className="ssh-host-card-topline">
                     <span className="ssh-host-card-icon"><ServerIcon /></span>
                     <span className="ssh-host-card-identity">
-                      <strong>{hostProfileButtonLabel(entry.profile)}</strong>
-                      <span>{entry.profile.user}@{entry.profile.host}</span>
+                      <strong>{hostEntryTitle(entry)}</strong>
+                      <span>{hostEndpointLabel(entry.profile)}</span>
                     </span>
                     <span className="ssh-host-status" data-pending={connection.pending}><i />{connection.label}</span>
                   </span>
                   <span className="ssh-host-card-meta">
-                    <span><small>{t("ssh.dashboard.address")}</small><b>{entry.profile.host}</b></span>
-                    <span><small>{t("ssh.dashboard.port")}</small><b>{entry.profile.port}</b></span>
                     <span><small>{t("ssh.dashboard.source")}</small><b>{sourceLabel(entry)}</b></span>
+                    {entry.profile.proxyJumpProfileId && (
+                      <span><small>{t("ssh.dashboard.via_jump")}</small><b>{panel.configProfiles.concat(panel.savedProfiles).find((p) => p.id === entry.profile.proxyJumpProfileId)?.label ?? "—"}</b></span>
+                    )}
                   </span>
-                </button>
+                  <span className="ssh-host-card-actions">
+                    <button type="button" className="ui-button ui-button--primary" onClick={() => openConnection(entry)}>
+                      <Icon icon={Terminal} size={14} />
+                      {live.length ? t("ssh.dashboard.open_terminal") : t("ssh.dashboard.card.terminal")}
+                    </button>
+                    <button type="button" className="ui-button" onClick={() => openFiles(entry)}>
+                      <Icon icon={FolderSimple} size={14} />
+                      {t("ssh.dashboard.card.files")}
+                    </button>
+                  </span>
+                </article>
               );
             })}
           </div>
@@ -228,8 +249,8 @@ export function SshHostsDashboard({ sessions }: { sessions: Session[] }) {
             <button type="button" className="ssh-host-detail-back" onClick={() => setSelectedKey(null)} aria-label={t("common.back")}><Icon icon={ArrowLeft} size={13} weight="bold" /></button>
             <span className="ssh-host-detail-icon"><ServerIcon /></span>
             <span>
-              <strong>{hostProfileButtonLabel(selected.profile)}</strong>
-              <small>{selected.profile.user}@{selected.profile.host}:{selected.profile.port}</small>
+              <strong>{hostEntryTitle(selected)}</strong>
+              <small>{hostEndpointLabel(selected.profile)}</small>
             </span>
             <span className="ssh-host-status" data-status={selectedConnection.status} data-pending={selectedConnection.pending}><i />{selectedConnection.label}</span>
           </header>

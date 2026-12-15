@@ -67,6 +67,24 @@ export function hostProfileButtonLabel(profile: SshHostProfile): string {
   return profile.port === 22 ? `${profile.user}@${profile.host}` : `${profile.user}@${profile.host}:${profile.port}`;
 }
 
+/** `user@host:port`, always with the port so a non-default one is never hidden. */
+export function hostEndpointLabel(profile: SshHostProfile): string {
+  return `${profile.user ? `${profile.user}@` : ""}${profile.host}:${profile.port}`;
+}
+
+/**
+ * Card/row title: a real name (custom label or ~/.ssh/config alias), else the
+ * bare host. A label that only repeats `user@host` would duplicate the endpoint
+ * line below it, so it falls back to the alias or host as well.
+ */
+export function hostEntryTitle(entry: SshProfileEntryV1): string {
+  const { profile } = entry;
+  const label = profile.label.trim();
+  const generated = new Set([`${profile.user}@${profile.host}`, hostEndpointLabel(profile), profile.host]);
+  if (label && !generated.has(label)) return entry.aliases?.length && entry.source === "sshConfig" ? entry.aliases.join(" · ") : label;
+  return entry.configProfile?.label.trim() || profile.host;
+}
+
 /** Live sessions a host row may reuse: its own target reached through the jump route it connects with. */
 export function liveSessionsForHost(
   sessions: readonly Session[],

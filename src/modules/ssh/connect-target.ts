@@ -117,5 +117,6 @@ export function filterSshProfiles(profiles: SshHostProfile[], query: string, lim
 /** Like filterSshProfiles, but a deduped saved row also matches its config alias. */
 export function filterSshProfileEntries(entries: SshProfileEntryV1[], query: string, limit = 12): SshProfileEntryV1[] {
   return entries.filter((entry) => profileMatchesTarget(entry.profile, query)
-    || Boolean(entry.configProfile && profileMatchesTarget(entry.configProfile, query))).slice(0, limit);
+    || Boolean(entry.configProfile && profileMatchesTarget(entry.configProfile, query))
+    || Boolean(entry.aliases?.some((alias) => profileMatchesTarget({ ...entry.profile, label: alias }, query)))).slice(0, limit);
 }

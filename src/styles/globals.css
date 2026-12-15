@@ -1202,9 +1202,11 @@ select.ui-control {
 .sidebar-host-copy strong,
 .sidebar-host-endpoint { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-host-copy strong { color: var(--c-text-2); font-size: var(--fs-secondary); font-weight: 550; }
-/* The alias and port have separate lines; the full endpoint stays in the tooltip. */
-.sidebar-host-copy small { margin-top: 1px; display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--c-text-6); font: var(--fs-meta-sm) var(--font-mono); }
+/* The name sits above `user@host:port`; the full endpoint also stays in the tooltip. */
+.sidebar-host-copy small { margin-top: 1px; display: flex; align-items: center; gap: 0; min-width: 0; color: var(--c-text-6); font: var(--fs-meta-sm) var(--font-mono); }
 .sidebar-host-endpoint { min-width: 0; }
+/* The port is what tells two hosts on one IP apart; truncate the host instead. */
+.sidebar-host-port { flex-shrink: 0; }
 .sidebar-hosts-state { padding: 7px 8px; color: var(--c-text-6); font-size: var(--fs-meta); line-height: var(--lh-copy); }
 .sidebar-hosts-more { padding: 5px 8px; color: var(--c-accent-text); font-size: var(--fs-meta); text-align: center; }
 
